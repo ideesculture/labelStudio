@@ -24,7 +24,7 @@ Si wkhtmltopdf est installé hors des chemins habituels, indiquez son chemin abs
 
 Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du greffon (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du greffon interdit tout accès direct au répertoire.
 
-Versions : le menu Gérer affiche aux titulaires du droit « Étiquettes : configurer » la version du greffon et celle des tables. Par exemple : « Configuration des étiquettes (labelStudio 1.0.0-rc.1, schéma 1/1) ». Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
+Versions : le menu Gérer affiche aux titulaires du droit « Étiquettes : configurer » la version du greffon et celle des tables. Par exemple : « Configuration des étiquettes (labelStudio 1.0.0-rc.3, schéma 1/1) ». Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
 ## Droits
 

@@ -34,7 +34,7 @@ async function refresh() {
 async function migrate() {
   busy.value = 'migrate'; error.value = ''; message.value = ''
   try {
-    if (apiMode) await api.post('Migrate', { target: 'latest' })
+    if (apiMode) await api.post('Migrate', { target: schema.value.latest })
     await refresh()
     message.value = schema.value.state === 'ok' ? 'Tables installées et à jour.' : ''
   } catch (e) { error.value = e.message } finally { busy.value = '' }

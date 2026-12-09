@@ -98,7 +98,9 @@ final class EventLog
 				require_once __CA_LIB_DIR__ . '/Logging/Eventlog.php';
 			}
 			if (class_exists('\Eventlog')) {
-				return (bool)\Eventlog::add(['CODE' => $code, 'SOURCE' => Plugin::LOG_SOURCE, 'MESSAGE' => $message]);
+				$entry = ['CODE' => $code, 'SOURCE' => Plugin::LOG_SOURCE, 'MESSAGE' => $message];
+				// Eventlog::add() (statique) n'existe que dans les Providence récents ; avant, log() d'instance
+				return method_exists('\Eventlog', 'add') ? (bool)\Eventlog::add($entry) : (bool)(new \Eventlog())->log($entry);
 			}
 			if (function_exists('caLogEvent')) {
 				return (bool)caLogEvent($code, $message, Plugin::LOG_SOURCE);

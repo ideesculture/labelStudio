@@ -20,7 +20,7 @@ namespace LabelStudio;
 final class Plugin
 {
 	/** Version du greffon (SemVer), distincte de la version du schéma. */
-	public const VERSION = '1.0.0-rc.1';
+	public const VERSION = '1.0.0-rc.3';
 
 	/** Version minimale de Providence. */
 	public const MIN_PROVIDENCE = '2.0';
