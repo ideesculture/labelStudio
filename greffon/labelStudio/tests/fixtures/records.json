@@ -1,0 +1,315 @@
+{
+ "description": "Données fixes du contrôle de fidélité (CONTRAT.md § i.9). Une liste de fiches par table, au format PrintDocument.records.",
+ "today": "09/12/2026",
+ "inputs": {
+  "e05": "Envoi du 09/12/2026"
+ },
+ "tables": {
+  "ca_objects": [
+   {
+    "id": 1000,
+    "type": "contenant",
+    "values": {
+     "ca_objects.idno": "9233-bac-1",
+     "ca_objects.preferred_labels": "Bac 9233-bac-1",
+     "ca_objects.inrap_materiaux": "céramique",
+     "ca_objects.description": "céramique Néo et âge du Bronze",
+     "t_operation_oa": "9233",
+     "t_operation_lieudit": "VISTRE 1",
+     "t_commune": "Nîmes",
+     "t_emplacement": "CRA Nîmes › Nîmes saint Césaire › PAL13",
+     "t_ca_places_preferred_labels": "Nîmes",
+     "t_ca_collections_lieudit": "VISTRE 1",
+     "t_ca_collections_numero_prescription": "2012-0456",
+     "t_ca_collections_ca_entities": "MARTIN, Claire",
+     "t_ca_collections_code_ea": "30 189 0012",
+     "t_ca_objects_ca_objects": "9233-bac-lot",
+     "t_ca_collections_oa_number": "9233",
+     "t_ca_collections_num_auto": "2013-118",
+     "t_ca_collections_idno": "D029585",
+     "t_ca_places_dep": "Gard",
+     "t_ca_places_code_dep": "30"
+    }
+   },
+   {
+    "id": 1001,
+    "type": "contenant",
+    "values": {
+     "ca_objects.idno": "9233-bac-8",
+     "ca_objects.preferred_labels": "Bac 9233-bac-8",
+     "ca_objects.inrap_materiaux": "céramique, silex, quartzite",
+     "ca_objects.description": "céramique Néo // lithique",
+     "t_operation_oa": "9233",
+     "t_operation_lieudit": "VISTRE 1",
+     "t_commune": "Nîmes",
+     "t_emplacement": "CRA Nîmes › Nîmes saint Césaire › PAL13",
+     "t_ca_places_preferred_labels": "Nîmes",
+     "t_ca_collections_lieudit": "VISTRE 1",
+     "t_ca_collections_numero_prescription": "2012-0456",
+     "t_ca_collections_ca_entities": "MARTIN, Claire",
+     "t_ca_collections_code_ea": "30 189 0012",
+     "t_ca_objects_ca_objects": "",
+     "t_ca_collections_oa_number": "9233",
+     "t_ca_collections_num_auto": "2013-118",
+     "t_ca_collections_idno": "D029585",
+     "t_ca_places_dep": "Gard",
+     "t_ca_places_code_dep": "30"
+    }
+   },
+   {
+    "id": 1002,
+    "type": "contenant",
+    "values": {
+     "ca_objects.idno": "6853-1",
+     "ca_objects.preferred_labels": "Bac 6853-1",
+     "ca_objects.inrap_materiaux": "divers",
+     "ca_objects.description": "divers",
+     "t_operation_oa": "6853",
+     "t_operation_lieudit": "Centre aquatique Estagnol parcelle BM 7",
+     "t_commune": "Clermont-l'Hérault",
+     "t_emplacement": "CRA Nîmes › Nîmes saint Césaire › PAL13",
+     "t_ca_places_preferred_labels": "Clermont-l'Hérault",
+     "t_ca_collections_lieudit": "Centre aquatique Estagnol parcelle BM 7",
+     "t_ca_collections_numero_prescription": "2006-1123",
+     "t_ca_collections_ca_entities": "MOREAU, Luc",
+     "t_ca_collections_code_ea": "34 079 0045",
+     "t_ca_objects_ca_objects": "",
+     "t_ca_collections_oa_number": "6853",
+     "t_ca_collections_num_auto": "2007-031",
+     "t_ca_collections_idno": "F027278",
+     "t_ca_places_dep": "Hérault",
+     "t_ca_places_code_dep": "34"
+    }
+   },
+   {
+    "id": 1003,
+    "type": "contenant",
+    "values": {
+     "ca_objects.idno": "7279-tr2-bac-1",
+     "ca_objects.preferred_labels": "Bac 7279-tr2-bac-1",
+     "ca_objects.inrap_materiaux": "divers",
+     "ca_objects.description": "",
+     "t_operation_oa": "7279",
+     "t_operation_lieudit": "LGV CNM secteur 18 zone 2 Mas du Grès tranche 2A",
+     "t_commune": "Milhaud",
+     "t_emplacement": "",
+     "t_ca_places_preferred_labels": "Milhaud",
+     "t_ca_collections_lieudit": "LGV CNM secteur 18 zone 2 Mas du Grès tranche 2A",
+     "t_ca_collections_numero_prescription": "2008-0761",
+     "t_ca_collections_ca_entities": "BERNARD, Jean",
+     "t_ca_collections_code_ea": "",
+     "t_ca_objects_ca_objects": "7279-tr2-bac-lot",
+     "t_ca_collections_oa_number": "7279",
+     "t_ca_collections_num_auto": "",
+     "t_ca_collections_idno": "D027671-2",
+     "t_ca_places_dep": "Gard",
+     "t_ca_places_code_dep": "30"
+    }
+   },
+   {
+    "id": 1004,
+    "type": "contenant",
+    "values": {
+     "ca_objects.idno": "1113462-pal-dépose-1",
+     "ca_objects.preferred_labels": "Bac 1113462-pal-dépose-1",
+     "ca_objects.inrap_materiaux": "enduits peints",
+     "ca_objects.description": "dépose enduits peints en plaques",
+     "t_operation_oa": "1113462",
+     "t_operation_lieudit": "12 chemin de la Madrague",
+     "t_commune": "Castelnau-le-Lez",
+     "t_emplacement": "CRA Nîmes",
+     "t_ca_places_preferred_labels": "Castelnau-le-Lez",
+     "t_ca_collections_lieudit": "12 chemin de la Madrague",
+     "t_ca_collections_numero_prescription": "2025-2210",
+     "t_ca_collections_ca_entities": "DURAND, Paul",
+     "t_ca_collections_code_ea": "34 057 0101",
+     "t_ca_objects_ca_objects": "",
+     "t_ca_collections_oa_number": "1113462",
+     "t_ca_collections_num_auto": "2026-004",
+     "t_ca_collections_idno": "F162590",
+     "t_ca_places_dep": "Hérault",
+     "t_ca_places_code_dep": "34"
+    }
+   },
+   {
+    "id": 1005,
+    "type": "contenant",
+    "values": {
+     "ca_objects.idno": "081379-BAC-orga-10",
+     "ca_objects.preferred_labels": "Bac 081379-BAC-orga-10",
+     "ca_objects.inrap_materiaux": "ossements humains",
+     "ca_objects.description": "ossements humains ; prélèvements pour datation radiocarbone et analyses isotopiques, conditionnement individuel",
+     "t_operation_oa": "081379",
+     "t_operation_lieudit": "Fortin de Girolata",
+     "t_commune": "Osani",
+     "t_emplacement": "CRA Marseille › Les Milles › Travée 4 › Tablette 2",
+     "t_ca_places_preferred_labels": "Osani",
+     "t_ca_collections_lieudit": "Fortin de Girolata",
+     "t_ca_collections_numero_prescription": "2015-0099",
+     "t_ca_collections_ca_entities": "LEROY, Anne",
+     "t_ca_collections_code_ea": "2A 197 0003",
+     "t_ca_objects_ca_objects": "",
+     "t_ca_collections_oa_number": "081379",
+     "t_ca_collections_num_auto": "2016-012",
+     "t_ca_collections_idno": "F030136",
+     "t_ca_places_dep": "Corse-du-Sud",
+     "t_ca_places_code_dep": "2A"
+    }
+   },
+   {
+    "id": 1006,
+    "type": "contenant",
+    "values": {
+     "ca_objects.idno": "9233-bac-16",
+     "ca_objects.preferred_labels": "Bac 9233-bac-16",
+     "ca_objects.inrap_materiaux": "céramique, lapidaire",
+     "ca_objects.description": "céramique Néo // meules",
+     "t_operation_oa": "9233",
+     "t_operation_lieudit": "VISTRE 1",
+     "t_commune": "Nîmes",
+     "t_emplacement": "",
+     "t_ca_places_preferred_labels": "Nîmes",
+     "t_ca_collections_lieudit": "VISTRE 1",
+     "t_ca_collections_numero_prescription": "2012-0456",
+     "t_ca_collections_ca_entities": "MARTIN, Claire",
+     "t_ca_collections_code_ea": "30 189 0012",
+     "t_ca_objects_ca_objects": "9233-bac-lot",
+     "t_ca_collections_oa_number": "9233",
+     "t_ca_collections_num_auto": "2013-118",
+     "t_ca_collections_idno": "D029585",
+     "t_ca_places_dep": "Gard",
+     "t_ca_places_code_dep": "30"
+    }
+   }
+  ],
+  "ca_collections": [
+   {
+    "id": 2000,
+    "type": "operations",
+    "values": {
+     "ca_collections.idno": "D029585",
+     "ca_collections.oa_number": "9233",
+     "ca_collections.lieudit": "VISTRE 1",
+     "ca_collections.inrap_annee_inter": "2013",
+     "t_commune": "Nîmes",
+     "t_code_dep": "30",
+     "t_responsable": "MARTIN, Claire",
+     "t_ca_places_preferred_labels": "Nîmes",
+     "t_ca_collections_ca_entities": "MARTIN, Claire",
+     "t_ca_places_code_dep": "30",
+     "t_ca_collections_commune": "Nîmes"
+    }
+   },
+   {
+    "id": 2001,
+    "type": "operations",
+    "values": {
+     "ca_collections.idno": "F027278",
+     "ca_collections.oa_number": "6853",
+     "ca_collections.lieudit": "Centre aquatique Estagnol parcelle BM 7",
+     "ca_collections.inrap_annee_inter": "2007",
+     "t_commune": "Clermont-l'Hérault",
+     "t_code_dep": "34",
+     "t_responsable": "MOREAU, Luc",
+     "t_ca_places_preferred_labels": "Clermont-l'Hérault",
+     "t_ca_collections_ca_entities": "MOREAU, Luc",
+     "t_ca_places_code_dep": "34",
+     "t_ca_collections_commune": "Clermont-l'Hérault"
+    }
+   },
+   {
+    "id": 2002,
+    "type": "operations",
+    "values": {
+     "ca_collections.idno": "D027671-2",
+     "ca_collections.oa_number": "7279",
+     "ca_collections.lieudit": "LGV CNM secteur 18 zone 2 Mas du Grès tranche 2A",
+     "ca_collections.inrap_annee_inter": "2009",
+     "t_commune": "Milhaud",
+     "t_code_dep": "30",
+     "t_responsable": "BERNARD, Jean",
+     "t_ca_places_preferred_labels": "Milhaud",
+     "t_ca_collections_ca_entities": "BERNARD, Jean",
+     "t_ca_places_code_dep": "30",
+     "t_ca_collections_commune": "Milhaud"
+    }
+   },
+   {
+    "id": 2003,
+    "type": "operations",
+    "values": {
+     "ca_collections.idno": "F162590",
+     "ca_collections.oa_number": "1113462",
+     "ca_collections.lieudit": "12 chemin de la Madrague",
+     "ca_collections.inrap_annee_inter": "2026",
+     "t_commune": "Castelnau-le-Lez",
+     "t_code_dep": "34",
+     "t_responsable": "DURAND, Paul",
+     "t_ca_places_preferred_labels": "Castelnau-le-Lez",
+     "t_ca_collections_ca_entities": "DURAND, Paul",
+     "t_ca_places_code_dep": "34",
+     "t_ca_collections_commune": "Castelnau-le-Lez"
+    }
+   },
+   {
+    "id": 2004,
+    "type": "operations",
+    "values": {
+     "ca_collections.idno": "F030136",
+     "ca_collections.oa_number": "081379",
+     "ca_collections.lieudit": "Fortin de Girolata",
+     "ca_collections.inrap_annee_inter": "2016",
+     "t_commune": "Osani",
+     "t_code_dep": "2A",
+     "t_responsable": "LEROY, Anne",
+     "t_ca_places_preferred_labels": "Osani",
+     "t_ca_collections_ca_entities": "LEROY, Anne",
+     "t_ca_places_code_dep": "2A",
+     "t_ca_collections_commune": "Osani"
+    }
+   }
+  ],
+  "ca_entities": [
+   {
+    "id": 3000,
+    "type": "org",
+    "values": {
+     "ca_entities.preferred_labels.displayname": "Service régional de l'archéologie Occitanie",
+     "ca_entities.precision_entite": "DRAC Occitanie, site de Montpellier",
+     "ca_entities.address": "5 rue de la Salle-l'Évêque\nCS 49020\n34967 Montpellier Cedex 2",
+     "ca_entities.idno": "ENT-0042"
+    }
+   },
+   {
+    "id": 3001,
+    "type": "org",
+    "values": {
+     "ca_entities.preferred_labels.displayname": "MARTIN, Claire",
+     "ca_entities.precision_entite": "Responsable d'opération, CRA Nîmes",
+     "ca_entities.address": "561 rue Étienne-Lenoir\n30900 Nîmes",
+     "ca_entities.idno": "ENT-0107"
+    }
+   },
+   {
+    "id": 3002,
+    "type": "org",
+    "values": {
+     "ca_entities.preferred_labels.displayname": "Musée de la Romanité",
+     "ca_entities.precision_entite": "",
+     "ca_entities.address": "16 boulevard des Arènes\n30000 Nîmes",
+     "ca_entities.idno": "ENT-0311"
+    }
+   },
+   {
+    "id": 3003,
+    "type": "org",
+    "values": {
+     "ca_entities.preferred_labels.displayname": "Laboratoire d'archéologie des métaux et de datation par thermoluminescence (très long intitulé)",
+     "ca_entities.precision_entite": "Unité mixte",
+     "ca_entities.address": "",
+     "ca_entities.idno": "ENT-0999"
+    }
+   }
+  ]
+ }
+}

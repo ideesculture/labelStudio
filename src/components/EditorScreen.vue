@@ -9,8 +9,18 @@ import FieldPalette from './FieldPalette.vue'
 import LabelCanvas from './LabelCanvas.vue'
 import SheetPreview from './SheetPreview.vue'
 import PropertiesPanel from './PropertiesPanel.vue'
-import PrintArea from './PrintArea.vue'
 import Icon from './Icon.vue'
+import { computed } from 'vue'
+import { apiMode } from '../lib/api'
+import { unknownFields } from '../lib/template'
+import { setCloseGuard } from '../lib/host'
+import { dirty as isDirty } from '../store'
+
+// Champs du modèle absents de sa liste de champs (clés de démonstration, fichiers anciens) : rendus vides (§ d.1)
+const unknown = computed(() => (apiMode ? unknownFields(state.template) : []))
+// Fermeture demandée par la page parente : confirmer si le modèle n'est pas enregistré (§ g.5)
+setCloseGuard(() => !isDirty.value || window.confirm('Le modèle a des modifications non enregistrées. Fermer quand même ?'))
+onBeforeUnmount(() => setCloseGuard(null))
 
 const isTyping = (e) => {
   const t = e.target
@@ -69,6 +79,8 @@ watch(() => state.ui.selected.length, (n, o) => {
 <template>
   <div class="app">
     <Toolbar ref="toolbar" />
+    <div v-if="unknown.length" class="unknown"><Icon name="warning" :size="14" />
+      Champs inconnus dans ce modèle, imprimés vides : {{ unknown.join(', ') }}. Remplacez-les par des champs de la palette.</div>
     <div class="main">
       <FieldPalette />
       <div class="work">
@@ -82,14 +94,13 @@ watch(() => state.ui.selected.length, (n, o) => {
         </button>
       </div>
     </div>
-    <PrintArea :template="state.template" :records="records" :active="state.ui.printing" :mode="state.ui.mode"
-      @done="state.ui.printing = false" />
   </div>
 </template>
 
 <style scoped>
-.app { display: grid; grid-template-rows: auto 1fr; height: 100vh; min-width: 960px; }
-.main { display: grid; grid-template-columns: minmax(230px, 25%) 1fr; min-height: 0; }
+.unknown { display: flex; gap: 8px; align-items: center; padding: 5px 14px; background: #fff4e5; color: #8a4b00; font-size: 12px; border-bottom: 1px solid #f3d8b0; }
+.app { display: flex; flex-direction: column; height: 100vh; min-width: 960px; }
+.main { flex: 1; display: grid; grid-template-columns: minmax(230px, 25%) 1fr; min-height: 0; }
 .work { display: flex; min-width: 0; min-height: 0; }
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .reopen {

@@ -1,0 +1,8 @@
+# labelstudio : fichier FACULTATIF. Le greffon fonctionne sans lui.
+# Pour l'utiliser, copier ce fichier en conf/labelstudio.conf.
+# Il ne sert qu'à couper le greffon sans supprimer son répertoire :
+#   enabled = 0  -> greffon désactivé (accroches, menu et API inactifs)
+#   enabled = 1  -> greffon actif (valeur par défaut)
+# Les réglages fonctionnels sont dans la table labelstudio_settings,
+# modifiables depuis l'écran de configuration.
+enabled = 1

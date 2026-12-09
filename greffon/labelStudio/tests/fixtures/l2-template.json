@@ -1,0 +1,530 @@
+{
+ "schemaVersion": 2,
+ "name": "EXEMPLE L2",
+ "description": "Étiquette de contenant : opération liée, matériaux, code-barres et QR code du numéro d'inventaire.",
+ "table": "ca_objects",
+ "types": [],
+ "scope": "user",
+ "group": null,
+ "label": {
+  "width": 70,
+  "height": 37,
+  "radius": 0,
+  "bg": "#ffffff",
+  "showCut": true,
+  "safety": 2,
+  "showSafety": true
+ },
+ "sheet": {
+  "paper": "A4",
+  "custom": {
+   "w": 210,
+   "h": 297
+  },
+  "orientation": "portrait",
+  "margins": {
+   "top": 0.5,
+   "right": 0,
+   "bottom": 0.5,
+   "left": 0
+  },
+  "gap": {
+   "h": 0,
+   "v": 0
+  },
+  "force": false,
+  "cols": 3,
+  "rows": 8,
+  "copies": 1,
+  "fill": "successive",
+  "start": 0,
+  "records": null,
+  "allowPaperChange": false
+ },
+ "fields": {
+  "ca_objects.idno": {
+   "label": "Numéro",
+   "group": "Fiche",
+   "kind": "bundle",
+   "bundle": "ca_objects.idno"
+  },
+  "ca_objects.preferred_labels": {
+   "label": "Libellé",
+   "group": "Fiche",
+   "kind": "bundle",
+   "bundle": "ca_objects.preferred_labels"
+  },
+  "t_ca_collections_preferred_labels": {
+   "label": "Collection (libellé)",
+   "group": "Liées",
+   "kind": "template",
+   "template": "<unit relativeTo=\"ca_collections\" delimiter=\"; \">^ca_collections.preferred_labels</unit>"
+  },
+  "t_parent_idno": {
+   "label": "Parent",
+   "group": "Hiérarchie",
+   "kind": "template",
+   "template": "^ca_objects.parent.idno"
+  },
+  "t_emplacement": {
+   "label": "Emplacement",
+   "group": "Localisation",
+   "kind": "template",
+   "template": "<unit relativeTo=\"ca_storage_locations\">^ca_storage_locations.hierarchy.preferred_labels.name%delimiter=_›_</unit>"
+  }
+ },
+ "elements": [
+  {
+   "id": "e01",
+   "type": "text",
+   "name": "",
+   "source": "ca_objects.preferred_labels",
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 2,
+   "y": 2,
+   "w": 49,
+   "h": 4.6,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 9,
+    "weight": 700,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0.3,
+    "align": "left",
+    "valign": "middle",
+    "fit": "shrinkLine",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e02",
+   "type": "text",
+   "name": "",
+   "source": "t_ca_collections_preferred_labels",
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 2,
+   "y": 6.6,
+   "w": 49,
+   "h": 3.6,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 7,
+    "weight": 400,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0.3,
+    "align": "left",
+    "valign": "middle",
+    "fit": "nowrap",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e03",
+   "type": "text",
+   "name": "",
+   "source": "t_parent_idno",
+   "text": "",
+   "prefix": "OA ",
+   "suffix": "",
+   "x": 2,
+   "y": 11.2,
+   "w": 30,
+   "h": 4.4,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 8,
+    "weight": 700,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0.3,
+    "align": "left",
+    "valign": "middle",
+    "fit": "wrap",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e04",
+   "type": "qr",
+   "name": "",
+   "source": "ca_objects.idno",
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 53,
+   "y": 2,
+   "w": 15,
+   "h": 15,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 8,
+    "weight": 400,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0,
+    "align": "left",
+    "valign": "middle",
+    "fit": "wrap",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": false,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e05",
+   "type": "line",
+   "name": "",
+   "source": null,
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 2,
+   "y": 17.6,
+   "w": 66,
+   "h": 0.8,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 8,
+    "weight": 400,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0.3,
+    "align": "left",
+    "valign": "middle",
+    "fit": "wrap",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.25,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e06",
+   "type": "text",
+   "name": "",
+   "source": "ca_objects.preferred_labels",
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 2,
+   "y": 19.2,
+   "w": 44,
+   "h": 3.6,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "plex-mono",
+    "size": 6.5,
+    "weight": 400,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0.3,
+    "align": "left",
+    "valign": "middle",
+    "fit": "nowrap",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e07",
+   "type": "text",
+   "name": "",
+   "source": "ca_objects.idno",
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 46,
+   "y": 19,
+   "w": 22,
+   "h": 6.2,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 11,
+    "weight": 800,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0.3,
+    "align": "right",
+    "valign": "middle",
+    "fit": "shrinkLine",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e08",
+   "type": "barcode",
+   "name": "",
+   "source": "ca_objects.idno",
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 2,
+   "y": 25.5,
+   "w": 44,
+   "h": 9.5,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "plex-mono",
+    "size": 5.5,
+    "weight": 400,
+    "italic": false,
+    "color": "#000000",
+    "bg": "",
+    "padding": 0,
+    "align": "center",
+    "valign": "middle",
+    "fit": "wrap",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e09",
+   "type": "text",
+   "name": "",
+   "source": "t_emplacement",
+   "text": "",
+   "prefix": "",
+   "suffix": "",
+   "x": 47,
+   "y": 26,
+   "w": 21,
+   "h": 9,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 5.5,
+    "weight": 400,
+    "italic": false,
+    "color": "#333333",
+    "bg": "",
+    "padding": 0.3,
+    "align": "right",
+    "valign": "bottom",
+    "fit": "wrap",
+    "lineHeight": 1.2,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  },
+  {
+   "id": "e10",
+   "type": "text",
+   "name": "",
+   "source": "today",
+   "text": "",
+   "prefix": "Imprimé le ",
+   "suffix": "",
+   "x": 47,
+   "y": 35.2,
+   "w": 21,
+   "h": 1.6,
+   "rotation": 0,
+   "locked": false,
+   "hidden": false,
+   "style": {
+    "font": "arial",
+    "size": 4,
+    "weight": 400,
+    "italic": false,
+    "color": "#555555",
+    "bg": "",
+    "padding": 0,
+    "align": "right",
+    "valign": "middle",
+    "fit": "wrap",
+    "lineHeight": 1.15,
+    "letterSpacing": 0,
+    "uppercase": false,
+    "borderWidth": 0,
+    "borderColor": "#000000",
+    "radius": 0
+   },
+   "code": {
+    "showText": true,
+    "symbology": "code128",
+    "ecc": "M"
+   },
+   "shape": {
+    "strokeWidth": 0.3,
+    "strokeColor": "#000000",
+    "dash": "solid",
+    "fill": ""
+   }
+  }
+ ],
+ "images": [],
+ "origin": null
+}

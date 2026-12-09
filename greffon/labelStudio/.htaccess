@@ -1,0 +1,9 @@
+# labelstudio : rien de ce répertoire n'est servi directement par Apache.
+# Les fichiers passent par LsAssetsController (index.php/labelStudio/LsAssets/…).
+<IfModule mod_authz_core.c>
+	Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+	Order allow,deny
+	Deny from all
+</IfModule>

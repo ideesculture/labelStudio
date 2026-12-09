@@ -1,0 +1,32 @@
+/*
+ * labelstudio : feuille du document d'impression (print/print.css)
+ * Copyright (C) 2026 IdéesCulture. Licence GPL v3 (voir LICENSE).
+ *
+ * Lue par wkhtmltopdf (QtWebKit 534) et par le navigateur : ni flexbox, ni grille,
+ * ni calc(), ni propriétés personnalisées, transform seulement préfixé en plus.
+ * Les positions et dimensions sont posées en ligne par render.js.
+ */
+@page { margin: 0; }
+
+body.ls-pdf { margin: 0; padding: 0; background: #ffffff; }
+body.ls-pdf .ls-page { page-break-after: always; page-break-inside: avoid; }
+body.ls-pdf .ls-page.ls-last { page-break-after: auto; }
+
+.ls-pages { margin: 0; padding: 0; }
+.ls-page, .ls-label, .ls-el, .ls-frame, .ls-content, .ls-txt { -webkit-box-sizing: border-box; box-sizing: border-box; }
+.ls-page { position: relative; overflow: hidden; background: #ffffff; }
+.ls-label { color: #000000; text-align: left; line-height: normal; }
+.ls-label img { max-width: none; }
+.ls-txt {
+  font-kerning: none; -webkit-font-kerning: none;
+  font-variant-ligatures: none; -webkit-font-variant-ligatures: none;
+  text-rendering: optimizeSpeed; text-transform: none; text-indent: 0;
+}
+.ls-measure { position: absolute; left: -20000px; top: 0; visibility: hidden; }
+
+/* Impression par le navigateur (singlePageEngine = browser) : pages bord à bord */
+@media print {
+  body.ls-screen { margin: 0; padding: 0; }
+  body.ls-screen .ls-page { page-break-after: always; }
+  body.ls-screen .ls-page.ls-last { page-break-after: auto; }
+}

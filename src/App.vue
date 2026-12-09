@@ -1,18 +1,46 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, watch, computed } from 'vue'
 import { state, initLibrary } from './store'
-import { route } from './router'
+import { route, status } from './router'
 import { device } from './lib/device'
+import { apiMode } from './lib/api'
+import { postToParent } from './lib/host'
+import { initSelection, selection } from './lib/selection'
 import TabletScreen from './components/TabletScreen.vue'
 import EditorScreen from './components/EditorScreen.vue'
 import PrintScreen from './components/PrintScreen.vue'
+import InstallScreen from './components/InstallScreen.vue'
+import ConfigScreen from './components/ConfigScreen.vue'
 import Icon from './components/Icon.vue'
 
-onMounted(() => { initLibrary() })
+const ready = computed(() => !apiMode || selection.ready)
+const usable = computed(() => ['ok', 'newer'].includes(status.schema) && status.engine === 'ok')
+
+onMounted(async () => {
+  if (apiMode && usable.value) {
+    await initSelection()
+    await initLibrary(selection.table)
+  } else if (!apiMode) {
+    await initLibrary()
+  } else {
+    selection.ready = true
+  }
+  postToParent('ready', { route: route.name })
+})
+// Titre du document parent (facultatif, § g.5)
+const TITLES = { print: 'Imprimer des étiquettes', editor: "Éditeur d'étiquettes", config: 'Configuration de labelStudio', install: 'Installation de labelStudio' }
+watch(() => route.name, (n) => { document.title = TITLES[n] || 'Étiquettes'; postToParent('title', { title: document.title }) }, { immediate: true })
 </script>
 
 <template>
-  <TabletScreen v-if="device.tablet" />
+  <div v-if="apiMode && status.schema === 'newer'" class="newer">
+    <Icon name="warning" :size="14" />Version du greffon antérieure à la base : modification des modèles désactivée
+  </div>
+  <InstallScreen v-if="route.name === 'install'" />
+  <ConfigScreen v-else-if="route.name === 'config'" />
+  <div v-else-if="!ready" class="boot"><Icon name="clock" :size="18" />Préparation de la sélection…</div>
+  <div v-else-if="selection.error && apiMode" class="boot err"><Icon name="warning" :size="18" />{{ selection.error.message }}</div>
+  <TabletScreen v-else-if="device.tablet" />
   <PrintScreen v-else-if="route.name === 'print'" />
   <EditorScreen v-else />
   <transition name="toast">
@@ -23,6 +51,9 @@ onMounted(() => { initLibrary() })
 </template>
 
 <style scoped>
+.newer { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 6px 12px; background: #fff4e5; color: #8a4b00; font-size: 12.5px; border-bottom: 1px solid #f3d8b0; }
+.boot { display: flex; align-items: center; justify-content: center; gap: 10px; height: 100vh; color: var(--text-2); font-size: 14px; }
+.boot.err { color: var(--danger); }
 .toast {
   position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 300;
   display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius);

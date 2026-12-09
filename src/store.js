@@ -1,6 +1,10 @@
 import { reactive, watch, computed, ref } from 'vue'
-import { createDefaultTemplate, normalizeTemplate, elementFromField, baseElement, uid } from './lib/template.js'
+import { createDefaultTemplate, normalizeTemplate, elementFromField, baseElement, uid, toSchemaV2, isFieldKey } from './lib/template.js'
 import { CONTEXTS } from './data/context.js'
+import { printLabels } from './lib/printing.js'
+import { api, apiMode } from './lib/api.js'
+import { selection } from './lib/selection.js'
+import { loadCatalog, fieldDefinition } from './lib/catalog.js'
 import { round, clamp } from './lib/units.js'
 import { library, loadLibrary, getEntry, saveToLibrary, canWrite } from './lib/library.js'
 
@@ -45,7 +49,26 @@ export const state = reactive({
   },
 })
 
-export const records = [...CONTEXTS.set.records, ...CONTEXTS.search.records]
+// Fiches d'exemple de l'éditeur : contextes simulés (démonstration) ; avec le greffon, les 50 premières
+// fiches de la sélection, lues avec les champs du modèle en cours
+export const records = reactive(apiMode ? [{}] : [...CONTEXTS.set.records, ...CONTEXTS.search.records])
+if (apiMode) {
+  let seq = 0
+  watch(() => JSON.stringify([state.template.fields, state.template.table, selection.ids.length]), async () => {
+    const n = ++seq
+    const ids = selection.ids.slice(0, 50)
+    const fields = Object.entries(state.template.fields || {}).filter(([k, d]) => isFieldKey(k) && !String(d.template || '').startsWith('demo:'))
+      .map(([key, definition]) => ({ key, definition }))
+    if (!ids.length || !fields.length) { records.splice(0, records.length, ...(ids.length ? ids.map((id) => ({ _id: id })) : [{}])); return }
+    try {
+      const { data } = await api.post('Records', { table: selection.table, ids, fields })
+      if (n !== seq) return
+      const list = data.records.map((r) => ({ ...r.values, _id: r.id, _type: r.type, _title: r.title }))
+      records.splice(0, records.length, ...(list.length ? list : [{}]))
+    } catch { /* aperçu sans valeurs */ }
+  })
+  watch(() => state.template.table || selection.table, (t) => loadCatalog(t, state.template.types?.[0] || null), { immediate: true })
+}
 
 // Imperative hooks registered by the active view (zoom commands)
 export const viewApi = { fit: null, actual: null, zoomIn: null, zoomOut: null }
@@ -164,6 +187,15 @@ export function bbox(els) {
 export function addField(key, cx, cy) {
   const L = state.template.label
   const el = elementFromField(key)
+  if (apiMode) {
+    // Codes : numéro de la fiche par défaut ; champ du catalogue : sa définition est copiée dans le modèle (D4)
+    const table = state.template.table || selection.table || 'ca_objects'
+    if ((el.type === 'barcode' || el.type === 'qr') && !isFieldKey(el.source)) el.source = table + '.idno'
+    if (isFieldKey(el.source) && !state.template.fields[el.source]) {
+      const def = fieldDefinition(el.source) || (el.source === table + '.idno' ? { label: 'Numéro', group: 'Fiche', kind: 'bundle', bundle: el.source } : null)
+      if (def) state.template.fields[el.source] = def
+    }
+  }
   el.w = Math.min(el.w, Math.max(1, L.width - 2 * L.safety))
   el.h = Math.min(el.h, Math.max(0.5, L.height - 2 * L.safety))
   if (el.type === 'qr') el.w = el.h = Math.min(el.w, el.h)
@@ -334,7 +366,7 @@ export function newTemplate() {
 }
 
 export function exportTemplate() {
-  const data = JSON.stringify(state.template, null, 2)
+  const data = JSON.stringify(toSchemaV2(state.template), null, 2)
   const blob = new Blob([data], { type: 'application/json' })
   const a = document.createElement('a')
   const slug = (state.template.name || 'modele')
@@ -361,9 +393,25 @@ export function setLabelSize(w, h) {
   L.height = round(h)
 }
 
-export function printSheet() {
+// Planche d'essai de l'éditeur : modèle en cours (non enregistré), fiches d'exemple.
+// PDF par le serveur (Q13) ; impression par le navigateur en démonstration.
+export async function printSheet() {
+  if (state.ui.printing) return
   checkpoint()
   state.ui.printing = true
+  try {
+    const t = JSON.parse(JSON.stringify(state.template))
+    const res = await printLabels({
+      template: t, templateId: null, sheet: t.sheet, records, table: t.table || 'ca_objects', sel: null,
+      context: 'editor', device: 'desktop', download: false,
+    })
+    if (res.engine === 'server') toast(`Planche d'essai prête : ${res.labels} étiquette(s), ${res.pages} page(s)`)
+  } catch (err) {
+    console.error(err)
+    toast(err.message || "L'impression de la planche d'essai a échoué", 'error')
+  } finally {
+    state.ui.printing = false
+  }
 }
 
 /* ---------- Library documents (open / save / save as) ---------- */
@@ -379,8 +427,8 @@ const savedCanon = ref(null)
 export const dirty = computed(() => savedCanon.value === null || canon(state.template) !== savedCanon.value)
 export const canSaveInPlace = computed(() => !!state.template.id && !!getEntry(state.template.id) && canWrite(state.template.scope))
 
-export async function initLibrary() {
-  await loadLibrary()
+export async function initLibrary(table = null) {
+  await loadLibrary(table)
   const e = state.template.id ? getEntry(state.template.id) : null
   if (e) savedCanon.value = canon(e.template)
   else if (state.template.id) { state.template.id = null; if (state.template.scope !== 'file') state.template.scope = null }

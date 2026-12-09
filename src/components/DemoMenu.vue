@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { session } from '../lib/library'
+import { apiMode } from '../lib/api'
 import { ctx, setContext } from '../router'
 import Icon from './Icon.vue'
 import Check from './Check.vue'
@@ -15,7 +16,7 @@ const ORIGINS = [
 </script>
 
 <template>
-  <div class="demo" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
+  <div v-if="!apiMode" class="demo" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
     <button class="dbtn" :class="{ on: open, admin: session.admin }" title="Réglages de démonstration" @click="open = !open">
       <Icon name="flask" :size="14" />Démo<span v-if="session.admin" class="adm">admin</span>
     </button>

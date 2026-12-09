@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { session, REGION, REGION_CODE } from '../lib/library'
+import { canWrite, REGION, REGION_CODE } from '../lib/library'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 
@@ -11,7 +11,7 @@ const nm = ref(props.name)
 const scope = ref('personal')
 const DESTS = computed(() => [
   { id: 'personal', icon: 'user', label: 'Mes modèles', hint: 'Visible par vous seul·e' },
-  ...(session.admin ? [
+  ...(canWrite('national') ? [
     { id: 'region', icon: 'pin', label: `Partagé · Ma région`, hint: `${REGION} (${REGION_CODE}) — tous les agents de la région` },
     { id: 'national', icon: 'globe', label: 'Partagé · National', hint: 'Toutes les régions' },
   ] : []),
@@ -35,7 +35,7 @@ function submit() {
           <span class="dtxt"><strong>{{ d.label }}</strong><span>{{ d.hint }}</span></span>
         </label>
       </div>
-      <p v-if="!session.admin" class="hint">
+      <p v-if="!canWrite('national')" class="hint">
         <Icon name="info" :size="12" style="display:inline;vertical-align:-2px" />
         Les modèles partagés (région, national) sont gérés par les administratrices.
       </p>

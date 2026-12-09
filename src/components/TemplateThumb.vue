@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { PX_PER_MM as PX } from '../lib/units'
 import LabelRender from './LabelRender.vue'
+import { apiMode } from '../lib/api'
+import { sampleFor } from '../lib/selection'
 
 // Scaled real preview of a template filled with one record
 const props = defineProps({
@@ -11,13 +13,15 @@ const props = defineProps({
   maxH: { type: Number, default: 130 },
 })
 const L = computed(() => props.template.label)
+// Avec le greffon, chaque modèle a ses propres champs : la vignette lit la première fiche pour ce modèle
+const rec = computed(() => (apiMode ? sampleFor(props.template) : props.record))
 const scale = computed(() => Math.min(props.maxW / (L.value.width * PX), props.maxH / (L.value.height * PX), 4))
 </script>
 
 <template>
   <div class="thumb" :style="{ width: L.width * PX * scale + 'px', height: L.height * PX * scale + 'px', borderRadius: L.radius * PX * scale + 'px' }">
     <div class="inner" :style="{ transform: `scale(${scale})` }">
-      <LabelRender :label="L" :elements="template.elements" :images="template.images" :record="record" />
+      <LabelRender :label="L" :elements="template.elements" :images="template.images" :fields="template.fields" :record="rec" />
     </div>
   </div>
 </template>

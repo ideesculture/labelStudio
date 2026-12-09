@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { computeLayout, paginate } from '../lib/sheet'
+import { computeLayout, paginate } from '../lib/engine'
 import { PX_PER_MM as PX } from '../lib/units'
 import LabelRender from './LabelRender.vue'
 

@@ -4,7 +4,7 @@ import {
   library, byScope, SCOPES, REGION, REGION_CODE, session, canWrite, renameEntry, duplicateEntry,
   removeFromLibrary, readTemplateFile, saveToLibrary, uniqueName,
 } from '../lib/library'
-import { computeLayout } from '../lib/sheet'
+import { computeLayout } from '../lib/engine'
 import { fmt } from '../lib/units'
 import { toast } from '../store'
 import Icon from './Icon.vue'
@@ -16,11 +16,13 @@ const props = defineProps({
   selectedId: { type: String, default: null },
   initialTab: { type: String, default: 'shared' },
   pickLabel: { type: String, default: 'Choisir' },
+  // « Créer un modèle » : seulement avec le droit de modifier les modèles (D1)
+  canCreate: { type: Boolean, default: true },
 })
 const emit = defineEmits(['pick', 'create'])
 
 const TABS = [
-  { id: 'shared', icon: 'users', label: 'Modèles partagés', hint: 'Définis par les administratrices, pour votre région ou pour tout l\'Inrap' },
+  { id: 'shared', icon: 'users', label: 'Modèles partagés', hint: 'Définis par les administratrices, pour votre groupe ou pour tout l\'établissement' },
   { id: 'personal', icon: 'user', label: 'Mes modèles', hint: 'Vos modèles personnels, que vous pouvez modifier' },
   { id: 'file', icon: 'fileUp', label: 'Charger un fichier', hint: 'Un modèle reçu ou exporté, au format .json' },
 ]
@@ -144,7 +146,7 @@ async function saveFileToMine() {
               </template>
             </div>
           </article>
-          <button v-if="s.id === 'personal' && !q" class="card create" @click="emit('create')">
+          <button v-if="s.id === 'personal' && !q && canCreate" class="card create" @click="emit('create')">
             <span class="cplus"><Icon name="plus" :size="20" /></span>
             <span class="name">Créer un modèle</span>
             <span class="sub">Ouvre l'éditeur avec un modèle vierge</span>
@@ -157,7 +159,7 @@ async function saveFileToMine() {
       <p v-if="tab === 'shared'" class="foot-hint">
         <Icon name="info" :size="13" />
         Les modèles partagés ne se modifient pas ici : dupliquez-les dans « Mes modèles » pour les adapter.
-        <template v-if="session.admin"> Mode administratrice actif : vous pouvez les renommer ou les supprimer.</template>
+        <template v-if="canWrite('national')"> Mode administratrice actif : vous pouvez les renommer ou les supprimer.</template>
       </p>
     </template>
 

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { state, records, printSheet } from '../../store'
 import { PAPERS } from '../../data/presets'
-import { computeLayout, paginate, selectedRecordIds } from '../../lib/sheet'
+import { computeLayout, paginate, selectedRecordIds } from '../../lib/engine'
 import { recordTitle } from '../../data/catalog'
 import { fmt, round } from '../../lib/units'
 import Icon from '../Icon.vue'

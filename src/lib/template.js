@@ -47,10 +47,10 @@ export const DEFAULT_SHEET = {
 
 export function baseElement(type) {
   return {
-    id: uid(), type, source: null, text: '', prefix: '', name: '',
-    x: 0, y: 0, w: 20, h: 5, locked: false, hidden: false,
+    id: uid(), type, source: null, text: '', prefix: '', suffix: '', name: '',
+    x: 0, y: 0, w: 20, h: 5, rotation: 0, locked: false, hidden: false,
     style: { ...DEFAULT_STYLE },
-    code: { showText: true },
+    code: { showText: true, symbology: 'code128', ecc: 'M' },
     shape: { ...DEFAULT_SHAPE },
   }
 }
@@ -115,17 +115,50 @@ function mergeEl(raw) {
   }
 }
 
-// Fills missing properties so older or hand-edited JSON files stay usable
+// Portées : celles de l'API (CONTRAT.md § c) et celles des onglets de l'interface
+const SCOPE_FROM_V2 = { global: 'national', group: 'region', user: 'personal' }
+const SCOPE_TO_V2 = { national: 'global', region: 'group', personal: 'user', file: 'user' }
+export const scopeToV2 = (s) => SCOPE_TO_V2[s] || 'user'
+export const scopeFromV2 = (s) => SCOPE_FROM_V2[s] || 'personal'
+
+const FIELD_KEY = /^(ca_[a-z_]+(\.[A-Za-z0-9_]+){1,4}|t_[a-z0-9_]{1,80})$/
+const SPECIAL = ['free', 'today', 'input']
+/** Clé de champ valable au sens du schéma (ca_… ou t_…). */
+export const isFieldKey = (k) => typeof k === 'string' && FIELD_KEY.test(k)
+/** Clé du catalogue de démonstration (op_*, ct_*, mo_*, lo_*), inconnue de toute table. */
+export const isDemoKey = (k) => typeof k === 'string' && !!FIELD_MAP[k] && !SPECIAL.includes(k) && !isFieldKey(k)
+
+// Fills missing properties so older or hand-edited JSON files stay usable.
+// Lit la version 1 (maquette) et la version 2 (CONTRAT.md § d) ; l'objet rendu garde, pour l'interface,
+// id (bibliothèque) et scope (onglet : national, region, personal, file), plus les propriétés de la version 2.
 export function normalizeTemplate(raw) {
   if (!raw || typeof raw !== 'object' || !raw.label) throw new Error('Modèle invalide')
+  const v2 = raw.schemaVersion === 2
   const s = raw.sheet || {}
+  const fields = raw.fields && typeof raw.fields === 'object' && !Array.isArray(raw.fields) ? { ...raw.fields } : {}
+  const elements = (raw.elements || []).map(mergeEl)
+  // Un fichier de version 2 produit par la démonstration désigne ses champs par t_<clé> : on retrouve la clé
+  for (const el of elements) {
+    if (typeof el.source === 'string' && el.source.startsWith('t_') && isDemoKey(el.source.slice(2)) && fields[el.source]?.demo !== false) {
+      if (!fields[el.source] || fields[el.source].template === 'demo:' + el.source.slice(2)) {
+        delete fields[el.source]
+        el.source = el.source.slice(2)
+      }
+    }
+    if (![0, 90, 180, 270].includes(el.rotation)) el.rotation = 0
+  }
   return {
-    version: 1,
-    id: raw.id || null, // library id (null = not saved yet)
-    scope: raw.scope || null, // national | region | personal | file | null (unsaved)
+    schemaVersion: 2,
+    id: v2 ? null : raw.id || null, // library id (null = not saved yet)
+    scope: v2 ? (raw.scope ? scopeFromV2(raw.scope) : null) : raw.scope || null, // national | region | personal | file | null
+    group: raw.group || null,
     name: raw.name || 'Modèle sans nom',
+    description: raw.description || '',
+    table: raw.table || '',
+    types: Array.isArray(raw.types) ? raw.types.filter((t) => typeof t === 'string') : [],
+    fields,
     label: { ...DEFAULT_LABEL, ...raw.label },
-    elements: (raw.elements || []).map(mergeEl),
+    elements,
     // Embedded JPEG images (logos…), referenced by image elements through imageId
     images: Array.isArray(raw.images) ? raw.images.filter((i) => i && i.id && i.src) : [],
     sheet: {
@@ -134,6 +167,54 @@ export function normalizeTemplate(raw) {
       margins: { ...DEFAULT_SHEET.margins, ...(s.margins || {}) },
       gap: { ...DEFAULT_SHEET.gap, ...(s.gap || {}) },
     },
+    origin: raw.origin || null,
+  }
+}
+
+/** Champs du modèle (sources) qui ne sont ni des sources spéciales ni décrits dans fields. */
+export function unknownFields(t) {
+  const out = new Set()
+  for (const el of t.elements || []) {
+    if (!el.source || SPECIAL.includes(el.source)) continue
+    if (!t.fields?.[el.source]) out.add(el.source)
+  }
+  return [...out]
+}
+
+/**
+ * JSON de version 2 (modele.schema.json) : export de fichier et corps de TemplateSave.
+ * Les clés de démonstration deviennent t_<clé>, avec une définition marquée « demo: » que le serveur refuse :
+ * l'éditeur les signale comme champs inconnus.
+ */
+export function toSchemaV2(t) {
+  const fields = {}
+  const elements = (t.elements || []).map((el) => {
+    const e = JSON.parse(JSON.stringify(el))
+    for (const k of Object.keys(e)) if (!['id', 'type', 'name', 'source', 'text', 'prefix', 'suffix', 'x', 'y', 'w', 'h', 'rotation', 'locked', 'hidden', 'style', 'code', 'shape', 'imageId', 'fit'].includes(k)) delete e[k]
+    if (e.type === 'line' || e.type === 'rect' || e.type === 'image') e.source = null
+    if (isDemoKey(e.source)) {
+      const key = 't_' + e.source
+      fields[key] = { label: fieldLabel(e.source), group: 'Démonstration', kind: 'template', template: 'demo:' + e.source }
+      e.source = key
+    } else if (e.source && !SPECIAL.includes(e.source) && t.fields?.[e.source]) {
+      fields[e.source] = t.fields[e.source]
+    }
+    return e
+  })
+  return {
+    schemaVersion: 2,
+    name: t.name || 'Modèle sans nom',
+    description: t.description || '',
+    table: t.table || '',
+    types: t.types || [],
+    scope: scopeToV2(t.scope),
+    group: t.group || null,
+    label: { ...t.label },
+    sheet: { ...JSON.parse(JSON.stringify(t.sheet)), records: null, start: 0 },
+    fields,
+    elements,
+    images: (t.images || []).map((i) => ({ ...i })),
+    origin: t.origin || null,
   }
 }
 
@@ -166,6 +247,7 @@ export function createDefaultTemplate() {
   ]
   return normalizeTemplate({
     version: 1,
+    table: 'ca_objects',
     name: 'Contenant 70 × 37',
     label: { ...DEFAULT_LABEL },
     elements: els,

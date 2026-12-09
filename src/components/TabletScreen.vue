@@ -3,8 +3,10 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { route, context } from '../router'
 import { library, byScope, getEntry, SCOPES, REGION, REGION_CODE, readTemplateFile, saveToLibrary, uniqueName } from '../lib/library'
-import { computeLayout, paginate } from '../lib/sheet'
-import { generatePdf } from '../lib/pdf'
+import { computeLayout, paginate } from '../lib/engine'
+import { apiMode } from '../lib/api'
+import { loadRecords, selection } from '../lib/selection'
+import { printLabels } from '../lib/printing'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
 import { toast } from '../store'
@@ -13,7 +15,7 @@ import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
 
 const ctx = computed(() => context())
-const recs = computed(() => ctx.value.records)
+const allRecs = computed(() => ctx.value.records)
 const LS_LAST = 'labelstudio.print.last'
 const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
 
@@ -30,6 +32,13 @@ const fileTpl = ref(null) // template loaded from a file, kept in memory
 const useFile = ref(false)
 const tpl = computed(() => (useFile.value ? fileTpl.value : getEntry(selectedId.value)?.template) || null)
 const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value)?.scope))
+// Valeurs des fiches pour le modèle choisi (greffon) ; restriction de types du modèle (D3)
+watch(tpl, (t) => { if (t) loadRecords(t) }, { immediate: true })
+const recs = computed(() => {
+  const types = tpl.value?.types
+  return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
+})
+const otherType = computed(() => allRecs.value.length - recs.value.length)
 
 const groups = computed(() => (tab.value === 'shared'
   ? [
@@ -114,11 +123,17 @@ async function makePdf() {
   if (!total.value || busy.value) return
   busy.value = true
   try {
-    const res = await generatePdf({ template: tpl.value, sheet: sheet.value, records: recs.value })
-    toast(`PDF prêt : ${plural(res.labels, 'étiquette')}, ${plural(res.pages, 'page')}`)
+    // PDF produit par wkhtmltopdf sur le serveur (Q13), ouvert dans un nouvel onglet
+    const entry = useFile.value ? null : getEntry(selectedId.value)
+    const res = await printLabels({
+      template: tpl.value, templateId: entry?.serverId ?? null, revision: entry?.revision ?? null,
+      sheet: sheet.value, records: recs.value, table: ctx.value.table, sel: ctx.value.sel ?? null,
+      context: useFile.value ? 'file' : ctx.value.kind, device: 'tablet', download: false,
+    })
+    if (res.engine === 'server') toast(`PDF prêt : ${plural(res.labels, 'étiquette')}, ${plural(res.pages, 'page')}`)
   } catch (err) {
     console.error(err)
-    toast('La génération du PDF a échoué', 'error')
+    toast(err.message || 'La génération du PDF a échoué', 'error')
   } finally {
     busy.value = false
   }

@@ -1,3 +1,12 @@
+/* Police de l'interface, livrée avec l'application (aucun appel à un service de polices) */
+@font-face {
+  font-family: 'Inter';
+  src: url('./assets/fonts/Inter-ui.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #f3f4f6;
   --panel: #ffffff;

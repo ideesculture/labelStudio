@@ -1,8 +1,11 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { route, go, context } from '../router'
+import { route, go, context, editAllowed } from '../router'
+import { closeApp, navigateTo } from '../lib/host'
 import { library, getEntry, SCOPES } from '../lib/library'
-import { computeLayout, paginate } from '../lib/sheet'
+import { computeLayout, paginate } from '../lib/engine'
+import { apiMode } from '../lib/api'
+import { loadRecords, selection } from '../lib/selection'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
 import { openTemplate, state, toast } from '../store'
@@ -14,11 +17,10 @@ import DemoMenu from './DemoMenu.vue'
 import TemplatePicker from './TemplatePicker.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
-import PrintArea from './PrintArea.vue'
-import { generatePdf } from '../lib/pdf'
+import { printLabels, engineFor } from '../lib/printing'
 
 const ctx = computed(() => context())
-const recs = computed(() => ctx.value.records)
+const allRecs = computed(() => ctx.value.records)
 const LS_LAST = 'labelstudio.print.last'
 
 // Template chosen from a file is not in the library: kept in memory only
@@ -26,6 +28,13 @@ const fileTpl = ref(null)
 const entry = computed(() => (route.templateId && route.templateId !== 'fichier' ? getEntry(route.templateId) : null))
 const tpl = computed(() => (route.templateId === 'fichier' ? fileTpl.value : entry.value?.template) || null)
 const scope = computed(() => (route.templateId === 'fichier' ? 'file' : entry.value?.scope))
+// Valeurs des fiches pour le modèle choisi (greffon) ; restriction de types du modèle (D3)
+watch(tpl, (t) => { if (t) loadRecords(t) }, { immediate: true })
+const recs = computed(() => {
+  const types = tpl.value?.types
+  return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
+})
+const otherType = computed(() => allRecs.value.length - recs.value.length)
 
 function pick(t) {
   if (t.id && getEntry(t.id)) {
@@ -62,22 +71,39 @@ const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const paperOpts = computed(() => PAPERS.map((p) => ({ value: p.id, label: p.id })))
 const fits = (pid) => computeLayout({ ...tpl.value.sheet, paper: pid }, tpl.value.label).perPage > 0
 
-const printing = ref(false)
-function print() { if (total.value) printing.value = true }
-const pdfBusy = ref(false)
-async function downloadPdf() {
-  if (!total.value || pdfBusy.value) return
-  pdfBusy.value = true
+// Impression : PDF produit par wkhtmltopdf sur le serveur (Q13) ; navigateur en démonstration
+// ou si singlePageEngine = browser pour une planche seule
+const busy = ref('')
+const progress = ref(null)
+async function run(download) {
+  if (!total.value || busy.value) return
+  busy.value = download ? 'pdf' : 'print'
+  progress.value = null
   try {
-    const res = await generatePdf({ template: tpl.value, sheet: sheet.value, records: recs.value })
-    toast(`PDF téléchargé : ${res.labels} étiquette(s), ${res.pages} page(s)`)
+    const res = await printLabels({
+      template: tpl.value, templateId: entry.value?.serverId ?? null, revision: entry.value?.revision ?? null,
+      sheet: sheet.value, records: recs.value, table: ctx.value.table, sel: ctx.value.sel ?? null,
+      context: scope.value === 'file' ? 'file' : ctx.value.kind, device: 'desktop', download,
+      onProgress: (job) => { progress.value = job },
+    })
+    if (res.engine === 'server') toast(`PDF prêt : ${plural(res.labels, 'étiquette')}, ${plural(res.pages, 'page')}`)
   } catch (err) {
     console.error(err)
-    toast('La génération du PDF a échoué', 'error')
+    toast(err.message || "L'impression a échoué", 'error')
   } finally {
-    pdfBusy.value = false
+    busy.value = ''
+    progress.value = null
   }
 }
+const print = () => run(false)
+const downloadPdf = () => run(true)
+const busyLabel = computed(() => {
+  const j = progress.value
+  if (!j) return 'Préparation…'
+  if (j.status === 'queued') return j.queuePosition ? `En attente (${j.queuePosition})…` : 'En attente…'
+  return `Production du PDF… ${j.progress || 0} %`
+})
+const browserHint = computed(() => engineFor(pages.value.length) === 'browser')
 const onKey = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p' && tpl.value) { e.preventDefault(); print() }
 }
@@ -95,20 +121,28 @@ function createTemplate() {
   go('editor')
 }
 const lastId = localStorage.getItem(LS_LAST)
+// Aucun modèle utilisable pour la table et les types de la sélection
+const noTemplate = computed(() => !library.items.some((e) => !apiMode || !e.table || !ctx.value.table || e.table === ctx.value.table))
+const typeNames = computed(() => Object.keys(ctx.value.types || {}).join(', '))
+function goBack() {
+  if (!apiMode) return
+  if (ctx.value.returnUrl) navigateTo(ctx.value.returnUrl)
+  else closeApp()
+}
 const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
 </script>
 
 <template>
   <div class="pscreen">
-    <!-- Simulated Comodo context -->
+    <!-- Contexte de la sélection (simulé en démonstration) -->
     <div class="ctxbar">
-      <button class="back" :title="ctx.back + ' (simulation)'" @click="() => {}"><Icon name="arrowLeft" :size="15" />{{ ctx.back }}</button>
+      <button class="back" :title="apiMode ? ctx.back : ctx.back + ' (simulation)'" @click="goBack"><Icon name="arrowLeft" :size="15" />{{ ctx.back }}</button>
       <span class="vsep"></span>
       <span class="kind" :class="ctx.kind"><Icon :name="ctx.kind === 'set' ? 'layers' : 'search'" :size="13" />{{ ctx.kindLabel }}</span>
       <span class="ctitle">{{ ctx.title }}</span>
       <span class="ccount">· {{ plural(recs.length, ctx.kind === 'set' ? 'fiche' : 'résultat') }}</span>
       <span class="spacer"></span>
-      <button class="link" title="Créer ou modifier des modèles d'étiquettes" @click="go('editor')"><Icon name="edit" :size="14" />Éditeur de modèles</button>
+      <button v-if="editAllowed()" class="link" title="Créer ou modifier des modèles d'étiquettes" @click="go('editor')"><Icon name="edit" :size="14" />Éditeur de modèles</button>
       <DemoMenu />
     </div>
 
@@ -121,7 +155,14 @@ const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
             L'aperçu montre la première fiche.</p>
         </header>
         <div v-if="route.templateId && library.ready" class="note warn"><Icon name="warning" :size="15" /><span>Ce modèle n'existe plus. Choisissez-en un autre.</span></div>
-        <TemplatePicker v-if="library.ready" :record="recs[0]" :selected-id="lastId" pick-label="Utiliser" @pick="pick" @create="createTemplate" />
+        <div v-if="library.ready && noTemplate" class="empty">
+          <Icon name="label" :size="28" />
+          <h2>Aucun modèle d'étiquette pour les fiches {{ typeNames ? 'de type ' + typeNames : 'de cette table' }}.</h2>
+          <p v-if="editAllowed()">Créez un premier modèle dans l'éditeur.</p>
+          <p v-else>Demandez à un administrateur de labelStudio de créer un modèle ou de vous en partager un.</p>
+          <button v-if="editAllowed()" class="btn primary" @click="createTemplate"><Icon name="plus" :size="15" />Créer un modèle</button>
+        </div>
+        <TemplatePicker v-if="library.ready" :can-create="editAllowed()" :record="recs[0]" :selected-id="lastId" pick-label="Utiliser" @pick="pick" @create="createTemplate" />
       </div>
 
       <!-- Step 2: check and print -->
@@ -166,22 +207,27 @@ const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
 
           <div v-if="!layout.perPage" class="note warn"><Icon name="warning" :size="15" /><span>Ce modèle ne tient pas sur ce papier.</span></div>
 
+          <div v-if="selection.loading" class="note"><Icon name="clock" :size="15" /><span>Lecture des fiches… {{ selection.progress }} / {{ selection.ids.length }}</span></div>
+          <div v-if="otherType" class="note warn"><Icon name="warning" :size="15" /><span>{{ otherType }} fiche{{ otherType > 1 ? 's' : '' }} d'un autre type ne {{ otherType > 1 ? 'seront' : 'sera' }} pas imprimée{{ otherType > 1 ? 's' : '' }}.</span></div>
           <div class="summary">
             <strong>{{ plural(total, 'étiquette') }}</strong> sur {{ plural(pages.length, 'planche') }} {{ sheet.paper }}
           </div>
-          <button class="btn primary big" :disabled="!total" @click="print"><Icon name="print" :size="18" />Imprimer</button>
-          <button class="btn big2" :disabled="!total || pdfBusy" @click="downloadPdf"><Icon name="download" :size="16" />{{ pdfBusy ? 'Génération du PDF…' : 'Télécharger le PDF' }}</button>
-          <p class="hint center">À l'impression : échelle 100 %, sans marges.</p>
-          <button class="link small" @click="editTemplate"><Icon name="edit" :size="13" />Modifier ce modèle</button>
+          <button class="btn primary big" :disabled="!total || !!busy || selection.loading" @click="print"><Icon name="print" :size="18" />{{ busy === 'print' ? busyLabel : 'Imprimer' }}</button>
+          <button class="btn big2" :disabled="!total || !!busy || selection.loading" @click="downloadPdf"><Icon name="download" :size="16" />{{ busy === 'pdf' ? busyLabel : 'Télécharger le PDF' }}</button>
+          <p class="hint center">{{ browserHint ? "À l'impression : échelle 100 %, sans marges." : 'Le PDF s\'ouvre dans un nouvel onglet : imprimez-le à 100 %, sans ajustement à la page.' }}</p>
+          <button v-if="editAllowed()" class="link small" @click="editTemplate"><Icon name="edit" :size="13" />Modifier ce modèle</button>
         </aside>
       </div>
     </main>
 
-    <PrintArea v-if="tpl" :template="tpl" :sheet="sheet" :records="recs" :active="printing" @done="printing = false" />
   </div>
 </template>
 
 <style scoped>
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 22px 24px; margin-bottom: 18px;
+  border: 1px dashed var(--border, #d6dae0); border-radius: 10px; background: #fff; color: var(--text-2); }
+.empty h2 { font-size: 16px; color: var(--text, #1f242b); margin: 0; }
+.empty p { margin: 0; }
 .pscreen { height: 100vh; display: flex; flex-direction: column; background: var(--bg); font-size: 13px; }
 .ctxbar {
   display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; flex: none;

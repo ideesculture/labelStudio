@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, reactive } from 'vue'
-import { GROUPS, sampleValue } from '../data/catalog'
+import { sampleValue } from '../data/catalog'
+import { paletteGroups } from '../lib/catalog'
 import { state, records, addField, addImage, registerImage, removeImage, IMAGE_MAX_BYTES } from '../store'
 import Icon from './Icon.vue'
 
@@ -21,13 +22,13 @@ function sample(f) {
   const kind = f.kind || 'text'
   if (kind === 'line') return 'Trait horizontal ou vertical'
   if (kind === 'rect') return 'Cadre, fond de couleur'
-  if (kind === 'barcode' || kind === 'qr') return record.value.ct_id
+  if (kind === 'barcode' || kind === 'qr') return record.value?.ct_id ?? ''
   return sampleValue(f.key, record.value)
 }
 
 const groups = computed(() => {
   const n = norm(q.value.trim())
-  return GROUPS.map((g) => ({
+  return paletteGroups.value.map((g) => ({
     ...g,
     fields: g.fields.filter((f) => !n || norm(f.label).includes(n) || norm(sample(f)).includes(n) || norm(f.key).includes(n)),
   })).filter((g) => g.fields.length)
@@ -72,8 +73,8 @@ function add(f) {
   addField(f.key)
 }
 function allToggle() {
-  const anyOpen = GROUPS.some((g) => !collapsed[g.id])
-  GROUPS.forEach((g) => { collapsed[g.id] = anyOpen })
+  const anyOpen = paletteGroups.value.some((g) => !collapsed[g.id])
+  paletteGroups.value.forEach((g) => { collapsed[g.id] = anyOpen })
 }
 </script>
 

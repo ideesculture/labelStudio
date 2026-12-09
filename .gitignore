@@ -3,3 +3,4 @@ dist/
 .qa/
 *.avant-*
 .context.js.avant-*
+paquets/

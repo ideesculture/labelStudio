@@ -9,6 +9,9 @@ const props = defineProps({
 
 // 24 × 24 stroke icons; each entry is a list of path definitions
 const ICONS = {
+  close: ['M6 6l12 12', 'M18 6 6 18'],
+  refresh: ['M20 11a8 8 0 0 0-14.9-3.9L4 8', 'M4 4v4h4', 'M4 13a8 8 0 0 0 14.9 3.9L20 16', 'M20 20v-4h-4'],
+  clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M12 7v5l3 2'],
   globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M3 12h18', 'M12 3a14 14 0 0 1 0 18', 'M12 3a14 14 0 0 0 0 18'],
   user: ['M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8z', 'M4 21a8 8 0 0 1 16 0'],
   users: ['M9 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8z', 'M2 21a7 7 0 0 1 14 0', 'M16 4.5a3.5 3.5 0 0 1 0 7', 'M18 14.5a6 6 0 0 1 4 6.5'],

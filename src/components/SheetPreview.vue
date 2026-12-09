@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { state, records, viewApi } from '../store'
-import { computeLayout, paginate } from '../lib/sheet'
+import { computeLayout, paginate } from '../lib/engine'
 import { PX_PER_MM as PX, clamp, fmt } from '../lib/units'
 import LabelRender from './LabelRender.vue'
 import ViewFooter from './ViewFooter.vue'

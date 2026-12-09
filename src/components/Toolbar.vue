@@ -37,7 +37,7 @@ function rec(d) {
         <rect x="2" y="5" width="20" height="14" rx="3" fill="var(--accent)" />
         <path d="M6 10h8M6 14h12" stroke="#fff" stroke-width="2" stroke-linecap="round" />
       </svg>
-      <span class="bname">Studio d'étiquettes</span>
+      <span class="bname">labelStudio</span>
     </div>
     <nav class="screens">
       <button class="scr on" title="Éditeur de modèles">Éditeur</button>

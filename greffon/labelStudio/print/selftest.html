@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!--
+  labelstudio : document d'essai du moteur de rendu (print/selftest.html)
+  Copyright (C) 2026 IdéesCulture. Licence GPL v3 (voir LICENSE).
+
+  Rendu par wkhtmltopdf pour EngineCheck (CONTRAT.md § i.1, point 3) : une étiquette de 30 × 20 mm avec
+  une police du greffon, un Code 128 et un QR code, sur une page de 30 × 20 mm. Avant le rendu, des
+  contrôles internes vérifient le moteur (Code 128 face aux vecteurs de tc-lib-barcode, grille, QR, police,
+  ajustement du texte). Tout bon : « LSOK:1:1 » sur la console ; sinon « LSERR:SELFTEST:<contrôles> ».
+  Chaque contrôle écrit aussi « LSCHECK:<nom>:ok|ko ».
+  Dans un navigateur, selftest.html?rapport affiche le détail des contrôles sous l'étiquette.
+  Fichiers lus : render.js, vendor/qrcode.js, print.css (même répertoire) et ../fonts/ttf/.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>labelstudio : essai du moteur</title>
+<link rel="stylesheet" href="print.css">
+<style>
+  body { margin: 0; }
+  #ls-rapport { font: 13px sans-serif; margin: 6mm 0 0; padding: 0 4mm; }
+  #ls-rapport li.ok { color: #1a7f37; } #ls-rapport li.ko { color: #b42318; font-weight: bold; }
+</style>
+</head>
+<body>
+<script src="vendor/qrcode.js"></script>
+<script src="render.js"></script>
+<script>
+window.onerror = function (msg) { console.log('LSERR:SELFTEST:' + msg); window.status = 'labelstudio-ready'; };
+(function () {
+  var LSP = window.LabelStudioPrint;
+  var report = /[?&]rapport/.test(location.search);
+  var checks = [];
+  function check(name, ok, detail) {
+    checks.push({ name: name, ok: !!ok, detail: detail || '' });
+    console.log('LSCHECK:' + name + ':' + (ok ? 'ok' : 'ko') + (detail ? ':' + detail : ''));
+  }
+  // Vecteurs produits par tc-lib-barcode (Providence) le 09/12/2026 : modules sans zone de silence
+  var C128 = [["9233-bac-1","11010011100101011110001010001100010111101110100110111001001000011010010110000100001011001001101110010011100110110011011001100011101011"],["6853-1","110100111001000010011011011101110101111011101001101110010011100110111101000101100011101011"],["1113462-pal-depose-1","1101001000010011100110101110111101100010010010001011000111100010101011110111010011011100101001111001001011000011001010000100110111001000010011010110010000101001111001000111101010111100100101100100001001101110010011100110100111101001100011101011"],["081379-BAC-tc-11","110100111001000110010010011011100100011110101011110111010011011100100010110001010001100010001000110100110111001001111010010000101100100110111001001110011010011100110111010110001100011101011"],["ABC","11010010000101000110001000101100010001000110110011011001100011101011"],["12345678","1101001110010110011100100010110001110001011011000010100100011101101100011101011"],["a1234b","11010010000100101100001011101111010110011100100010110001011110111010010000110101111000101100011101011"],["1234567","110100100001001110011010111011110111011011101011101100010000101100100011110101100011101011"],["hello world","110100100001001100001010110010000110010100001100101000010001111010110110011001111001010010001111010100100111101100101000010000100110101000111101100011101011"],["X","1101001000011100010110111011010001100011101011"],["ab\u0001cd","11010010000100101100001001000011011110100010100101100001000010110010000100110110111011101100011101011"],["AB\u0001\u0002b","11010000100101000110001000101100010010110000100100001101111010001010010000110100100011001100011101011"],["12","110100100001001110011011001110010111010110001100011101011"],["123","11010010000100111001101100111001011001011100100011001001100011101011"],["1234","110100111001011001110010001011000100100111101100011101011"],["ENT-0042","1101001000010001101000101110001101101110001010011011100101110111101101100110010110111000111101010001100011101011"],["0123456789012","110100100001001110110010111011110101100111001000101100011100010110110000101001101111011010110011100100110001001100011101011"],["PAL-1200x800","11010010000111011101101010001100010001101110100110111001011101111010110011100110110011001011110111011110010010111010011001001110110010011101100100011110101100011101011"]];
+  var bad = [];
+  for (var i = 0; i < C128.length; i++) {
+    var m = LSP.code128(C128[i][0]).modules;
+    if (m !== C128[i][1]) bad.push(JSON.stringify(C128[i][0]));
+  }
+  check('code128', bad.length === 0, bad.length ? 'écarts : ' + bad.join(' ') : C128.length + ' vecteurs');
+  check('code128-accents', LSP.code128('1113462-pal-dépose-1').modules === C128[2][1], 'é ramené à e');
+
+  // Grille : A4 portrait, étiquettes 70 × 37, marges 0,5 en haut et en bas : 3 × 8
+  var g = LSP.layout({ label: { width: 70, height: 37 } }, { paper: 'A4', orientation: 'portrait', margins: { top: 0.5, right: 0, bottom: 0.5, left: 0 }, gap: { h: 0, v: 0 }, force: false, cols: 1, rows: 1 });
+  check('grille-calculee', g.cols === 3 && g.rows === 8 && g.perPage === 24 && Math.abs(g.cells[23].y - 259.5) < 1e-9, g.cols + ' × ' + g.rows);
+  var g2 = LSP.layout({ label: { width: 31.7, height: 19.8 } }, { paper: 'A4', margins: { top: 10, left: 10, right: 0, bottom: 0 }, gap: { h: 0, v: 0 }, force: true, cols: 6, rows: 14 });
+  check('grille-imposee', g2.perPage === 84 && !g2.outsidePaper && Math.abs(g2.cells[83].x - 168.5) < 1e-9, g2.cols + ' × ' + g2.rows);
+  var g3 = LSP.layout({ label: { width: 100, height: 50 } }, { paper: 'A4', orientation: 'landscape', margins: {}, gap: { h: 2, v: 2 } });
+  check('grille-paysage', g3.paper.w === 297 && g3.cols === 2 && g3.rows === 4, g3.cols + ' × ' + g3.rows);
+  var pc = LSP.pageCount({ template: { label: { width: 70, height: 37 } }, sheet: { paper: 'A4', margins: { top: 0.5, bottom: 0.5 }, copies: 2, start: 5 }, records: new Array(20) });
+  check('pagination', pc === 2, pc + ' pages pour 40 étiquettes à partir de la case 6');
+
+  // QR : « labelstudio » au niveau M tient en version 1 (21 modules)
+  var q = LSP.qrMatrix('labelstudio', 'M');
+  check('qr', q.length === 21 && q[0][0] === 1 && q[0][7] === 0, q.length + ' modules');
+
+  var tpl = {
+    schemaVersion: 2, name: 'Essai du moteur', table: 'ca_objects', types: [],
+    label: { width: 30, height: 20, radius: 0, bg: '#ffffff', showCut: false },
+    sheet: { paper: 'custom', custom: { w: 30, h: 20 }, orientation: 'landscape', margins: { top: 0, right: 0, bottom: 0, left: 0 }, gap: { h: 0, v: 0 }, force: true, cols: 1, rows: 1, copies: 1, fill: 'successive', start: 0, records: null },
+    fields: { 'ca_objects.idno': { label: 'Numéro', kind: 'bundle', bundle: 'ca_objects.idno' } },
+    elements: [
+      { id: 't1', type: 'text', source: 'free', text: 'labelstudio éàç', x: 1, y: 1, w: 16, h: 4, style: { font: 'arial', size: 14, weight: 700, padding: 0, valign: 'middle', fit: 'shrinkLine', lineHeight: 1.15 } },
+      { id: 'b1', type: 'barcode', source: 'ca_objects.idno', x: 1, y: 6, w: 17, h: 12, style: { font: 'arial', size: 5, padding: 0, align: 'center' }, code: { showText: true } },
+      { id: 'q1', type: 'qr', source: 'ca_objects.idno', x: 19, y: 6, w: 10, h: 10, style: { padding: 0 }, code: { ecc: 'M' } }
+    ],
+    images: [], origin: null
+  };
+  var doc = { v: 1, mode: 'pdf', template: tpl, sheet: tpl.sheet, records: [{ id: 1, type: null, values: { 'ca_objects.idno': 'LS-0123456789' } }],
+    inputs: {}, today: '', fontBase: '../fonts/ttf/', pageRange: { from: 1, to: null }, limits: { maxPages: 1 } };
+
+  LSP.injectFontFaces('../fonts/ttf/', ['arial']);
+  LSP.whenFontsReady(LSP.facesForTemplate(tpl), function (err) {
+    check('polices', !err, err ? err.code + ' ' + err.message : 'Arimo 700 chargée');
+    if (!err) {
+      var face = LSP.resolveFace('arial', 700, false);
+      check('graisse', face.family === 'ls-arimo' && face.weight === 700, face.family + ' ' + face.weight);
+    }
+    var failed = [];
+    for (var j = 0; j < checks.length; j++) if (!checks[j].ok) failed.push(checks[j].name);
+    if (report) {
+      var ul = document.createElement('ul');
+      ul.id = 'ls-rapport';
+      for (var k = 0; k < checks.length; k++) {
+        var li = document.createElement('li');
+        li.className = checks[k].ok ? 'ok' : 'ko';
+        li.appendChild(document.createTextNode((checks[k].ok ? 'OK  ' : 'ÉCHEC  ') + checks[k].name + ' : ' + checks[k].detail));
+        ul.appendChild(li);
+      }
+      var sum = document.createElement('li');
+      sum.className = failed.length ? 'ko' : 'ok';
+      sum.appendChild(document.createTextNode(failed.length ? failed.length + ' contrôle(s) en échec' : 'Tous les contrôles sont au vert (moteur ' + LSP.version + ')'));
+      ul.appendChild(sum);
+      window.LS_SELFTEST = { failed: failed, checks: checks };
+      LSP.run(doc);
+      document.body.appendChild(ul);
+      return;
+    }
+    if (failed.length) {
+      console.log('LSERR:SELFTEST:' + failed.join(','));
+      window.status = 'labelstudio-ready';
+      return;
+    }
+    LSP.run(doc);
+  });
+})();
+</script>
+</body>
+</html>

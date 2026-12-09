@@ -1,15 +1,20 @@
 // Template library with three origins: shared (national / region), personal, file.
-// The storage adapter is async so that the localStorage implementation can later
-// be replaced by a server API with the same shape.
+// Deux adaptateurs : l'API du greffon (Templates, Template, TemplateSave, TemplateDelete, TemplateDuplicate ;
+// CONTRAT.md § c et e) quand la page hôte fournit LABELSTUDIO_BOOT, sinon le stockage local de la
+// démonstration. Les onglets de l'interface gardent leurs noms : Partagés (portées global et group),
+// Mes modèles (portée user), Charger un fichier.
 import { reactive, watch } from 'vue'
-import { normalizeTemplate, uid } from './template.js'
+import { normalizeTemplate, uid, toSchemaV2, scopeToV2, scopeFromV2 } from './template.js'
 import { exampleTemplates, shelfTemplate } from '../data/examples.js'
+import { api, apiMode, boot } from './api.js'
 
 const LS_LIB = 'labelstudio.library.v1'
 const LS_ADMIN = 'labelstudio.admin.v1'
 
-export const REGION = 'Méditerranée'
-export const REGION_CODE = 'MED'
+// Groupe de l'utilisateur pour les modèles partagés par groupe (démonstration : région Méditerranée)
+const myGroup = apiMode ? ((boot.user && boot.user.groups) || []).find((g) => g.member !== false) || null : null
+export const REGION = apiMode ? (myGroup ? myGroup.name : 'Mon groupe') : 'Méditerranée'
+export const REGION_CODE = apiMode ? (myGroup ? myGroup.code : '') : 'MED'
 
 export const SCOPES = {
   national: { label: 'National', badge: 'National', icon: 'globe', shared: true },
@@ -41,7 +46,45 @@ export const library = reactive({ ready: false, items: [] })
 export const session = reactive({ admin: localStorage.getItem(LS_ADMIN) === '1' })
 watch(() => session.admin, (v) => localStorage.setItem(LS_ADMIN, v ? '1' : '0'))
 
-export const canWrite = (scope) => scope === 'personal' || (session.admin && (scope === 'national' || scope === 'region'))
+const rights = () => (apiMode ? boot.rights || {} : { editTemplates: true, manageShared: session.admin })
+export const canWrite = (scope) => (scope === 'personal' ? !!rights().editTemplates
+  : (scope === 'national' || scope === 'region') ? !!rights().manageShared : false)
+/** Droit d'ouvrir l'éditeur (D1) : modifier ses modèles ou gérer les modèles partagés. */
+export const canEdit = () => !!(rights().editTemplates || rights().manageShared)
+
+// Entrée de bibliothèque à partir d'un TemplateRecord de l'API
+function entryFromRecord(rec) {
+  const id = 's' + rec.id
+  const scope = scopeFromV2(rec.scope)
+  const raw = rec.template || { schemaVersion: 2, name: rec.name, label: { width: 70, height: 37 }, elements: [] }
+  const t = normalizeTemplate({ ...raw, scope: rec.scope })
+  Object.assign(t, { id, scope, name: rec.name })
+  return { id, serverId: rec.id, revision: rec.revision, editable: !!rec.editable, name: rec.name, scope,
+    group: rec.group || null, types: rec.types || [], table: rec.table, updatedAt: Date.parse(rec.updatedOn) || Date.now(), template: t }
+}
+
+function replaceEntry(entry, oldId = entry.id) {
+  const i = library.items.findIndex((e) => e.id === oldId)
+  if (i >= 0) library.items.splice(i, 1, entry)
+  else library.items.push(entry)
+}
+
+/** Recharge la bibliothèque depuis l'API (table de la sélection en cours, si connue). */
+async function loadFromApi(table) {
+  const items = []
+  let offset = 0
+  for (;;) {
+    const { data, meta } = await api.get('Templates', { table: table || null, withJson: 1, offset, limit: 200 })
+    for (const rec of data) {
+      try { items.push(entryFromRecord(rec)) } catch { /* modèle illisible : ignoré */ }
+    }
+    offset += data.length
+    if (!data.length || !meta || meta.total == null || offset >= meta.total) break
+  }
+  library.items = items
+  library.ready = true
+  return items
+}
 
 function entryOf(tpl, scope) {
   const t = JSON.parse(JSON.stringify({ ...tpl, scope }))
@@ -50,7 +93,8 @@ function entryOf(tpl, scope) {
 
 const SEED_SCOPES = ['national', 'national', 'region', 'region']
 
-export async function loadLibrary() {
+export async function loadLibrary(table = null) {
+  if (apiMode) return loadFromApi(table)
   let items = await adapter.list()
   if (items === null) {
     const ex = exampleTemplates()
@@ -95,6 +139,19 @@ export const byScope = (scope) => library.items.filter((e) => e.scope === scope)
 // none or moves to another scope. Returns the stored entry.
 export async function saveToLibrary(tpl, scope) {
   if (!canWrite(scope)) throw new Error('Enregistrement non autorisé dans cet espace')
+  if (apiMode) {
+    const cur = tpl.id ? getEntry(tpl.id) : null
+    const same = cur && cur.scope === scope
+    const body = { id: same ? cur.serverId : null, scope: scopeToV2(scope), template: toSchemaV2({ ...tpl, scope }) }
+    if (same) body.revision = cur.revision
+    if (scope === 'region') body.groupId = cur?.group?.id ?? myGroup?.id ?? null
+    const { data } = await api.post('TemplateSave', body)
+    const entry = entryFromRecord(data)
+    replaceEntry(entry, same ? cur.id : entry.id)
+    tpl.id = entry.id
+    tpl.scope = scope
+    return entry
+  }
   if (!tpl.id || tpl.scope !== scope || !getEntry(tpl.id)) tpl.id = 'm' + uid()
   tpl.scope = scope
   const entry = entryOf(tpl, scope)
@@ -108,6 +165,12 @@ export async function saveToLibrary(tpl, scope) {
 export async function renameEntry(id, name) {
   const e = getEntry(id)
   if (!e || !canWrite(e.scope)) return
+  if (apiMode) {
+    const { data } = await api.post('TemplateSave', { id: e.serverId, revision: e.revision, scope: scopeToV2(e.scope),
+      groupId: e.group?.id ?? null, template: toSchemaV2({ ...e.template, name }) })
+    replaceEntry(entryFromRecord(data), id)
+    return
+  }
   e.name = name
   e.template.name = name
   e.updatedAt = Date.now()
@@ -117,6 +180,12 @@ export async function renameEntry(id, name) {
 export async function duplicateEntry(id) {
   const e = getEntry(id)
   if (!e) return null
+  if (apiMode) {
+    const { data } = await api.post('TemplateDuplicate', { id: e.serverId, name: uniqueName(`${e.name} (copie)`) })
+    const entry = entryFromRecord(data)
+    replaceEntry(entry)
+    return entry
+  }
   const t = JSON.parse(JSON.stringify(e.template))
   t.id = null
   t.name = uniqueName(`${e.name} (copie)`)
@@ -126,6 +195,7 @@ export async function duplicateEntry(id) {
 export async function removeFromLibrary(id) {
   const e = getEntry(id)
   if (!e || !canWrite(e.scope)) return
+  if (apiMode) await api.post('TemplateDelete', { id: e.serverId, revision: e.revision })
   library.items = library.items.filter((x) => x.id !== id)
   await persist()
 }

@@ -1,0 +1,223 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ideesculture.com/labelstudio/modele/v2.schema.json",
+  "title": "Modèle d'étiquette labelstudio, schemaVersion 2",
+  "description": "Format d'échange et de stockage d'un modèle (colonne labelstudio_templates.json, export et import de fichier). Toutes les longueurs sont en millimètres, les corps de caractère en points. Le rendu (aperçu et PDF) est fait par print/render.js, lu par le navigateur et par wkhtmltopdf (CONTRAT.md § i.3, contrat L0 version 0.2). Licence GPL v3, IdéesCulture.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "name", "table", "types", "label", "sheet", "fields", "elements", "images"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "description": { "type": "string", "maxLength": 2000, "default": "" },
+    "table": { "$ref": "#/$defs/tableName" },
+    "types": {
+      "description": "Codes (idno) des types de la table auxquels le modèle est restreint. Liste vide : tous les types.",
+      "type": "array", "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_.\\-]{1,100}$" }
+    },
+    "scope": {
+      "description": "Portée, informative dans le fichier : le serveur fait foi (colonnes scope et group_id). À l'import d'un fichier, elle est ignorée et vaut user.",
+      "enum": ["user", "group", "global"], "default": "user"
+    },
+    "group": {
+      "description": "Code du groupe d'utilisateurs CollectiveAccess (ca_user_groups.code) quand scope = group. Informatif, comme scope.",
+      "type": ["string", "null"], "maxLength": 100, "default": null
+    },
+    "label": { "$ref": "#/$defs/label" },
+    "sheet": { "$ref": "#/$defs/sheet" },
+    "fields": {
+      "description": "Définition des champs de données utilisés par les éléments, indexée par clé de champ. Copie figée au moment de l'enregistrement : le modèle reste imprimable si le catalogue change.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/fieldKey" },
+      "additionalProperties": { "$ref": "#/$defs/field" },
+      "maxProperties": 200
+    },
+    "elements": {
+      "type": "array", "maxItems": 500,
+      "items": { "$ref": "#/$defs/element" }
+    },
+    "images": {
+      "type": "array", "maxItems": 20,
+      "items": { "$ref": "#/$defs/image" }
+    },
+    "origin": {
+      "description": "Provenance (reprise labelMaker, import). Null pour un modèle créé dans l'éditeur.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["labelmaker", "file", "copy"] },
+            "name": { "type": "string" },
+            "region": { "type": ["string", "null"] },
+            "sha1": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+            "templateId": { "type": ["integer", "null"] },
+            "convertedOn": { "type": "string", "format": "date" },
+            "converter": { "type": "string" },
+            "warnings": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      ],
+      "default": null
+    }
+  },
+  "$defs": {
+    "tableName": {
+      "description": "Les 9 tables retenues (CONTRAT.md § g.1, D13). Une instance n'en propose que les tables actives.",
+      "enum": ["ca_objects", "ca_object_lots", "ca_entities", "ca_places", "ca_occurrences", "ca_collections", "ca_storage_locations", "ca_loans", "ca_movements"]
+    },
+    "fieldKey": {
+      "description": "Clé de champ. ca_… : chemin de bundle (kind bundle) ; t_… : gabarit (kind template). Les mots free, today et input sont réservés aux sources spéciales et ne sont jamais des clés de champ.",
+      "type": "string",
+      "pattern": "^(ca_[a-z_]+(\\.[A-Za-z0-9_]+){1,4}|t_[a-z0-9_]{1,80})$"
+    },
+    "field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["label", "kind"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "group": { "type": "string", "maxLength": 100, "description": "Rubrique de la palette (ex. « Fiche », « Opération liée »)." },
+        "kind": { "enum": ["bundle", "template"] },
+        "bundle": { "type": "string", "pattern": "^ca_[a-z_]+(\\.[A-Za-z0-9_]+){1,4}$" },
+        "template": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "options": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "delimiter": { "type": "string", "maxLength": 20, "default": "; " },
+            "maxValues": { "type": ["integer", "null"], "minimum": 1, "default": null },
+            "convertCodesToDisplayText": { "type": "boolean", "default": true }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "bundle" } } }, "then": { "required": ["bundle"], "not": { "required": ["template"] } } },
+        { "if": { "properties": { "kind": { "const": "template" } } }, "then": { "required": ["template"], "not": { "required": ["bundle"] } } }
+      ]
+    },
+    "color": { "type": "string", "pattern": "^(#[0-9a-fA-F]{6})?$", "description": "#rrggbb ; chaîne vide = transparent." },
+    "label": {
+      "type": "object", "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "number", "minimum": 5, "maximum": 420 },
+        "height": { "type": "number", "minimum": 5, "maximum": 420 },
+        "radius": { "type": "number", "minimum": 0, "maximum": 50, "default": 0 },
+        "bg": { "$ref": "#/$defs/color", "default": "#ffffff" },
+        "showCut": { "type": "boolean", "default": true, "description": "Trace le contour de découpe (gris 0,1 mm) à l'impression." },
+        "safety": { "type": "number", "minimum": 0, "maximum": 20, "default": 2, "description": "Marge de sécurité, affichée dans l'éditeur seulement." },
+        "showSafety": { "type": "boolean", "default": true }
+      }
+    },
+    "sheet": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "paper": { "enum": ["A5", "A4", "A3", "custom"], "default": "A4" },
+        "custom": {
+          "type": "object", "additionalProperties": false, "required": ["w", "h"],
+          "properties": { "w": { "type": "number", "minimum": 10, "maximum": 1000 }, "h": { "type": "number", "minimum": 10, "maximum": 1000 } }
+        },
+        "orientation": { "enum": ["portrait", "landscape"], "default": "portrait" },
+        "margins": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "top": { "type": "number", "minimum": 0 }, "right": { "type": "number", "minimum": 0 },
+            "bottom": { "type": "number", "minimum": 0 }, "left": { "type": "number", "minimum": 0 }
+          }
+        },
+        "gap": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "h": { "type": "number", "minimum": 0 }, "v": { "type": "number", "minimum": 0 } }
+        },
+        "force": { "type": "boolean", "default": false, "description": "true : grille imposée par cols × rows ; false : grille calculée." },
+        "cols": { "type": "integer", "minimum": 1, "maximum": 50, "default": 3 },
+        "rows": { "type": "integer", "minimum": 1, "maximum": 200, "default": 8 },
+        "copies": { "type": "integer", "minimum": 1, "maximum": 999, "default": 1 },
+        "fill": { "enum": ["successive", "page"], "default": "successive" },
+        "start": { "type": "integer", "minimum": 0, "default": 0, "description": "Valeur d'impression ; toujours 0 dans un modèle enregistré." },
+        "records": { "type": "null", "default": null, "description": "Valeur d'impression ; toujours null dans un modèle enregistré." },
+        "allowPaperChange": { "type": "boolean", "default": false }
+      }
+    },
+    "style": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "font": { "enum": ["arial", "liberation", "helvetica", "roboto", "roboto-condensed", "open-sans", "source-sans", "plex-sans", "plex-mono", "dejavu", "times", "courier"], "default": "arial" },
+        "size": { "type": "number", "minimum": 2, "maximum": 200, "default": 8 },
+        "weight": { "enum": [300, 400, 500, 600, 700, 800], "default": 400 },
+        "italic": { "type": "boolean", "default": false },
+        "color": { "$ref": "#/$defs/color", "default": "#000000" },
+        "bg": { "$ref": "#/$defs/color", "default": "" },
+        "padding": { "type": "number", "minimum": 0, "maximum": 50, "default": 0.3 },
+        "align": { "enum": ["left", "center", "right"], "default": "left" },
+        "valign": { "enum": ["top", "middle", "bottom"], "default": "middle" },
+        "fit": { "enum": ["wrap", "nowrap", "shrink", "shrinkLine"], "default": "wrap" },
+        "lineHeight": { "type": "number", "minimum": 0.8, "maximum": 3, "default": 1.15 },
+        "letterSpacing": { "type": "number", "minimum": -2, "maximum": 20, "default": 0, "description": "En points." },
+        "uppercase": { "type": "boolean", "default": false },
+        "borderWidth": { "type": "number", "minimum": 0, "maximum": 10, "default": 0 },
+        "borderColor": { "$ref": "#/$defs/color", "default": "#000000" },
+        "radius": { "type": "number", "minimum": 0, "maximum": 50, "default": 0 }
+      }
+    },
+    "element": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "type", "x", "y", "w", "h"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,40}$" },
+        "type": { "enum": ["text", "barcode", "qr", "line", "rect", "image"] },
+        "name": { "type": "string", "maxLength": 255, "default": "" },
+        "source": {
+          "description": "Clé de champ (fields), ou source spéciale : free (texte fixe de text), today (date du jour), input (texte saisi à l'impression, valeur par défaut dans text). null pour line, rect et image.",
+          "oneOf": [ { "type": "null" }, { "enum": ["free", "today", "input"] }, { "$ref": "#/$defs/fieldKey" } ]
+        },
+        "text": { "type": "string", "maxLength": 2000, "default": "" },
+        "prefix": { "type": "string", "maxLength": 200, "default": "" },
+        "suffix": { "type": "string", "maxLength": 200, "default": "" },
+        "x": { "type": "number" }, "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 }, "h": { "type": "number", "exclusiveMinimum": 0 },
+        "rotation": { "enum": [0, 90, 180, 270], "default": 0 },
+        "locked": { "type": "boolean", "default": false },
+        "hidden": { "type": "boolean", "default": false },
+        "style": { "$ref": "#/$defs/style" },
+        "code": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "showText": { "type": "boolean", "default": true },
+            "symbology": { "enum": ["code128"], "default": "code128" },
+            "ecc": { "enum": ["L", "M", "Q", "H"], "default": "M" }
+          }
+        },
+        "shape": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "strokeWidth": { "type": "number", "minimum": 0, "maximum": 20, "default": 0.3 },
+            "strokeColor": { "$ref": "#/$defs/color", "default": "#000000" },
+            "dash": { "enum": ["solid", "dashed", "dotted"], "default": "solid" },
+            "fill": { "$ref": "#/$defs/color", "default": "" }
+          }
+        },
+        "imageId": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,40}$" },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "fit": { "enum": ["contain", "cover", "stretch"], "default": "contain" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "enum": ["line", "rect", "image"] } } }, "then": { "properties": { "source": { "type": "null" } } } },
+        { "if": { "properties": { "type": { "const": "image" } } }, "then": { "required": ["imageId"] } },
+        { "if": { "properties": { "type": { "enum": ["text", "barcode", "qr"] } } }, "then": { "required": ["source"], "properties": { "source": { "type": "string" } } } }
+      ]
+    },
+    "image": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "src"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,40}$" },
+        "name": { "type": "string", "maxLength": 255 },
+        "src": { "type": "string", "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/=]+$", "maxLength": 280000, "description": "JPEG en base64, 200 Ko au plus avant encodage." },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

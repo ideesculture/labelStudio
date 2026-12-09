@@ -1,0 +1,395 @@
+{
+  "description": "Manifeste unique des polices de labelstudio (CONTRAT.md § i.3). fonts : une entrée par famille livrée (id, famille CSS, fichiers de fonts/ttf par graisse et style). aliases : identifiant de police du modèle (style.font) vers id de famille. Une graisse absente est ramenée à la plus proche (weightFallback).",
+  "fonts": [
+    {
+      "id": "arimo",
+      "family": "ls-arimo",
+      "label": "Arimo",
+      "files": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "Arimo-Regular.ttf"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "file": "Arimo-Medium.ttf"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "file": "Arimo-SemiBold.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "Arimo-Bold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "Arimo-RegularItalic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "Arimo-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/Arimo-OFL.txt"
+    },
+    {
+      "id": "tinos",
+      "family": "ls-tinos",
+      "label": "Tinos",
+      "files": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "Tinos-Regular.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "Tinos-Bold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "Tinos-Italic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "Tinos-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/Tinos-OFL.txt"
+    },
+    {
+      "id": "cousine",
+      "family": "ls-cousine",
+      "label": "Cousine",
+      "files": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "Cousine-Regular.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "Cousine-Bold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "Cousine-Italic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "Cousine-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/Cousine-OFL.txt"
+    },
+    {
+      "id": "roboto",
+      "family": "ls-roboto",
+      "label": "Roboto",
+      "files": [
+        {
+          "weight": 300,
+          "style": "normal",
+          "file": "Roboto-Light.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "Roboto-Regular.ttf"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "file": "Roboto-Medium.ttf"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "file": "Roboto-SemiBold.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "Roboto-Bold.ttf"
+        },
+        {
+          "weight": 800,
+          "style": "normal",
+          "file": "Roboto-ExtraBold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "Roboto-RegularItalic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "Roboto-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/Roboto-OFL.txt"
+    },
+    {
+      "id": "roboto-condensed",
+      "family": "ls-roboto-condensed",
+      "label": "Roboto Condensed",
+      "files": [
+        {
+          "weight": 300,
+          "style": "normal",
+          "file": "RobotoCondensed-Light.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "RobotoCondensed-Regular.ttf"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "file": "RobotoCondensed-Medium.ttf"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "file": "RobotoCondensed-SemiBold.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "RobotoCondensed-Bold.ttf"
+        },
+        {
+          "weight": 800,
+          "style": "normal",
+          "file": "RobotoCondensed-ExtraBold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "RobotoCondensed-RegularItalic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "RobotoCondensed-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/RobotoCondensed-OFL.txt"
+    },
+    {
+      "id": "open-sans",
+      "family": "ls-open-sans",
+      "label": "Open Sans",
+      "files": [
+        {
+          "weight": 300,
+          "style": "normal",
+          "file": "OpenSans-Light.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "OpenSans-Regular.ttf"
+        },
+        {
+          "weight": 500,
+          "style": "normal",
+          "file": "OpenSans-Medium.ttf"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "file": "OpenSans-SemiBold.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "OpenSans-Bold.ttf"
+        },
+        {
+          "weight": 800,
+          "style": "normal",
+          "file": "OpenSans-ExtraBold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "OpenSans-RegularItalic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "OpenSans-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/OpenSans-OFL.txt"
+    },
+    {
+      "id": "source-sans",
+      "family": "ls-source-sans",
+      "label": "Source Sans 3",
+      "files": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "SourceSans3-Regular.ttf"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "file": "SourceSans3-Semibold.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "SourceSans3-Bold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "SourceSans3-It.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "SourceSans3-BoldIt.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/SourceSans3-OFL.txt"
+    },
+    {
+      "id": "plex-sans",
+      "family": "ls-plex-sans",
+      "label": "IBM Plex Sans",
+      "files": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "IBMPlexSans-Regular.ttf"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "file": "IBMPlexSans-SemiBold.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "IBMPlexSans-Bold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "IBMPlexSans-Italic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "IBMPlexSans-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/IBMPlexSans-OFL.txt"
+    },
+    {
+      "id": "plex-mono",
+      "family": "ls-plex-mono",
+      "label": "IBM Plex Mono",
+      "files": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "IBMPlexMono-Regular.ttf"
+        },
+        {
+          "weight": 600,
+          "style": "normal",
+          "file": "IBMPlexMono-SemiBold.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "IBMPlexMono-Bold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "IBMPlexMono-Italic.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "IBMPlexMono-BoldItalic.ttf"
+        }
+      ],
+      "licence": "SIL Open Font License 1.1",
+      "licenceFile": "licences/IBMPlexMono-OFL.txt"
+    },
+    {
+      "id": "dejavu",
+      "family": "ls-dejavu",
+      "label": "DejaVu Sans",
+      "files": [
+        {
+          "weight": 400,
+          "style": "normal",
+          "file": "DejaVuSans.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "normal",
+          "file": "DejaVuSans-Bold.ttf"
+        },
+        {
+          "weight": 400,
+          "style": "italic",
+          "file": "DejaVuSans-Oblique.ttf"
+        },
+        {
+          "weight": 700,
+          "style": "italic",
+          "file": "DejaVuSans-BoldOblique.ttf"
+        }
+      ],
+      "licence": "Bitstream Vera Fonts Copyright, domaine public pour les ajouts DejaVu",
+      "licenceFile": "licences/DejaVu-LICENCE.txt"
+    }
+  ],
+  "aliases": {
+    "arial": "arimo",
+    "helvetica": "arimo",
+    "liberation": "arimo",
+    "times": "tinos",
+    "courier": "cousine",
+    "roboto": "roboto",
+    "roboto-condensed": "roboto-condensed",
+    "open-sans": "open-sans",
+    "source-sans": "source-sans",
+    "plex-sans": "plex-sans",
+    "plex-mono": "plex-mono",
+    "dejavu": "dejavu"
+  },
+  "weightFallback": "graisse livrée la plus proche ; à égalité, la plus grasse au-dessus de 500, la plus maigre en dessous"
+}
