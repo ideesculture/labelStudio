@@ -59,6 +59,17 @@ Les tables `labelstudio_` et les entrées du journal sont **conservées** : une 
 
 Suppression définitive des tables (opération manuelle et **irréversible**, à faire seulement après une sauvegarde de la base) : exécuter `migrations/uninstall.sql` sur la base de Providence. Le plugin ne lance jamais ce fichier.
 
+## Reprise des formats labelMaker
+
+Les deux plugins cohabitent : la reprise ne modifie ni les formats ni le plugin labelMaker. Sous l'utilisateur du serveur web, depuis la racine de Providence :
+
+1. Essai à blanc : `php app/plugins/labelStudio/bin/convert-labelmaker.php --utilisateur=<administrateur> --simuler`. Le rapport CSV (une ligne par format : converti, partiellement, non converti, avec les pertes, les remarques et les champs qui lisent d'autres tables) est écrit dans le sous-répertoire `labelstudio/` du répertoire temporaire de Providence, ou là où l'indique `--rapport=<fichier.csv>`.
+2. Reprise : la même commande sans `--simuler`. Chaque format devient un modèle partagé du groupe de sa région (portée commune sans région) ; il garde son origine (`labelmaker`, nom du fichier).
+3. Relance possible à tout moment : aucun doublon ; un modèle est mis à jour si son format ou le convertisseur a changé, et seulement s'il n'a pas été retouché dans labelstudio.
+4. Retour arrière : `--retirer` supprime définitivement les modèles repris restés tels quels (`--simuler` pour la liste) ; `--retirer-tout` supprime aussi ceux qui ont été retouchés depuis.
+
+Autres options : `--source=<répertoire des formats>` (défaut : `app/plugins/labelMaker/layouts`), `--format=<nom du fichier>`, `--aide`.
+
 ## Exploitation
 
 - Journal : `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`. Codes `SYS` (impressions, installations, configuration) et `ERR` (erreurs) ; l'événement précis est en tête du message, entre crochets (`[print.server]`, `[engine.unavailable]`…), suivi d'un JSON.

@@ -105,7 +105,18 @@ if (Engine::isValidCandidate($bin)) {
 	file_put_contents($dir . '/document.html', Document::html(Document::selftestDocument(), 'essai'));
 	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'essai', 10);
 	check('rendu : essai 30 × 20 mm, 1 page, 1 étiquette (' . $r['durationMs'] . ' ms)', $r['ok'] && $r['pages'] === 1 && $r['labels'] === 1);
-	// ressource externe interdite
+	// pages de 210 mm de haut (A4 paysage, A5 portrait) : une page par planche (lot L7)
+	foreach ([['A4', 'landscape', 297, 210], ['A5', 'portrait', 148, 210]] as [$paper, $orient, $pw, $ph]) {
+		$doc = Document::selftestDocument();
+		$doc['template']['sheet'] = array_merge($doc['template']['sheet'], ['paper' => $paper, 'orientation' => $orient, 'cols' => 1, 'rows' => 1]);
+		$doc['template']['label'] = array_merge($doc['template']['label'], ['width' => $pw, 'height' => $ph]);
+		$doc['sheet'] = $doc['template']['sheet'];
+		$doc['records'][] = $doc['records'][0];
+		$doc['limits']['maxPages'] = 10;
+		file_put_contents($dir . '/document.html', Document::html($doc, 'x'));
+		$r = Wkhtmltopdf::render($bin, $dir, $pw, $ph, 'x', 20);
+		check("rendu : $paper $orient pleine page, 2 fiches, 2 pages (" . ($r['errorCode'] ?? $r['pages']) . ')', $r['ok'] && $r['pages'] === 2);
+	}
 	$bad = Document::selftestDocument();
 	file_put_contents($dir . '/document.html', str_replace('<body class="ls-pdf">', '<body class="ls-pdf"><img src="http://example.org/x.jpg">', Document::html($bad, 'x')));
 	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'x', 10);

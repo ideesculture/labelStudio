@@ -20,7 +20,7 @@ namespace LabelStudio;
 final class Plugin
 {
 	/** Version du plugin (SemVer), distincte de la version du schéma. */
-	public const VERSION = '1.0.0-rc.4';
+	public const VERSION = '1.0.0-rc.5';
 
 	/** Version minimale de Providence. */
 	public const MIN_PROVIDENCE = '2.0';

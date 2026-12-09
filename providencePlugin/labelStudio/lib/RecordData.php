@@ -208,6 +208,17 @@ final class RecordData
 	/** @param list<int> $ids @return array<int, string> */
 	private static function processTemplate(string $tpl, string $table, array $ids, string $delimiter, bool $convert): array
 	{
+		// Une <unit relativeTo="<même table>"> (gabarits labelMaker) est évaluée par
+		// caProcessTemplateForIDs sur l'ensemble des fiches demandées : avec
+		// returnAsArray et indexWithIDs, le résultat revient vide ou fusionné.
+		// Évaluation fiche par fiche, comme getWithTemplate() dans labelMaker.
+		if (preg_match('/relativeTo\s*=\s*["\']' . preg_quote($table, '/') . '["\']/', $tpl)) {
+			$out = [];
+			foreach ($ids as $id) {
+				$out[$id] = (string)caProcessTemplateForIDs($tpl, $table, [$id], ['delimiter' => $delimiter, 'convertCodesToDisplayText' => $convert]);
+			}
+			return $out;
+		}
 		$res = caProcessTemplateForIDs($tpl, $table, $ids, [
 			'returnAsArray' => true, 'includeBlankValuesInArray' => true, 'indexWithIDs' => true,
 			'delimiter' => $delimiter, 'convertCodesToDisplayText' => $convert,

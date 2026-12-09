@@ -802,7 +802,10 @@
     var cache = {}, labels = 0, rendered = 0, p, c, page, cell, node, pdiv, cases = options.cases ? [] : null;
     for (p = from - 1; p < pages.length && p < to; p++) {
       page = pages[p];
-      pdiv = div('ls-page', 'position:relative;overflow:hidden;background:#ffffff;width:' + mm(lay.paper.w) + ';height:' + mm(lay.paper.h) + ';');
+      // hauteur réduite de 0,1 mm : à hauteur exacte, wkhtmltopdf 0.12.6 (Qt patché, 300 dpi) arrondit
+      // certaines pages (210 mm de haut : A4 paysage, A5 portrait) un peu plus court que le bloc, qui
+      // déborde alors sur une page blanche (ENGINE_OUTPUT_MISMATCH)
+      pdiv = div('ls-page', 'position:relative;overflow:hidden;background:#ffffff;width:' + mm(lay.paper.w) + ';height:' + mm(lay.paper.h - 0.1) + ';');
       for (c = 0; c < page.cells.length; c++) {
         cell = page.cells[c];
         if (cell.rec === null) continue;
