@@ -26,6 +26,7 @@ class LsAssetsController extends ActionController
 		'assets' => ['path' => 'ui/dist/assets', 'ext' => ['js', 'mjs', 'css', 'json', 'svg', 'png', 'jpg', 'map', 'ttf', 'woff2']],
 		'print' => ['path' => 'print', 'ext' => ['js', 'css']],
 		'fonts' => ['path' => 'fonts/ttf', 'ext' => ['ttf', 'woff2']],
+		'image' => ['path' => '', 'ext' => ['png']],
 	];
 
 	private const TYPES = [
@@ -37,6 +38,9 @@ class LsAssetsController extends ActionController
 
 	/** Fichiers du répertoire print/ (qrcode.js est rangé dans print/vendor/). */
 	private const PRINT_FILES = ['render.js' => 'render.js', 'print.css' => 'print.css', 'qrcode.js' => 'vendor/qrcode.js'];
+
+	/** Images du plugin servies aux pages de Providence (logo du bouton de l'inspecteur). */
+	private const IMAGE_FILES = ['logo-labelstudio.png' => 'logo-labelstudio.png'];
 
 	public function Get(): void
 	{
@@ -69,6 +73,12 @@ class LsAssetsController extends ActionController
 				return;
 			}
 			$file = Plugin::path('print/' . self::PRINT_FILES[$name]);
+		} elseif ($dir === 'image') {
+			if (!isset(self::IMAGE_FILES[$name])) {
+				$this->notFound();
+				return;
+			}
+			$file = Plugin::path(self::IMAGE_FILES[$name]);
 		} else {
 			$file = Plugin::path(self::DIRS[$dir]['path'] . '/' . $name);
 		}

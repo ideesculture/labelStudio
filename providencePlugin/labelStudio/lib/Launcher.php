@@ -83,9 +83,11 @@ final class Launcher
 			$opts['id'] = $id;
 			$label = I18n::t('launcher.record_button');
 		}
+		// logo du plugin, centré, sans bordure ni fond ; le libellé reste en info-bulle et en texte de remplacement
+		$logo = '<img src="' . self::e(Plugin::assetsBase('image') . '/logo-labelstudio.png') . '" alt="' . self::e($label) . '">';
 		return self::styles()
 			. '<div class="labelstudio-inspector" id="labelstudio-inspector">'
-			. self::link($params, $opts, $returnUrl, $label, 'labelstudio-button')
+			. self::link($params, $opts, $returnUrl, $label, 'labelstudio-logo', $logo)
 			. '</div>' . self::script();
 	}
 
@@ -125,7 +127,7 @@ final class Launcher
 	 * openMode = iframe), Ctrl, Cmd ou le clic du milieu ouvrent un onglet.
 	 * @param array<string, string|int> $params @param array<string, mixed> $opts
 	 */
-	private static function link(array $params, array $opts, ?string $returnUrl, string $label, string $class): string
+	private static function link(array $params, array $opts, ?string $returnUrl, string $label, string $class, ?string $html = null): string
 	{
 		$params['route'] = 'imprimer';
 		if ($returnUrl !== null) {
@@ -134,8 +136,8 @@ final class Launcher
 		$opts['route'] = 'imprimer';
 		$href = Plugin::hostUrl() . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 		$data = json_encode($opts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-		return '<a href="' . self::e($href) . '" target="_blank" rel="opener" class="labelstudio-launch ' . self::e($class) . '" data-labelstudio="' . self::e((string)$data) . '">'
-			. self::e($label) . '</a>';
+		return '<a href="' . self::e($href) . '" target="_blank" rel="opener" class="labelstudio-launch ' . self::e($class) . '" data-labelstudio="' . self::e((string)$data) . '"'
+			. ($html !== null ? ' title="' . self::e($label) . '">' . $html : '>' . self::e($label)) . '</a>';
 	}
 
 	private static function e(string $s): string
@@ -152,7 +154,9 @@ final class Launcher
 		}
 		self::$stylesDone = true;
 		return '<style id="labelstudio-launcher-style">'
-			. '.labelstudio-inspector{margin:8px 0 4px 0;}'
+			. '.labelstudio-inspector{margin:8px 0 4px 0;text-align:center;}'
+			. 'a.labelstudio-logo,a.labelstudio-logo:hover{display:inline-block;padding:0;border:0;background:none;box-shadow:none;text-decoration:none;line-height:0;}'
+			. 'a.labelstudio-logo img{display:block;height:22px;width:auto;border:0;}'
 			. '.labelstudio-results{margin:10px 0 6px 0;padding-top:6px;border-top:1px solid #ddd;}'
 			. '.labelstudio-results .labelstudio-title{font-size:11px;font-weight:bold;text-transform:uppercase;margin:0 0 4px 0;}'
 			. '.labelstudio-results .labelstudio-checked{margin-top:4px;}'
