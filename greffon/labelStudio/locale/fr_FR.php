@@ -25,7 +25,8 @@ return [
 	'menu.templates' => "Modèles d'étiquettes",
 	'menu.configuration' => "Configuration des étiquettes",
 	'menu.versions' => "(labelStudio {plugin}, schéma {schema}/{latest})",
-	'menu.install_required' => "Étiquettes : installation requise",
+	'menu.install_required' => "Installer labelStudio",
+	'menu.install_versions' => "(v{plugin}, schéma {schema}/{latest})",
 
 	'host.title' => "Étiquettes",
 	'host.unavailable' => "L'impression d'étiquettes n'est pas disponible sur ce serveur. Contactez l'administrateur de CollectiveAccess.",

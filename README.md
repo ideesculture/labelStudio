@@ -25,24 +25,24 @@ The PDFs are produced on the server by wkhtmltopdf, so what you see in the edito
 - PHP 8.1, 8.2, 8.3 or 8.4, with `proc_open` allowed (not listed in `disable_functions`);
 - **wkhtmltopdf 0.12.6.1 "with patched qt"** on the web server. Use the wkhtmltox package for your system from <https://github.com/wkhtmltopdf/packaging/releases>. The `wkhtmltopdf` package shipped by Debian and Ubuntu lacks the patched Qt and will not work. Without a usable wkhtmltopdf, the plugin installs but stays locked: no print buttons are shown.
 
-Node.js is needed only to build the interface from source. Release archives already contain the built interface.
+Building the installation archive needs Node.js, PHP, rsync and zip on the build machine. The archive then contains the built interface, so the Providence server itself needs no Node.js.
 
 ### Installation
 
-From a release archive (recommended):
-
-1. Download `labelstudio-<version>.tar.gz` (or `.zip`) and its `SHA256SUMS` file from the Releases page, then check it with `sha256sum -c`.
-2. Extract it and copy the `labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
-3. Log in to Providence as an administrator and open **Manage > Labels: installation required**. Then click **Install** to create the tables.
-
-From this repository:
+No built archive is published on GitHub. Build it from a clone of this repository (or from a tagged source snapshot, such as `v1.0.0-rc.4`):
 
 ```
 npm install
 outils/paquet.sh            # builds the interface, then writes the archives to paquets/
 ```
 
-Then install the resulting archive as described above. `outils/INSTALLATION.md` (shipped in the archive) has the full procedure in French.
+`outils/paquet.sh` writes `labelstudio-<version>.tar.gz`, a `.zip` with the same content, and a `SHA256SUMS` file. Then:
+
+1. Copy the archive to the Providence server and check it with `sha256sum -c labelstudio-<version>.SHA256SUMS`.
+2. Extract it and copy the `labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
+3. Log in to Providence as an administrator and open **Manage > Install labelStudio**. Then click **Install** to create the tables.
+
+Until the tables are installed, and whenever the PDF engine is unusable, no print button or results block is shown to anyone. Only users who can configure labelStudio see the **Install labelStudio** entry. `outils/INSTALLATION.md` (shipped in the archive) has the full procedure in French.
 
 To remove the plugin, delete `app/plugins/labelStudio`. Providence keeps working, and the `labelstudio_` tables stay in place, so a reinstall finds the templates again.
 
@@ -100,24 +100,24 @@ Les PDF sont produits sur le serveur par wkhtmltopdf : ce qui s'affiche dans l'�
 - PHP 8.1, 8.2, 8.3 ou 8.4, avec la fonction `proc_open` autorisée (absente de `disable_functions`) ;
 - **wkhtmltopdf 0.12.6.1 « with patched qt »** sur le serveur web. Installez le paquet wkhtmltox de votre système, publié sur <https://github.com/wkhtmltopdf/packaging/releases>. Le paquet `wkhtmltopdf` de Debian et d'Ubuntu n'a pas le Qt patché et ne convient pas. Sans wkhtmltopdf utilisable, le greffon s'installe mais reste bloqué : aucun bouton d'impression n'apparaît.
 
-Node.js n'est nécessaire que pour construire l'interface à partir des sources. Les archives publiées contiennent déjà l'interface compilée.
+La construction de l'archive d'installation demande Node.js, PHP, rsync et zip sur la machine de construction. L'archive contient ensuite l'interface compilée : le serveur de Providence n'a pas besoin de Node.js.
 
 ### Installation
 
-Depuis une archive publiée (recommandé) :
-
-1. Télécharger `labelstudio-<version>.tar.gz` (ou `.zip`) et son fichier `SHA256SUMS` depuis la page des versions (Releases), puis vérifier l'archive avec `sha256sum -c`.
-2. Décompresser l'archive, puis copier le répertoire `labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
-3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Étiquettes : installation requise**. Ensuite, cliquer sur **Installer** pour créer les tables.
-
-Depuis ce dépôt :
+Aucune archive compilée n'est publiée sur GitHub. L'archive se construit à partir d'un clone de ce dépôt, ou d'un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.4`) :
 
 ```
 npm install
 outils/paquet.sh            # construit l'interface, puis écrit les archives dans paquets/
 ```
 
-Ensuite, installer l'archive obtenue comme ci-dessus. Le fichier `outils/INSTALLATION.md`, livré dans l'archive, détaille la procédure.
+`outils/paquet.sh` écrit `labelstudio-<version>.tar.gz`, un `.zip` de même contenu et un fichier `SHA256SUMS`. Ensuite :
+
+1. Copier l'archive sur le serveur de Providence, puis la vérifier avec `sha256sum -c labelstudio-<version>.SHA256SUMS`.
+2. Décompresser l'archive, puis copier le répertoire `labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
+3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables.
+
+Tant que les tables ne sont pas installées, et tant que le moteur PDF n'est pas utilisable, aucun bouton d'impression ni bloc de résultats n'apparaît, pour personne. Seuls les utilisateurs qui peuvent configurer labelStudio voient l'entrée **Installer labelStudio**. Le fichier `outils/INSTALLATION.md`, livré dans l'archive, détaille la procédure.
 
 Pour retirer le greffon, supprimer `app/plugins/labelStudio`. Providence continue de fonctionner. Les tables `labelstudio_` sont conservées : une réinstallation retrouve les modèles.
 

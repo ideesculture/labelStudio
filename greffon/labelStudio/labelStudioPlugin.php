@@ -162,7 +162,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 	/**
 	 * Menu Gérer (§ g.2, i.2) : « Modèles d'étiquettes » (edit ou shared),
 	 * « Configuration des étiquettes » (configure). Moteur indisponible :
-	 * seule l'entrée « Étiquettes : installation requise », pour configure.
+	 * seule l'entrée « Installer labelStudio », pour configure (moteur absent ou tables non installées).
 	 */
 	public function hookRenderMenuBar($menu_bar)
 	{
@@ -197,9 +197,9 @@ class labelStudioPlugin extends BaseApplicationPlugin
 				}
 				$versions = ' ' . I18n::t('menu.versions', ['plugin' => Plugin::VERSION, 'schema' => $sv, 'latest' => $sl]);
 			}
-			if (!Engine::launchersAllowed()) {
+			if (!Launcher::ready()) {
 				if ($rights['configure']) {
-					$entries['labelstudio_install'] = $item(I18n::t('menu.install_required') . $versions, 'installation', $cfg);
+					$entries['labelstudio_install'] = $item(I18n::t('menu.install_required') . ' ' . I18n::t('menu.install_versions', ['plugin' => Plugin::VERSION, 'schema' => $sv ?? 0, 'latest' => $sl ?? 0]), 'installation', $cfg);
 				}
 			} else {
 				if ($rights['editTemplates'] || $rights['manageShared']) {

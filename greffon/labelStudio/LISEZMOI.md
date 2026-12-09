@@ -10,12 +10,12 @@ labelstudio permet de concevoir des modèles d'étiquettes et de les imprimer en
 - PHP 8.1 à 8.4, avec la fonction `proc_open` autorisée (absente de `disable_functions`) ;
 - **wkhtmltopdf 0.12.6 ou plus récent, version « with patched qt »**, sur le serveur web. Installez le paquet wkhtmltox 0.12.6.1 qui correspond à votre système, publié sur <https://github.com/wkhtmltopdf/packaging/releases> (par exemple `apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb`). Le paquet `wkhtmltopdf` fourni par Debian et Ubuntu n'a pas le Qt patché et ne convient pas.
 
-Sans wkhtmltopdf utilisable, le greffon s'installe mais reste **bloqué** : aucun bouton n'apparaît, et seuls les titulaires du droit « Étiquettes : configurer » voient l'entrée de menu « Étiquettes : installation requise », qui explique quoi faire.
+Sans wkhtmltopdf utilisable, ou tant que ses tables ne sont pas installées, le greffon reste **bloqué** : aucun bouton ni bloc n'apparaît, pour personne. Seuls les titulaires du droit « Étiquettes : configurer » voient l'entrée de menu « Installer labelStudio », qui mène à l'écran d'installation.
 
 ## Installation
 
 1. Décompresser l'archive `labelstudio-<version>.tar.gz` (ou `.zip`), puis copier le répertoire `labelStudio` dans `app/plugins/` de Providence. Le nom du répertoire doit rester `labelStudio`. Le fichier `INSTALLATION.md` de l'archive résume la procédure. Aucun fichier de configuration n'est nécessaire, et aucun fichier du cœur ni du thème n'est modifié. L'interface est déjà compilée (`ui/dist`) : aucun serveur Node.js n'est nécessaire.
-2. Se connecter en administrateur, puis ouvrir **Gérer > Configuration des étiquettes** (ou **Étiquettes : installation requise**). L'écran d'installation liste les tables à créer ; le bouton **Installer** les crée.
+2. Se connecter en administrateur, puis ouvrir **Gérer > Installer labelStudio**. L'écran d'installation liste les tables à créer ; le bouton **Installer** les crée.
 3. Accorder les droits (ci-dessous) aux rôles concernés.
 
 Les tables créées portent toutes le préfixe `labelstudio_` : `labelstudio_schema`, `labelstudio_templates`, `labelstudio_fields`, `labelstudio_settings`, `labelstudio_selections`, `labelstudio_jobs`. Le greffon n'écrit dans aucune table de CollectiveAccess, sauf le journal des événements (`ca_eventlog`, source `labelstudio`).
@@ -24,7 +24,7 @@ Si wkhtmltopdf est installé hors des chemins habituels, indiquez son chemin abs
 
 Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du greffon (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du greffon interdit tout accès direct au répertoire.
 
-Versions : le menu Gérer affiche aux titulaires du droit « Étiquettes : configurer » la version du greffon et celle des tables. Par exemple : « Configuration des étiquettes (labelStudio 1.0.0-rc.3, schéma 1/1) ». Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
+Versions : le menu Gérer affiche aux titulaires du droit « Étiquettes : configurer » la version du greffon et celle des tables. Par exemple : « Configuration des étiquettes (labelStudio 1.0.0-rc.4, schéma 1/1) ». Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
 ## Droits
 

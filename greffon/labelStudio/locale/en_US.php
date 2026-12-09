@@ -26,7 +26,8 @@ return [
 	'menu.templates' => "Label templates",
 	'menu.configuration' => "Label configuration",
 	'menu.versions' => "(labelStudio {plugin}, schema {schema}/{latest})",
-	'menu.install_required' => "Labels: installation required",
+	'menu.install_required' => "Install labelStudio",
+	'menu.install_versions' => "(v{plugin}, schema {schema}/{latest})",
 
 	'host.title' => "Labels",
 	'host.unavailable' => "Label printing is not available on this server. Please contact your CollectiveAccess administrator.",

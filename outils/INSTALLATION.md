@@ -7,6 +7,7 @@ La documentation complète (droits, mise à jour, retrait, exploitation) est dan
 
 - Providence 2.0 ou plus récent, PHP 8.1 à 8.4, fonction `proc_open` autorisée.
 - wkhtmltopdf 0.12.6.1 « with patched qt » (paquet wkhtmltox) sur le serveur web. Sans lui, le greffon s'installe mais reste bloqué : aucun bouton n'apparaît.
+- Tant que les tables ne sont pas installées (étape 4), aucun bouton n'apparaît non plus.
 - Une sauvegarde récente de la base de Providence.
 
 ## Installation
@@ -20,7 +21,7 @@ La documentation complète (droits, mise à jour, retrait, exploitation) est dan
    ```
 
 3. Le serveur web (par exemple `www-data`) doit pouvoir lire tous les fichiers. Aucun fichier du greffon n'a besoin d'être modifiable.
-4. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Étiquettes : installation requise** ou **Gérer > Configuration des étiquettes**. Ensuite, cliquer sur **Installer** pour créer les tables `labelstudio_`.
+4. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables `labelstudio_`.
 5. Accorder les actions de rôle « Étiquettes : … » aux rôles concernés. L'impression est ouverte à tout utilisateur connecté.
 
 Aucun fichier de configuration n'est nécessaire. Aucun fichier du cœur ni du thème de Providence n'est modifié. Aucun serveur Node.js n'est nécessaire : l'interface est déjà compilée dans `labelStudio/ui/dist`.

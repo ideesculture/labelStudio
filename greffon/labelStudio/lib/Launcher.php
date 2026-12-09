@@ -31,12 +31,30 @@ final class Launcher
 
 	/**
 	 * Les accroches peuvent-elles ajouter quelque chose pour cet utilisateur ?
-	 * Greffon actif, utilisateur connecté, moteur utilisable (§ i.2, D12).
+	 * Greffon actif, utilisateur connecté, tables installées et à jour, moteur
+	 * utilisable (§ i.2, D12 ; décision du 09/12/2026 pour les tables).
 	 * L'impression est ouverte à tout utilisateur connecté (D1).
 	 */
 	public static function allowed($request): bool
 	{
 		if (!Plugin::isEnabled() || !$request || !isset($request->user) || !$request->user || !$request->user->getPrimaryKey()) {
+			return false;
+		}
+		return self::ready();
+	}
+
+	/**
+	 * Le greffon est-il prêt à imprimer pour tous : tables à jour (schéma ok)
+	 * et moteur utilisable ? Sinon rien n'est ajouté aux pages, et seuls les
+	 * titulaires du droit configure voient « Installer labelStudio » dans Gérer.
+	 */
+	public static function ready(): bool
+	{
+		try {
+			if ((Schema::state()['state'] ?? '') !== 'ok') {
+				return false;
+			}
+		} catch (\Throwable $e) {
 			return false;
 		}
 		return Engine::launchersAllowed();
