@@ -199,7 +199,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 			}
 			if (!Launcher::ready()) {
 				if ($rights['configure']) {
-					$entries['labelstudio_install'] = $item(I18n::t('menu.install_required') . ' ' . I18n::t('menu.install_versions', ['plugin' => Plugin::VERSION, 'schema' => $sv ?? 0, 'latest' => $sl ?? 0]), 'installation', $cfg);
+					$entries['labelstudio_install'] = $item(I18n::t('menu.install_required'), 'installation', $cfg);
 				}
 			} else {
 				if ($rights['editTemplates'] || $rights['manageShared']) {

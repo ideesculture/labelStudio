@@ -29,7 +29,7 @@ Building the installation archive needs Node.js, PHP, rsync and zip on the build
 
 ### Installation
 
-No built archive is published on GitHub. Build it from a clone of this repository (or from a tagged source snapshot, such as `v1.0.0-rc.4`):
+No built archive is published on GitHub. Build it from a clone of this repository (or from a tagged source snapshot, such as `v1.0.0-rc.7`):
 
 ```
 npm install
@@ -104,7 +104,7 @@ La construction de l'archive d'installation demande Node.js, PHP, rsync et zip s
 
 ### Installation
 
-Aucune archive compilée n'est publiée sur GitHub. L'archive se construit à partir d'un clone de ce dépôt, ou d'un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.4`) :
+Aucune archive compilée n'est publiée sur GitHub. L'archive se construit à partir d'un clone de ce dépôt, ou d'un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.7`) :
 
 ```
 npm install

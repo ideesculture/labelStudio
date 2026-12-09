@@ -28,9 +28,9 @@ use LabelStudio\Selection;
  * Page hôte de l'application Vue (CONTRAT.md § g.4) et ouverture par
  * formulaire (Open, lot L2/L3 : sélections).
  *
- * Toute l'interface est en Vue (D6). Tant que ui/dist n'est pas construit
- * (lot L4/L5), la page affiche un écran de secours minimal, limité à
- * l'installation des tables et à l'état du moteur.
+ * L'interface est en Vue (D6), sauf l'écran d'installation, rendu par la vue
+ * classique de Providence views/installation_html.php (menu et en-tête
+ * conservés). Sans ui/dist, les autres écrans affichent un écran de secours.
  */
 class LsHostController extends ActionController
 {
@@ -80,6 +80,19 @@ class LsHostController extends ActionController
 			],
 			'route' => $route,
 		];
+		// Installation (demandée, ou imposée par l'état des tables ou du moteur) : vue classique
+		// de Providence, avec menu et en-tête. Dans l'iframe (embed), la page reste autonome.
+		$schemaReady = in_array($boot['schema']['state'] ?? '', ['ok', 'newer'], true);
+		if (!$boot['embed'] && ($route === 'installation' || !$schemaReady)) {
+			$this->request->isDownload(false);
+			$this->response->addHeader('Cache-Control', 'no-store', true);
+			if (class_exists('\MetaTagManager')) {
+				\MetaTagManager::setWindowTitle(I18n::t('host.install_title'));
+			}
+			$this->view->setVar('boot', $boot);
+			$this->render('installation_html.php');
+			return;
+		}
 		$manifest = Plugin::path('ui/dist/.vite/manifest.json');
 		$html = is_file($manifest) ? $this->vuePage($boot, $manifest) : $this->fallbackPage($boot);
 		$this->page(200, $html);
