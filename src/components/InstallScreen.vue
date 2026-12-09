@@ -122,7 +122,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString('fr-FR') : '')
 </template>
 
 <style scoped>
-.install { min-height: 100vh; background: var(--bg); font-size: 13px; }
+.install { height: 100vh; overflow-y: auto; background: var(--bg); font-size: 13px; }
 .bar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; background: var(--accent); color: #fff; }
 .brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .title { opacity: .85; }
