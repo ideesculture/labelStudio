@@ -5,7 +5,7 @@
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et le modifier
  * selon les termes de la GNU General Public License version 3, publiée par la
  * Free Software Foundation. Il est distribué sans aucune garantie. Voir le fichier
- * LICENSE du greffon ou <https://www.gnu.org/licenses/>.
+ * LICENSE du plugin ou <https://www.gnu.org/licenses/>.
  *
  * Moteur unique, commun à l'aperçu du navigateur et au PDF produit par wkhtmltopdf
  * (CONTRAT.md § i.3). ÉCRIT EN ES5 À LA MAIN, sans build : ni let, const, fonctions

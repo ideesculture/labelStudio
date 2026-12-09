@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -44,7 +44,7 @@ final class Access
 	/**
 	 * Parade du cache des actions de rôle (§ f.2) : si l'entrée
 	 * role_action_list de CompositeCache ne connaît pas les actions du
-	 * greffon, on la supprime pour qu'elle soit recalculée.
+	 * plugin, on la supprime pour qu'elle soit recalculée.
 	 */
 	public static function purgeStaleRoleActionCache(): void
 	{

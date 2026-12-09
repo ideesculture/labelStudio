@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -37,7 +37,7 @@ return [
 	'host.upgrade_button' => "Mettre à jour",
 	'host.recheck_button' => "Vérifier de nouveau",
 	'host.close' => "Fermer",
-	'host.ui_missing' => "L'interface compilée (ui/dist) est absente : écran de secours du greffon.",
+	'host.ui_missing' => "L'interface compilée (ui/dist) est absente : écran de secours du plugin.",
 	'host.schema_ok' => "Tables installées, schéma à jour (version {version}).",
 	'host.engine' => "Moteur PDF",
 	'host.engine_message' => "labelStudio a besoin de wkhtmltopdf 0.12.6, version « with patched qt », sur le serveur web. Installez le paquet wkhtmltox 0.12.6.1 qui correspond à votre système, publié sur https://github.com/wkhtmltopdf/packaging/releases (par exemple `apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb`), puis cliquez sur « Vérifier de nouveau ». Le paquet wkhtmltopdf fourni par Debian et Ubuntu n'a pas le Qt patché et ne convient pas. Si le programme est installé hors du PATH, indiquez son chemin ci-dessous.",
@@ -47,7 +47,7 @@ return [
 	'error.CSRF_INVALID' => "Jeton de sécurité absent ou invalide. Rechargez la page.",
 	'error.FORBIDDEN' => "Vous n'avez pas le droit d'effectuer cette action.",
 	'error.NOT_FOUND' => "Élément introuvable.",
-	'error.PLUGIN_DISABLED' => "Le greffon labelStudio est désactivé.",
+	'error.PLUGIN_DISABLED' => "Le plugin labelStudio est désactivé.",
 	'error.METHOD_NOT_ALLOWED' => "Méthode HTTP non autorisée pour cette action.",
 	'error.CONFLICT' => "Conflit : l'élément a changé entre-temps.",
 	'error.CONFLICT_MIGRATE' => "Mise à jour déjà en cours.",
@@ -55,7 +55,7 @@ return [
 	'error.INTERNAL_ERROR' => "Erreur interne du serveur.",
 	'error.NOT_INSTALLED' => "labelStudio n'est pas encore installé.",
 	'error.SCHEMA_OUTDATED' => "Les tables de labelStudio doivent être mises à jour.",
-	'error.SCHEMA_NEWER' => "La base est plus récente que le greffon : modification désactivée.",
+	'error.SCHEMA_NEWER' => "La base est plus récente que le plugin : modification désactivée.",
 	'error.ENGINE_UNAVAILABLE' => "L'impression d'étiquettes n'est pas disponible sur ce serveur (wkhtmltopdf).",
 	'error.NOT_IMPLEMENTED' => "Fonction prévue dans un lot ultérieur, pas encore disponible.",
 

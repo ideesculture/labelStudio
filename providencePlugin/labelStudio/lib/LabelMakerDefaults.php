@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -16,7 +16,7 @@ namespace LabelStudio;
 
 /**
  * Champs par défaut repris du labelMaker de l'instance (Q-L2-2, décision de
- * GM du 09/12). Lecture seule du greffon voisin app/plugins/labelMaker :
+ * GM du 09/12). Lecture seule du plugin voisin app/plugins/labelMaker :
  *  - conf/labelMaker.conf : <table>.available_bundles (code, titre,
  *    display_template) ;
  *  - layouts/* : gabarits data-template des blocs de chaque format, table

@@ -1,5 +1,5 @@
 // Catalogue des champs de la palette de l'éditeur. Démonstration : data/catalog.js (clés fictives op_*, ct_*,
-// mo_*, lo_*). Greffon : GET Fields (mode editor) pour la table et le premier type du modèle (CONTRAT.md § e.6).
+// mo_*, lo_*). Plugin : GET Fields (mode editor) pour la table et le premier type du modèle (CONTRAT.md § e.6).
 import { reactive, computed } from 'vue'
 import { api, apiMode } from './api'
 import { GROUPS } from '../data/catalog'

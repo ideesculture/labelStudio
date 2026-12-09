@@ -32,7 +32,7 @@ const fileTpl = ref(null) // template loaded from a file, kept in memory
 const useFile = ref(false)
 const tpl = computed(() => (useFile.value ? fileTpl.value : getEntry(selectedId.value)?.template) || null)
 const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value)?.scope))
-// Valeurs des fiches pour le modèle choisi (greffon) ; restriction de types du modèle (D3)
+// Valeurs des fiches pour le modèle choisi (plugin) ; restriction de types du modèle (D3)
 watch(tpl, (t) => { if (t) loadRecords(t) }, { immediate: true })
 const recs = computed(() => {
   const types = tpl.value?.types

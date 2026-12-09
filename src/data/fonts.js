@@ -1,4 +1,4 @@
-// Catalogue des polices proposées dans l'éditeur. Les fichiers sont ceux du greffon (fonts/ttf, déclarés par
+// Catalogue des polices proposées dans l'éditeur. Les fichiers sont ceux du plugin (fonts/ttf, déclarés par
 // LabelStudioPrint.injectFontFaces) : `css` désigne la famille ls-… du moteur de rendu. Une graisse absente
 // d'une famille est remplacée par la plus proche (CONTRAT.md § i.3).
 export const FONTS = [

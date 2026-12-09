@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -17,7 +17,7 @@ namespace LabelStudio\Print;
 use LabelStudio\Plugin;
 
 /**
- * Seul appel à wkhtmltopdf du greffon (CONTRAT.md § i.4).
+ * Seul appel à wkhtmltopdf du plugin (CONTRAT.md § i.4).
  *
  * proc_open avec un tableau d'arguments (aucun interpréteur de commandes),
  * environnement réduit, accès aux seuls fichiers des polices et du dossier du

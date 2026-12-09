@@ -1,5 +1,5 @@
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le

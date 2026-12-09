@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -13,7 +13,7 @@
 declare(strict_types=1);
 
 /*
- * Chargeur des classes du greffon, limité à l'espace de noms LabelStudio\.
+ * Chargeur des classes du plugin, limité à l'espace de noms LabelStudio\.
  * LabelStudio\Print\Engine -> lib/Print/Engine.php
  */
 if (!defined('__LABELSTUDIO_AUTOLOAD__')) {

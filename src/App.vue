@@ -34,7 +34,7 @@ watch(() => route.name, (n) => { document.title = TITLES[n] || 'Étiquettes'; po
 
 <template>
   <div v-if="apiMode && status.schema === 'newer'" class="newer">
-    <Icon name="warning" :size="14" />Version du greffon antérieure à la base : modification des modèles désactivée
+    <Icon name="warning" :size="14" />Version du plugin antérieure à la base : modification des modèles désactivée
   </div>
   <InstallScreen v-if="route.name === 'install'" />
   <ConfigScreen v-else-if="route.name === 'config'" />

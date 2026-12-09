@@ -5,9 +5,9 @@
 import { api, apiMode, boot } from './api'
 import { LSP, defaultFontBase } from './engine'
 import { todayFr } from '../data/catalog.js'
-import printCss from '../../greffon/labelStudio/print/print.css?raw'
-import qrSource from '../../greffon/labelStudio/print/vendor/qrcode.js?raw'
-import renderSource from '../../greffon/labelStudio/print/render.js?raw'
+import printCss from '../../providencePlugin/labelStudio/print/print.css?raw'
+import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
+import renderSource from '../../providencePlugin/labelStudio/print/render.js?raw'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 

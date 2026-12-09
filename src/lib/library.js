@@ -1,5 +1,5 @@
 // Template library with three origins: shared (national / region), personal, file.
-// Deux adaptateurs : l'API du greffon (Templates, Template, TemplateSave, TemplateDelete, TemplateDuplicate ;
+// Deux adaptateurs : l'API du plugin (Templates, Template, TemplateSave, TemplateDelete, TemplateDuplicate ;
 // CONTRAT.md § c et e) quand la page hôte fournit LABELSTUDIO_BOOT, sinon le stockage local de la
 // démonstration. Les onglets de l'interface gardent leurs noms : Partagés (portées global et group),
 // Mes modèles (portée user), Charger un fichier.

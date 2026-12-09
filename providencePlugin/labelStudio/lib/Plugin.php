@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -15,11 +15,11 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Version, état activé et chemins du greffon (CONTRAT.md § a, b.1).
+ * Version, état activé et chemins du plugin (CONTRAT.md § a, b.1).
  */
 final class Plugin
 {
-	/** Version du greffon (SemVer), distincte de la version du schéma. */
+	/** Version du plugin (SemVer), distincte de la version du schéma. */
 	public const VERSION = '1.0.0-rc.4';
 
 	/** Version minimale de Providence. */
@@ -70,7 +70,7 @@ final class Plugin
 				$config = \Configuration::load($conf);
 				$value = $config->get('enabled');
 				if ($value !== null && $value !== '' && !(bool)(int)$value) {
-					self::$disabledReason = 'Greffon désactivé (enabled = 0 dans conf/labelstudio.conf).';
+					self::$disabledReason = 'Plugin désactivé (enabled = 0 dans conf/labelstudio.conf).';
 				}
 			}
 		}
@@ -83,7 +83,7 @@ final class Plugin
 		return self::$disabledReason;
 	}
 
-	/** Répertoire temporaire du greffon : caGetTempDirPath()/labelstudio. */
+	/** Répertoire temporaire du plugin : caGetTempDirPath()/labelstudio. */
 	public static function tempDir(): string
 	{
 		$base = function_exists('caGetTempDirPath') ? (string)caGetTempDirPath() : sys_get_temp_dir();

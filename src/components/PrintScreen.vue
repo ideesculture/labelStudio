@@ -28,7 +28,7 @@ const fileTpl = ref(null)
 const entry = computed(() => (route.templateId && route.templateId !== 'fichier' ? getEntry(route.templateId) : null))
 const tpl = computed(() => (route.templateId === 'fichier' ? fileTpl.value : entry.value?.template) || null)
 const scope = computed(() => (route.templateId === 'fichier' ? 'file' : entry.value?.scope))
-// Valeurs des fiches pour le modèle choisi (greffon) ; restriction de types du modèle (D3)
+// Valeurs des fiches pour le modèle choisi (plugin) ; restriction de types du modèle (D3)
 watch(tpl, (t) => { if (t) loadRecords(t) }, { immediate: true })
 const recs = computed(() => {
   const types = tpl.value?.types

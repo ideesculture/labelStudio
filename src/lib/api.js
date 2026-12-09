@@ -1,4 +1,4 @@
-// Client de l'API du greffon (CONTRAT.md § e, openapi.yaml). Actif seulement quand la page hôte du greffon
+// Client de l'API du plugin (CONTRAT.md § e, openapi.yaml). Actif seulement quand la page hôte du plugin
 // fournit window.LABELSTUDIO_BOOT ; sans elle, l'application tourne en démonstration (données simulées).
 import { postToParent } from './host'
 
@@ -24,7 +24,7 @@ function expired() {
 }
 
 async function call(method, action, { query = null, body = null } = {}) {
-  if (!apiMode) throw new ApiError('NOT_AVAILABLE', 'API du greffon indisponible (démonstration).')
+  if (!apiMode) throw new ApiError('NOT_AVAILABLE', 'API du plugin indisponible (démonstration).')
   let url = boot.apiBase.replace(/\/$/, '') + '/' + action
   if (query) {
     const q = new URLSearchParams()

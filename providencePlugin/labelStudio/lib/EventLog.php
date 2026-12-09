@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -22,7 +22,7 @@ namespace LabelStudio;
  * « [<événement>] <phrase> <JSON> », 2 000 caractères au plus.
  *
  * Providence 2.0.12 : caLogEvent() écrit dans le journal applicatif (fichier),
- * pas dans ca_eventlog. Le greffon passe donc par la classe Eventlog du cœur,
+ * pas dans ca_eventlog. Le plugin passe donc par la classe Eventlog du cœur,
  * qui écrit dans ca_eventlog ; caLogEvent() ne sert qu'en dernier recours.
  */
 final class EventLog

@@ -16,7 +16,7 @@ export const ctx = reactive({ from: CONTEXTS[from] ? from : 'set', fromUrl: !!CO
 const NAMES = { imprimer: 'print', editeur: 'editor', configuration: 'config', installation: 'install' }
 const PATHS = { print: 'imprimer', editor: 'editeur', config: 'configuration', install: 'installation' }
 
-// Droits et états du greffon (LABELSTUDIO_BOOT) ; en démonstration, tout est permis
+// Droits et états du plugin (LABELSTUDIO_BOOT) ; en démonstration, tout est permis
 const B = apiMode ? window.LABELSTUDIO_BOOT : null
 export const status = reactive({
   schema: B ? (B.schema && B.schema.state) || 'error' : 'ok',
@@ -60,7 +60,7 @@ export function go(name, templateId = null) {
   else location.hash = target
 }
 
-// Contexte de l'écran d'impression : sélection réelle (greffon) ou contexte simulé (démonstration)
+// Contexte de l'écran d'impression : sélection réelle (plugin) ou contexte simulé (démonstration)
 export const context = () => (apiMode ? selection : CONTEXTS[ctx.from])
 
 // Demo only: switch between the "set" and "search" origins without reloading

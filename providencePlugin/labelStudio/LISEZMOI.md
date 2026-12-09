@@ -1,4 +1,6 @@
-# labelstudio : greffon d'étiquettes pour CollectiveAccess Providence
+![logo-labelstudio.png](logo-labelstudio.png)
+
+# labelStudio : plugin d'étiquettes pour CollectiveAccess Providence
 
 Copyright (C) 2026 IdéesCulture. Licence publique générale GNU, version 3 (fichier `LICENSE`).
 
@@ -8,9 +10,9 @@ labelstudio permet de concevoir des modèles d'étiquettes et de les imprimer en
 
 - CollectiveAccess Providence 2.0 ou plus récent ;
 - PHP 8.1 à 8.4, avec la fonction `proc_open` autorisée (absente de `disable_functions`) ;
-- **wkhtmltopdf 0.12.6 ou plus récent, version « with patched qt »**, sur le serveur web. Installez le paquet wkhtmltox 0.12.6.1 qui correspond à votre système, publié sur <https://github.com/wkhtmltopdf/packaging/releases> (par exemple `apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb`). Le paquet `wkhtmltopdf` fourni par Debian et Ubuntu n'a pas le Qt patché et ne convient pas.
+- **wkhtmltopdf 0.12.6 ou plus récent, version « with patched qt »**, sur le serveur web. Installez le paquet wkhtmltox 0.12.6.1 qui correspond à votre système, publié sur [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases) (par exemple `apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb`). Le paquet `wkhtmltopdf` fourni par Debian et Ubuntu n'a pas le Qt patché et ne convient pas.
 
-Sans wkhtmltopdf utilisable, ou tant que ses tables ne sont pas installées, le greffon reste **bloqué** : aucun bouton ni bloc n'apparaît, pour personne. Seuls les titulaires du droit « Étiquettes : configurer » voient l'entrée de menu « Installer labelStudio », qui mène à l'écran d'installation.
+Sans wkhtmltopdf utilisable, ou tant que ses tables ne sont pas installées, le plugin reste **bloqué** : aucun bouton ni bloc n'apparaît, pour personne. Seuls les titulaires du droit « Étiquettes : configurer » voient l'entrée de menu « Installer labelStudio », qui mène à l'écran d'installation.
 
 ## Installation
 
@@ -18,23 +20,24 @@ Sans wkhtmltopdf utilisable, ou tant que ses tables ne sont pas installées, le 
 2. Se connecter en administrateur, puis ouvrir **Gérer > Installer labelStudio**. L'écran d'installation liste les tables à créer ; le bouton **Installer** les crée.
 3. Accorder les droits (ci-dessous) aux rôles concernés.
 
-Les tables créées portent toutes le préfixe `labelstudio_` : `labelstudio_schema`, `labelstudio_templates`, `labelstudio_fields`, `labelstudio_settings`, `labelstudio_selections`, `labelstudio_jobs`. Le greffon n'écrit dans aucune table de CollectiveAccess, sauf le journal des événements (`ca_eventlog`, source `labelstudio`).
+Les tables créées portent toutes le préfixe `labelstudio_` : `labelstudio_schema`, `labelstudio_templates`, `labelstudio_fields`, `labelstudio_settings`, `labelstudio_selections`, `labelstudio_jobs`. Le plugin n'écrit dans aucune table de CollectiveAccess, sauf le journal des événements (`ca_eventlog`, source `labelstudio`).
 
-Si wkhtmltopdf est installé hors des chemins habituels, indiquez son chemin absolu dans la rubrique « Moteur PDF » de l'écran d'installation (réglage `wkhtmltopdfPath`), puis cliquez sur **Vérifier de nouveau**. Sinon le greffon le cherche dans `external_applications.conf` (`wkhtmltopdf_app`), puis dans le `PATH`, `/usr/local/bin` et `/usr/bin`.
+Si wkhtmltopdf est installé hors des chemins habituels, indiquez son chemin absolu dans la rubrique « Moteur PDF » de l'écran d'installation (réglage `wkhtmltopdfPath`), puis cliquez sur **Vérifier de nouveau**. Sinon le plugin le cherche dans `external_applications.conf` (`wkhtmltopdf_app`), puis dans le `PATH`, `/usr/local/bin` et `/usr/bin`.
 
-Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du greffon (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du greffon interdit tout accès direct au répertoire.
+Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du plugin interdit tout accès direct au répertoire.
 
-Versions : le menu Gérer affiche aux titulaires du droit « Étiquettes : configurer » la version du greffon et celle des tables. Par exemple : « Configuration des étiquettes (labelStudio 1.0.0-rc.4, schéma 1/1) ». Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
+Versions : le menu Gérer affiche aux titulaires du droit « Étiquettes : configurer » la version du plugin et celle des tables. Par exemple : « Configuration des étiquettes (labelStudio 1.0.0-rc.4, schéma 1/1) ». Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
 ## Droits
 
 L'impression est ouverte à tout utilisateur connecté. Les autres fonctions sont refusées par défaut et s'accordent par les rôles (éditeur de rôles, rubrique « Plugin actions ») :
 
-| Action de rôle | Effet |
-|---|---|
-| Étiquettes : créer et modifier ses modèles (`can_edit_labelstudio_templates`) | ouvre l'éditeur ; modèles personnels |
-| Étiquettes : gérer les modèles partagés (`can_manage_shared_labelstudio_templates`) | modèles des groupes et modèles communs |
-| Étiquettes : configurer (`can_configure_labelstudio`) | installation et mise à jour des tables, champs proposés, réglages, chemin de wkhtmltopdf |
+
+| Action de rôle                                                                         | Effet                                                                                       |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Étiquettes : créer et modifier ses modèles (`can_edit_labelstudio_templates`)        | ouvre l'éditeur ; modèles personnels                                                      |
+| Étiquettes : gérer les modèles partagés (`can_manage_shared_labelstudio_templates`) | modèles des groupes et modèles communs                                                    |
+| Étiquettes : configurer (`can_configure_labelstudio`)                                  | installation et mise à jour des tables, champs proposés, réglages, chemin de wkhtmltopdf |
 
 L'administrateur de Providence et les rôles « administrateur » ont les trois droits. La barre de menus de Providence peut rester en cache jusqu'à 10 minutes (`do_menu_bar_caching`) : un changement de droits apparaît alors au plus tard à la reconnexion.
 
@@ -44,7 +47,7 @@ Remplacer le répertoire `app/plugins/labelStudio/` par la nouvelle version, pui
 
 ## Désactivation sans retrait
 
-Copier `conf/labelstudio.conf.exemple` en `conf/labelstudio.conf` et y mettre `enabled = 0`. Le greffon devient inactif (menu, boutons et API).
+Copier `conf/labelstudio.conf.exemple` en `conf/labelstudio.conf` et y mettre `enabled = 0`. Le plugin devient inactif (menu, boutons et API).
 
 ## Retrait
 
@@ -54,7 +57,7 @@ Copier `conf/labelstudio.conf.exemple` en `conf/labelstudio.conf` et y mettre `e
 
 Les tables `labelstudio_` et les entrées du journal sont **conservées** : une réinstallation retrouve les modèles et les réglages. Les actions de rôle déjà accordées restent dans les rôles, sans effet.
 
-Suppression définitive des tables (opération manuelle et **irréversible**, à faire seulement après une sauvegarde de la base) : exécuter `migrations/uninstall.sql` sur la base de Providence. Le greffon ne lance jamais ce fichier.
+Suppression définitive des tables (opération manuelle et **irréversible**, à faire seulement après une sauvegarde de la base) : exécuter `migrations/uninstall.sql` sur la base de Providence. Le plugin ne lance jamais ce fichier.
 
 ## Exploitation
 

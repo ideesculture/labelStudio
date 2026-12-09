@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -31,7 +31,7 @@ final class Launcher
 
 	/**
 	 * Les accroches peuvent-elles ajouter quelque chose pour cet utilisateur ?
-	 * Greffon actif, utilisateur connecté, tables installées et à jour, moteur
+	 * Plugin actif, utilisateur connecté, tables installées et à jour, moteur
 	 * utilisable (§ i.2, D12 ; décision du 09/12/2026 pour les tables).
 	 * L'impression est ouverte à tout utilisateur connecté (D1).
 	 */
@@ -44,7 +44,7 @@ final class Launcher
 	}
 
 	/**
-	 * Le greffon est-il prêt à imprimer pour tous : tables à jour (schéma ok)
+	 * Le plugin est-il prêt à imprimer pour tous : tables à jour (schéma ok)
 	 * et moteur utilisable ? Sinon rien n'est ajouté aux pages, et seuls les
 	 * titulaires du droit configure voient « Installer labelStudio » dans Gérer.
 	 */

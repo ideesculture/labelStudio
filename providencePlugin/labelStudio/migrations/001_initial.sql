@@ -1,4 +1,4 @@
--- labelstudio, greffon CollectiveAccess Providence
+-- labelstudio, plugin CollectiveAccess Providence
 -- Copyright (C) 2026 IdéesCulture
 --
 -- Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -7,8 +7,8 @@
 -- l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
 -- <https://www.gnu.org/licenses/gpl-3.0.html>.
 --
--- Migration 001 : création des tables du greffon (version de schéma 1).
--- Emplacement dans le greffon : app/plugins/labelStudio/migrations/001_initial.sql
+-- Migration 001 : création des tables du plugin (version de schéma 1).
+-- Emplacement dans le plugin : app/plugins/labelStudio/migrations/001_initial.sql
 --
 -- Règles d'écriture des migrations SQL (lues par lib/Schema.php) :
 --  * une instruction par bloc, terminée par un point-virgule en fin de ligne,
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS labelstudio_fields (
   KEY i_table (table_num, enabled)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Réglages du greffon, valeur encodée en JSON. Table vide : valeurs par défaut du code.
+-- Réglages du plugin, valeur encodée en JSON. Table vide : valeurs par défaut du code.
 CREATE TABLE IF NOT EXISTS labelstudio_settings (
   setting_key     VARCHAR(100)      NOT NULL,
   value           TEXT              NOT NULL,
@@ -116,11 +116,11 @@ CREATE TABLE IF NOT EXISTS labelstudio_selections (
   KEY i_created (created_on)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Travaux de génération de PDF par wkhtmltopdf (file de tâches propre au greffon).
+-- Travaux de génération de PDF par wkhtmltopdf (file de tâches propre au plugin).
 -- purpose : impression (journalisée) ou aperçu exact de la première page.
 -- phase : data (valeurs des fiches) puis render (appel de wkhtmltopdf, dont le
 -- numéro de processus est engine_pid, pour l'annulation et la reprise).
--- Le fichier produit est rangé hors du greffon, dans le répertoire temporaire de
+-- Le fichier produit est rangé hors du plugin, dans le répertoire temporaire de
 -- Providence, et supprimé à expires_on.
 CREATE TABLE IF NOT EXISTS labelstudio_jobs (
   job_id          INT UNSIGNED      NOT NULL AUTO_INCREMENT,

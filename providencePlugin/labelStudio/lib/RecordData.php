@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -25,7 +25,7 @@ namespace LabelStudio;
  *    (§ e.6 : catalogue, modèle visible ou droit configure), sinon valeur
  *    vide et fieldErrors ;
  *  - fiches liées des champs du catalogue par défaut (fiches liées, parent,
- *    emplacement, éléments « autorité ») : évaluées par le greffon, qui ne
+ *    emplacement, éléments « autorité ») : évaluées par le plugin, qui ne
  *    garde que les fiches liées lisibles par l'utilisateur. Les gabarits
  *    libres (ajoutés par un titulaire du droit configure) sont évalués par
  *    caProcessTemplateForIDs, sans ce filtrage des fiches liées.

@@ -49,7 +49,7 @@ export const state = reactive({
   },
 })
 
-// Fiches d'exemple de l'éditeur : contextes simulés (démonstration) ; avec le greffon, les 50 premières
+// Fiches d'exemple de l'éditeur : contextes simulés (démonstration) ; avec le plugin, les 50 premières
 // fiches de la sélection, lues avec les champs du modèle en cours
 export const records = reactive(apiMode ? [{}] : [...CONTEXTS.set.records, ...CONTEXTS.search.records])
 if (apiMode) {

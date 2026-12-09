@@ -3,10 +3,10 @@ import vue from '@vitejs/plugin-vue'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// Polices du moteur de rendu (greffon/labelStudio/fonts/ttf). Dans le greffon, LsAssets les sert
+// Polices du moteur de rendu (providencePlugin/labelStudio/fonts/ttf). Dans le plugin, LsAssets les sert
 // (LABELSTUDIO_BOOT.fontsBase) ; le serveur de développement et la démonstration statique
 // (vite build --mode demo --base /labelstudio/) les servent sous <base>fonts/ttf/.
-const FONTS_DIR = path.resolve(__dirname, 'greffon/labelStudio/fonts/ttf')
+const FONTS_DIR = path.resolve(__dirname, 'providencePlugin/labelStudio/fonts/ttf')
 function engineFonts(mode) {
   let base = '/'
   return {
@@ -34,7 +34,7 @@ function engineFonts(mode) {
   }
 }
 
-// Construction pour le greffon : les données de démonstration de data/context.js sont remplacées
+// Construction pour le plugin : les données de démonstration de data/context.js sont remplacées
 // par un module vide (data/context.greffon.js) ; rien de public/ n'est copié.
 function pluginBuildOnly(command, mode) {
   const stub = path.resolve(__dirname, 'src/data/context.greffon.js')
@@ -50,7 +50,7 @@ function pluginBuildOnly(command, mode) {
 }
 
 // Développement derrière un relais HTTPS sous /labelstudio-dev/.
-// Construction pour le greffon (vite build) : base relative, manifeste .vite/manifest.json lu par
+// Construction pour le plugin (vite build) : base relative, manifeste .vite/manifest.json lu par
 // LsHost, tous les fichiers à plat dans assets/ (servis par LsAssets/Get/assets, police de
 // l'interface comprise, en .ttf).
 // Démonstration statique : vite build --mode demo --base /labelstudio/.

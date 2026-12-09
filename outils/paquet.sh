@@ -1,5 +1,5 @@
 #!/bin/bash
-# labelstudio, lot L5 : archive d'installation du greffon.
+# labelstudio, lot L5 : archive d'installation du plugin.
 # Copyright (C) 2026 IdéesCulture. Licence publique générale GNU, version 3.
 #
 #   outils/paquet.sh [répertoire de sortie]
@@ -12,7 +12,7 @@ set -euo pipefail
 
 racine=$(cd "$(dirname "$0")/.." && pwd)
 sortie=$(mkdir -p "${1:-$racine/paquets}" && cd "${1:-$racine/paquets}" && pwd)
-greffon="$racine/greffon/labelStudio"
+greffon="$racine/providencePlugin/labelStudio"
 version=$(php -r 'require $argv[1]; echo \LabelStudio\Plugin::VERSION;' "$greffon/lib/Plugin.php")
 [ -n "$version" ] || { echo "version introuvable" >&2; exit 1; }
 

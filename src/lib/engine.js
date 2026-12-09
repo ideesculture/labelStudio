@@ -1,10 +1,10 @@
-// Accès au moteur de rendu commun du greffon (print/render.js, CONTRAT.md § i.3).
+// Accès au moteur de rendu commun du plugin (print/render.js, CONTRAT.md § i.3).
 // Le même fichier sert à l'aperçu de l'éditeur, à l'écran d'impression et au PDF de wkhtmltopdf :
 // il n'est pas réécrit ici, il est chargé tel quel (script global LabelStudioPrint).
 import { ref } from 'vue'
-import qrSource from '../../greffon/labelStudio/print/vendor/qrcode.js?raw'
-import renderSource from '../../greffon/labelStudio/print/render.js?raw'
-import '../../greffon/labelStudio/print/print.css'
+import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
+import renderSource from '../../providencePlugin/labelStudio/print/render.js?raw'
+import '../../providencePlugin/labelStudio/print/print.css'
 
 function loadScript(code, id) {
   if (document.getElementById(id)) return
@@ -14,7 +14,7 @@ function loadScript(code, id) {
   document.head.appendChild(s)
 }
 
-// La page hôte du greffon charge déjà print/qrcode.js et print/render.js (LsAssets) : on les garde.
+// La page hôte du plugin charge déjà print/qrcode.js et print/render.js (LsAssets) : on les garde.
 // Sinon (développement, démonstration), la copie incluse dans l'application est chargée.
 if (!window.LabelStudioPrint) {
   if (!window.qrcode) loadScript(qrSource, 'ls-qrcode')
@@ -24,14 +24,14 @@ if (!window.LabelStudioPrint) {
 /** Objet global du moteur. */
 export const LSP = window.LabelStudioPrint
 
-/** Vrai quand les polices du greffon sont chargées (le texte est mesuré avec elles). */
+/** Vrai quand les polices du plugin sont chargées (le texte est mesuré avec elles). */
 export const fontsReady = ref(false)
 /** Incrémenté à chaque changement de polices : les rendus mis en cache sont à refaire. */
 export const fontsEpoch = ref(0)
 
 let fontBase = null
 
-/** Base des polices : celle du greffon (LABELSTUDIO_BOOT.assetsBase) ou celle de la maquette. */
+/** Base des polices : celle du plugin (LABELSTUDIO_BOOT.assetsBase) ou celle de la maquette. */
 export function defaultFontBase() {
   const boot = window.LABELSTUDIO_BOOT
   if (boot && boot.fontsBase) return boot.fontsBase.replace(/\/?$/, '/')

@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Réglages du greffon (table labelstudio_settings, valeur en JSON).
+ * Réglages du plugin (table labelstudio_settings, valeur en JSON).
  * Table absente ou vide : valeurs par défaut (exigence E5).
  */
 final class Settings

@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -33,7 +33,7 @@ use LabelStudio\Plugin;
 use LabelStudio\Schema;
 
 if (!Plugin::isEnabled()) {
-	fwrite(STDERR, "greffon désactivé\n");
+	fwrite(STDERR, "plugin désactivé\n");
 	exit(1);
 }
 if (!in_array(Schema::state()['state'], ['ok', 'newer'], true)) {

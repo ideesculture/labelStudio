@@ -1,7 +1,7 @@
 <script setup>
 // Écran #/configuration[/<table>] (droit configure, CONTRAT.md § b.3 et e.6) : champs proposés dans l'éditeur,
 // par table et par type (cases à cocher, libellé, rang), et réglages principaux.
-// Sans greffon (démonstration) et tant que le lot L2 n'a pas livré le catalogue, les données sont simulées.
+// Sans plugin (démonstration) et tant que le lot L2 n'a pas livré le catalogue, les données sont simulées.
 import { ref, computed, watch, onMounted } from 'vue'
 import { api, apiMode } from '../lib/api'
 import { route, go } from '../router'
@@ -104,7 +104,7 @@ async function save() {
       <button class="link" @click="closeApp()"><Icon name="close" :size="14" />Fermer</button>
     </header>
     <main>
-      <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>Démonstration : catalogue simulé (le catalogue réel est calculé par le greffon).</span></p>
+      <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>Démonstration : catalogue simulé (le catalogue réel est calculé par le plugin).</span></p>
       <section>
         <h1>Champs proposés dans l'éditeur</h1>
         <div class="filters">

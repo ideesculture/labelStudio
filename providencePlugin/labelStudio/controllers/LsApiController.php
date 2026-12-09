@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -33,7 +33,7 @@ use LabelStudio\Print\Engine;
 use LabelStudio\Print\SheetGrid;
 
 /**
- * API JSON du greffon (CONTRAT.md § e, openapi.yaml).
+ * API JSON du plugin (CONTRAT.md § e, openapi.yaml).
  *
  * Lot L1 : Status, Migrate, EngineCheck, Settings et SettingsSave.
  * Lot L2 : catalogue (Tables, Fields, FieldsSave, FieldPreview), modèles
@@ -152,7 +152,7 @@ class LsApiController extends ActionController
 				$this->fail('FORBIDDEN', null, ['requiredRight' => $right]);
 				return;
 			}
-			// ordre de priorité : greffon désactivé, moteur, schéma (§ i.2)
+			// ordre de priorité : plugin désactivé, moteur, schéma (§ i.2)
 			if (!$def['engineFree']) {
 				$engine = Engine::state();
 				if ($engine['state'] !== 'ok') {
@@ -813,7 +813,7 @@ class LsApiController extends ActionController
 			throw new ApiException('BAD_REQUEST', 'print.browser n\'est admis que si singlePageEngine vaut browser.');
 		}
 		$this->checkKeys($data, ['templateId', 'templateName', 'table', 'sel', 'context', 'setId', 'records', 'labels', 'pages', 'copies', 'durationMs', 'device', 'message', 'where']);
-		// au plus 60 appels par minute et par utilisateur (cache du greffon, aucune variable de session)
+		// au plus 60 appels par minute et par utilisateur (cache du plugin, aucune variable de session)
 		$bucket = 'log_rate_' . (int)$user->getPrimaryKey() . '_' . (int)floor(time() / 60);
 		$count = (int)(\CompositeCache::fetch($bucket, 'labelstudio') ?: 0) + 1;
 		\CompositeCache::save($bucket, $count, 'labelstudio', 120);

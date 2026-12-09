@@ -1,6 +1,6 @@
 <script setup>
 // Écran #/installation (CONTRAT.md § b.3 et i.2) : état du schéma et migrations, moteur PDF.
-// En démonstration (sans greffon), les données affichées sont simulées.
+// En démonstration (sans plugin), les données affichées sont simulées.
 import { ref, computed } from 'vue'
 import { api, apiMode, boot } from '../lib/api'
 import { status, go } from '../router'
@@ -90,7 +90,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleString('fr-FR') : '')
             </button>
           </template>
           <template v-else>
-            <p>Version du schéma : <strong>{{ schema.version }}</strong><span v-if="schema.state === 'newer'"> (plus récente que le greffon {{ B.pluginVersion }} : modification des modèles désactivée)</span>.</p>
+            <p>Version du schéma : <strong>{{ schema.version }}</strong><span v-if="schema.state === 'newer'"> (plus récente que le plugin {{ B.pluginVersion }} : modification des modèles désactivée)</span>.</p>
             <table v-if="(schema.history || []).length" class="hist">
               <tr><th>N°</th><th>Migration</th><th>Appliquée le</th><th>Par</th></tr>
               <tr v-for="h in schema.history" :key="h.version"><td>{{ String(h.version).padStart(3, '0') }}</td><td>{{ h.name }}</td><td>{{ fmtDate(h.appliedOn) }}</td><td>{{ h.appliedBy }}</td></tr>

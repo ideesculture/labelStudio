@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -22,7 +22,7 @@ use LabelStudio\WidgetWrapper;
 use LabelStudio\Print\Engine;
 
 /**
- * Classe du greffon labelstudio (CONTRAT.md § b, f, g).
+ * Classe du plugin labelstudio (CONTRAT.md § b, f, g).
  *
  * Le constructeur ne fait aucune requête SQL : il purge seulement, si besoin,
  * le cache des actions de rôle (§ f.2). Les accroches de l'inspecteur, des
@@ -31,7 +31,7 @@ use LabelStudio\Print\Engine;
  */
 class labelStudioPlugin extends BaseApplicationPlugin
 {
-	/** Version du greffon (SemVer). */
+	/** Version du plugin (SemVer). */
 	public const VERSION = Plugin::VERSION;
 
 	public function __construct($plugin_path = null)
@@ -43,7 +43,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 
 	/**
 	 * Disponible si Providence >= 2.0, PHP >= 8.1 et pas de enabled = 0.
-	 * L'absence des tables ou de wkhtmltopdf ne désactive pas le greffon.
+	 * L'absence des tables ou de wkhtmltopdf ne désactive pas le plugin.
 	 */
 	public function checkStatus()
 	{
@@ -62,7 +62,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		return Access::roleActionList();
 	}
 
-	/** Même liste (Providence 2.0 n'appelle pas cette accroche pour les greffons d'application). */
+	/** Même liste (Providence 2.0 n'appelle pas cette accroche pour les plugins d'application). */
 	public function hookGetRoleActionList($role_list)
 	{
 		if (!is_array($role_list)) {
@@ -76,7 +76,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 
 	/**
 	 * Tâches périodiques de Providence (si un cron les lance) : purges et
-	 * reprise des travaux PDF bloqués (§ c, i.8). Sans effet si le greffon
+	 * reprise des travaux PDF bloqués (§ c, i.8). Sans effet si le plugin
 	 * est désactivé ou ses tables absentes.
 	 */
 	public function hookPeriodicTask($params = null)
@@ -183,7 +183,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 				'requires' => $requires,
 			];
 			$cfg = ['action:' . Access::ACTION_CONFIGURE => 'OR'];
-			// versions du greffon et du schéma, affichées aux titulaires du droit configure (lot L5)
+			// versions du plugin et du schéma, affichées aux titulaires du droit configure (lot L5)
 			$versions = '';
 			if ($rights['configure']) {
 				$sv = 0;

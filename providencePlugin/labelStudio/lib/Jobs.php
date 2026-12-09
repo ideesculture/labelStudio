@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -20,7 +20,7 @@ use LabelStudio\Print\SheetGrid;
 use LabelStudio\Print\Wkhtmltopdf;
 
 /**
- * File de travaux PDF propre au greffon (CONTRAT.md § i.8), table
+ * File de travaux PDF propre au plugin (CONTRAT.md § i.8), table
  * labelstudio_jobs. Aucune écriture dans ca_task_queue (E3), aucun cron
  * requis.
  *
@@ -55,7 +55,7 @@ final class Jobs
 		return Schema::db();
 	}
 
-	/** Dossier d'un travail (0700), hors du répertoire du greffon. */
+	/** Dossier d'un travail (0700), hors du répertoire du plugin. */
 	public static function jobDir(string $jobKey): string
 	{
 		return Plugin::tempDir() . '/jobs/' . $jobKey;

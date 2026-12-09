@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, greffon CollectiveAccess Providence
+ * labelstudio, plugin CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -20,7 +20,7 @@ namespace LabelStudio;
  * AppNavigation::getHTMLWidgets() ne rend que le premier widget dont le
  * domaine correspond à la page. Pour la page de résultats courante
  * (find/Search<T>, Search<T>Advanced, Search<T>Builder, Browse<T> d'une
- * table active), le greffon remplace le handler de ce premier widget par
+ * table active), le plugin remplace le handler de ce premier widget par
  * LsWidget/Block, qui rend le widget d'origine puis ajoute le bloc
  * « Étiquettes ». Sans widget pour la page, il en ajoute un, avec son seul
  * bloc. Le handler d'origine est gardé pour la durée de la requête.

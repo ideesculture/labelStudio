@@ -13,7 +13,7 @@ const props = defineProps({
   maxH: { type: Number, default: 130 },
 })
 const L = computed(() => props.template.label)
-// Avec le greffon, chaque modèle a ses propres champs : la vignette lit la première fiche pour ce modèle
+// Avec le plugin, chaque modèle a ses propres champs : la vignette lit la première fiche pour ce modèle
 const rec = computed(() => (apiMode ? sampleFor(props.template) : props.record))
 const scale = computed(() => Math.min(props.maxW / (L.value.width * PX), props.maxH / (L.value.height * PX), 4))
 </script>

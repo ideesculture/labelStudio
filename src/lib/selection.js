@@ -1,4 +1,4 @@
-// Sélection réelle de fiches (CONTRAT.md § g.4) : remplace data/context.js quand la page hôte du greffon
+// Sélection réelle de fiches (CONTRAT.md § g.4) : remplace data/context.js quand la page hôte du plugin
 // fournit LABELSTUDIO_BOOT. Au démarrage, la sélection est figée (POST Selection) puis l'adresse porte
 // sel= (un rechargement relit la même sélection). Les valeurs des champs dépendent du modèle choisi :
 // elles sont lues par paquets de limits.recordsPerRequest (POST Records), avec la progression.
