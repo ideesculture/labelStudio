@@ -25,7 +25,6 @@ return [
 
 	'menu.templates' => "Label templates",
 	'menu.configuration' => "Label configuration",
-	'menu.versions' => "(labelStudio {plugin}, schema {schema}/{latest})",
 	'menu.install_required' => "Install labelStudio",
 
 	'host.title' => "Labels",

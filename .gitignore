@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# compiled interface shipped with the plugin (installable from a plain copy of the repository)
+!providencePlugin/labelStudio/ui/dist/
 .qa/
 *.avant-*
 .context.js.avant-*

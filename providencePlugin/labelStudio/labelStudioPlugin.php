@@ -183,20 +183,6 @@ class labelStudioPlugin extends BaseApplicationPlugin
 				'requires' => $requires,
 			];
 			$cfg = ['action:' . Access::ACTION_CONFIGURE => 'OR'];
-			// versions du plugin et du schéma, affichées aux titulaires du droit configure (lot L5)
-			$versions = '';
-			if ($rights['configure']) {
-				$sv = 0;
-				$sl = 0;
-				try {
-					$st = \LabelStudio\Schema::state();
-					$sv = (int)($st['version'] ?? 0);
-					$sl = (int)($st['latest'] ?? 0);
-				} catch (\Throwable $e) {
-					// tables illisibles : version 0
-				}
-				$versions = ' ' . I18n::t('menu.versions', ['plugin' => Plugin::VERSION, 'schema' => $sv, 'latest' => $sl]);
-			}
 			if (!Launcher::ready()) {
 				if ($rights['configure']) {
 					$entries['labelstudio_install'] = $item(I18n::t('menu.install_required'), 'installation', $cfg);
@@ -208,7 +194,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 					]);
 				}
 				if ($rights['configure']) {
-					$entries['labelstudio_configuration'] = $item(I18n::t('menu.configuration') . $versions, 'configuration', $cfg);
+					$entries['labelstudio_configuration'] = $item(I18n::t('menu.configuration'), 'configuration', $cfg);
 				}
 			}
 			if (!$entries) {

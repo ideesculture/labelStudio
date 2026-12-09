@@ -1,0 +1,18 @@
+{
+  "index.html": {
+    "file": "assets/index-IqDZbY93.js",
+    "name": "index",
+    "src": "index.html",
+    "isEntry": true,
+    "css": [
+      "assets/index-B2SQrJH1.css"
+    ],
+    "assets": [
+      "assets/Inter-ui-D4uV83Rx.ttf"
+    ]
+  },
+  "src/assets/fonts/Inter-ui.ttf": {
+    "file": "assets/Inter-ui-D4uV83Rx.ttf",
+    "src": "src/assets/fonts/Inter-ui.ttf"
+  }
+}

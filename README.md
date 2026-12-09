@@ -25,24 +25,19 @@ The PDFs are produced on the server by wkhtmltopdf, so what you see in the edito
 - PHP 8.1, 8.2, 8.3 or 8.4, with `proc_open` allowed (not listed in `disable_functions`);
 - **wkhtmltopdf 0.12.6.1 "with patched qt"** on the web server. Use the wkhtmltox package for your system from [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). The `wkhtmltopdf` package shipped by Debian and Ubuntu lacks the patched Qt and will not work. Without a usable wkhtmltopdf, the plugin installs but stays locked: no print buttons are shown.
 
-Building the installation archive needs Node.js, PHP, rsync and zip on the build machine. The archive then contains the built interface, so the Providence server itself needs no Node.js.
+The built interface is committed in this repository (`providencePlugin/labelStudio/ui/dist`), so the Providence server needs no Node.js and nothing has to be built to install the plugin.
 
 ### Installation
 
-No built archive is published on GitHub. Build it from a clone of this repository (or from a tagged source snapshot, such as `v1.0.0-rc.7`):
+The plugin installs from a plain copy of this repository, with no build step:
 
-```
-npm install
-outils/paquet.sh            # builds the interface, then writes the archives to paquets/
-```
-
-`outils/paquet.sh` writes `labelstudio-<version>.tar.gz`, a `.zip` with the same content, and a `SHA256SUMS` file. Then:
-
-1. Copy the archive to the Providence server and check it with `sha256sum -c labelstudio-<version>.SHA256SUMS`.
-2. Extract it and copy the `labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
+1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.7`).
+2. Copy the `providencePlugin/labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
 3. Log in to Providence as an administrator and open **Manage > Install labelStudio**. Then click **Install** to create the tables.
 
-Until the tables are installed, and whenever the PDF engine is unusable, no print button or results block is shown to anyone. Only users who can configure labelStudio see the **Install labelStudio** entry. `outils/INSTALLATION.md` (shipped in the archive) has the full procedure in French.
+Until the tables are installed, and whenever the PDF engine is unusable, no print button or results block is shown to anyone. Only users who can configure labelStudio see the **Install labelStudio** entry. `outils/INSTALLATION.md` has the full procedure in French.
+
+Optionally, `outils/paquet.sh` rebuilds the interface and writes an installation archive (`labelstudio-<version>.tar.gz`, a `.zip` and a `SHA256SUMS` file) to `paquets/`. It needs Node.js, PHP, rsync and zip on the build machine.
 
 To remove the plugin, delete `app/plugins/labelStudio`. Providence keeps working, and the `labelstudio_` tables stay in place, so a reinstall finds the templates again.
 
@@ -58,7 +53,7 @@ Any logged-in user can print. Everything else is granted through Providence role
 | `can_manage_shared_labelstudio_templates` | group and shared templates                          |
 | `can_configure_labelstudio`               | installation and upgrades, offered fields, settings |
 
-Providence administrators have all three. The Manage menu shows the plugin and schema versions to users who can configure labelStudio.
+Providence administrators have all three. The plugin and schema versions are shown on the installation screen (`index.php/labelStudio/LsHost/Index/route/installation`), not in the menu.
 
 ### Development
 
@@ -67,9 +62,11 @@ The interface is a Vue 3 application built with Vite. The Providence plugin itse
 ```
 npm install
 npm run dev                 # development server (stand-alone demo with fictitious data)
-npm run build               # production build in dist/, as loaded by the plugin
+npm run build               # production build in providencePlugin/labelStudio/ui/dist, as loaded by the plugin
 php providencePlugin/labelStudio/tests/run-tests.php   # plugin tests that need no database
 ```
+
+The built interface in `providencePlugin/labelStudio/ui/dist` is tracked by git: after changing anything under `src/`, run `npm run build` and commit the result with the sources.
 
 All demo data in this repository is fictitious.
 
@@ -100,24 +97,19 @@ Les PDF sont produits sur le serveur par wkhtmltopdf : ce qui s'affiche dans l'�
 - PHP 8.1, 8.2, 8.3 ou 8.4, avec la fonction `proc_open` autorisée (absente de `disable_functions`) ;
 - **wkhtmltopdf 0.12.6.1 « with patched qt »** sur le serveur web. Installez le paquet wkhtmltox de votre système, publié sur [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). Le paquet `wkhtmltopdf` de Debian et d'Ubuntu n'a pas le Qt patché et ne convient pas. Sans wkhtmltopdf utilisable, le plugin s'installe mais reste bloqué : aucun bouton d'impression n'apparaît.
 
-La construction de l'archive d'installation demande Node.js, PHP, rsync et zip sur la machine de construction. L'archive contient ensuite l'interface compilée : le serveur de Providence n'a pas besoin de Node.js.
+L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelStudio/ui/dist`) : le serveur de Providence n'a pas besoin de Node.js, et l'installation ne demande aucune construction.
 
 ### Installation
 
-Aucune archive compilée n'est publiée sur GitHub. L'archive se construit à partir d'un clone de ce dépôt, ou d'un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.7`) :
+Le plugin s'installe à partir d'une simple copie de ce dépôt, sans étape de construction :
 
-```
-npm install
-outils/paquet.sh            # construit l'interface, puis écrit les archives dans paquets/
-```
-
-`outils/paquet.sh` écrit `labelstudio-<version>.tar.gz`, un `.zip` de même contenu et un fichier `SHA256SUMS`. Ensuite :
-
-1. Copier l'archive sur le serveur de Providence, puis la vérifier avec `sha256sum -c labelstudio-<version>.SHA256SUMS`.
-2. Décompresser l'archive, puis copier le répertoire `labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
+1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.7`).
+2. Copier le répertoire `providencePlugin/labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
 3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables.
 
-Tant que les tables ne sont pas installées, et tant que le moteur PDF n'est pas utilisable, aucun bouton d'impression ni bloc de résultats n'apparaît, pour personne. Seuls les utilisateurs qui peuvent configurer labelStudio voient l'entrée **Installer labelStudio**. Le fichier `outils/INSTALLATION.md`, livré dans l'archive, détaille la procédure.
+Tant que les tables ne sont pas installées, et tant que le moteur PDF n'est pas utilisable, aucun bouton d'impression ni bloc de résultats n'apparaît, pour personne. Seuls les utilisateurs qui peuvent configurer labelStudio voient l'entrée **Installer labelStudio**. Le fichier `outils/INSTALLATION.md` détaille la procédure.
+
+Au besoin, `outils/paquet.sh` reconstruit l'interface et écrit une archive d'installation (`labelstudio-<version>.tar.gz`, un `.zip` et un fichier `SHA256SUMS`) dans `paquets/`. Il demande Node.js, PHP, rsync et zip sur la machine de construction.
 
 Pour retirer le plugin, supprimer `app/plugins/labelStudio`. Providence continue de fonctionner. Les tables `labelstudio_` sont conservées : une réinstallation retrouve les modèles.
 
@@ -133,7 +125,7 @@ Tout utilisateur connecté peut imprimer. Le reste s'accorde par les rôles de P
 | `can_manage_shared_labelstudio_templates` | modèles de groupe et modèles partagés                   |
 | `can_configure_labelstudio`               | installation et mises à jour, champs proposés, réglages |
 
-Les administrateurs de Providence ont les trois droits. Le menu Gérer affiche les versions du plugin et du schéma aux utilisateurs qui peuvent configurer labelStudio.
+Les administrateurs de Providence ont les trois droits. Les versions du plugin et du schéma sont affichées sur l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), pas dans le menu.
 
 ### Développement
 
@@ -142,9 +134,11 @@ L'interface est une application Vue 3 construite avec Vite. Le plugin Providence
 ```
 npm install
 npm run dev                 # serveur de développement (démonstration autonome, données fictives)
-npm run build               # construction dans dist/, telle que le plugin la charge
+npm run build               # construction dans providencePlugin/labelStudio/ui/dist, telle que le plugin la charge
 php providencePlugin/labelStudio/tests/run-tests.php   # essais du plugin sans base de données
 ```
+
+L'interface compilée de `providencePlugin/labelStudio/ui/dist` est suivie par git : après toute modification sous `src/`, lancer `npm run build` et commiter le résultat avec les sources.
 
 Toutes les données de démonstration de ce dépôt sont fictives.
 

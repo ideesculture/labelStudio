@@ -52,8 +52,9 @@ function pluginBuildOnly(command, mode) {
 // Développement derrière un relais HTTPS sous /labelstudio-dev/.
 // Construction pour le plugin (vite build) : base relative, manifeste .vite/manifest.json lu par
 // LsHost, tous les fichiers à plat dans assets/ (servis par LsAssets/Get/assets, police de
-// l'interface comprise, en .ttf).
-// Démonstration statique : vite build --mode demo --base /labelstudio/.
+// l'interface comprise, en .ttf). Le résultat va dans providencePlugin/labelStudio/ui/dist, qui est
+// suivi par git : le plugin s'installe par simple copie du dépôt, sans construction.
+// Démonstration statique : vite build --mode demo --base /labelstudio/ (dans dist/, non suivi).
 export default defineConfig(({ command, mode }) => ({
   base: command === 'serve' ? '/labelstudio-dev/' : './',
   publicDir: command === 'build' && mode !== 'demo' ? false : 'public',
@@ -72,6 +73,8 @@ export default defineConfig(({ command, mode }) => ({
     },
   },
   build: {
+    outDir: mode === 'demo' ? 'dist' : 'providencePlugin/labelStudio/ui/dist',
+    emptyOutDir: true,
     target: 'es2020',
     manifest: mode !== 'demo',
     assetsDir: 'assets',

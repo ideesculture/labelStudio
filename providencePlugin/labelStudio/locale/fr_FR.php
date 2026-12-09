@@ -24,7 +24,6 @@ return [
 
 	'menu.templates' => "Modèles d'étiquettes",
 	'menu.configuration' => "Configuration des étiquettes",
-	'menu.versions' => "(labelStudio {plugin}, schéma {schema}/{latest})",
 	'menu.install_required' => "Installer labelStudio",
 
 	'host.title' => "Étiquettes",

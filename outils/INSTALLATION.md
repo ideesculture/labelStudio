@@ -12,6 +12,8 @@ La documentation complète (droits, mise à jour, retrait, exploitation) est dan
 
 ## Installation
 
+Cette procédure part de l'archive. Sans archive, copier directement le répertoire `providencePlugin/labelStudio` du dépôt dans `app/plugins/` de Providence (interface déjà compilée), puis reprendre à l'étape 3.
+
 1. Vérifier l'archive : `sha256sum -c labelstudio-@VERSION@.SHA256SUMS`.
 2. Décompresser l'archive, puis copier le répertoire `labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement ce nom.
 
@@ -26,7 +28,7 @@ La documentation complète (droits, mise à jour, retrait, exploitation) est dan
 
 Aucun fichier de configuration n'est nécessaire. Aucun fichier du cœur ni du thème de Providence n'est modifié. Aucun serveur Node.js n'est nécessaire : l'interface est déjà compilée dans `labelStudio/ui/dist`.
 
-La version du plugin et celle de ses tables sont affichées dans le menu Gérer aux titulaires du droit « Étiquettes : configurer ». Par exemple : « Configuration des étiquettes (labelStudio @VERSION@, schéma 1/1) ».
+La version du plugin et celle de ses tables sont affichées sur l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation. Par exemple : « labelStudio @VERSION@, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version.
 
 ## Fichiers servis et authentification
 
