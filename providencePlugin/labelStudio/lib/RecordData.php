@@ -64,8 +64,9 @@ final class RecordData
 				$errors[$key] = 'Gabarit non autorisé : absent du catalogue des champs.';
 				continue;
 			}
-			if (($msg = FieldCatalog::freeTemplateRefusal($table, $def)) !== null) {
+			if (($msg = FieldCatalog::freeTemplateRefusal($table, $def, $key)) !== null) {
 				$errors[$key] = $msg;
+				self::logAclRefusal($msg, $table, $key, $def);
 				continue;
 			}
 			if (!FieldCatalog::userMayReadField($user, $table, ['key' => $key] + $def)) {
@@ -189,8 +190,9 @@ final class RecordData
 				}
 				continue;
 			}
-			if (FieldCatalog::freeTemplateRefusal($table, $def) !== null) {
-				// refus au rendu aussi (travaux créés avant un changement de réglage)
+			if (($msg = FieldCatalog::freeTemplateRefusal($table, $def, $key)) !== null) {
+				// refus au rendu aussi (travaux créés avant un changement de réglage) : valeur vide
+				self::logAclRefusal($msg, $table, $key, $def);
 				foreach ($ids as $id) {
 					$out[$key][$id] = '';
 				}
@@ -203,6 +205,25 @@ final class RecordData
 			}
 		}
 		return $out;
+	}
+
+	/** @var array<string, true> refus déjà journalisés dans cette requête */
+	private static array $loggedRefusals = [];
+
+	/**
+	 * Journal d'un refus dû au contrôle d'accès par fiche (une entrée par
+	 * table et champ et par requête). Les refus de Q-L2-1 ne sont pas journalisés.
+	 * @param array<string, mixed> $def
+	 */
+	private static function logAclRefusal(string $msg, string $table, string $key, array $def): void
+	{
+		if (!str_starts_with($msg, FieldCatalog::ACL_REFUSAL_PREFIX) || isset(self::$loggedRefusals[$table . '/' . $key])) {
+			return;
+		}
+		self::$loggedRefusals[$table . '/' . $key] = true;
+		EventLog::sys('acl.cross_table_refused', sprintf('Champ « %s » (%s) refusé : lecture d\'une autre table avec le contrôle d\'accès par fiche actif', $key, $table), [
+			'table' => $table, 'key' => $key, 'tables' => FieldCatalog::foreignTables($table, (string)($def['template'] ?? '')),
+		]);
 	}
 
 	/** @param list<int> $ids @return array<int, string> */

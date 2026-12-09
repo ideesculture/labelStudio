@@ -139,6 +139,21 @@ final class Access
 
 	// ------------------------------------------------------------------ accès aux fiches (lot L2)
 
+	/**
+	 * Vrai si le contrôle d'accès par fiche (ACL, app.conf
+	 * perform_item_level_access_checking) est actif. Réglable pour les essais.
+	 */
+	public static function itemCheckingEnabled(): bool
+	{
+		if (self::$itemCheckingOverride !== null) {
+			return self::$itemCheckingOverride;
+		}
+		return (bool)\Configuration::load()->get('perform_item_level_access_checking');
+	}
+
+	/** Essais seulement : force la valeur de itemCheckingEnabled() (null : app.conf). */
+	public static ?bool $itemCheckingOverride = null;
+
 	/** Vrai si le contrôle d'accès par type est actif (app.conf). */
 	public static function typeCheckingEnabled(): bool
 	{

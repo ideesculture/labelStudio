@@ -323,7 +323,7 @@ final class TemplateStore
 		$cross = [];
 		foreach ((array)$template->fields as $key => $def) {
 			$d = json_decode((string)json_encode($def), true);
-			if (is_array($d) && ($msg = FieldCatalog::freeTemplateRefusal($table, $d)) !== null) {
+			if (is_array($d) && ($msg = FieldCatalog::freeTemplateRefusal($table, $d, (string)$key)) !== null) {
 				$cross[] = ['path' => '/template/fields/' . $key, 'message' => $msg];
 			}
 		}

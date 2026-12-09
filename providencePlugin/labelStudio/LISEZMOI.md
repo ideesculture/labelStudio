@@ -41,6 +41,8 @@ L'impression est ouverte à tout utilisateur connecté. Les autres fonctions son
 
 L'administrateur de Providence et les rôles « administrateur » ont les trois droits. La barre de menus de Providence peut rester en cache jusqu'à 10 minutes (`do_menu_bar_caching`) : un changement de droits apparaît alors au plus tard à la reconnexion.
 
+**Lecture des fiches liées.** Les champs du catalogue par défaut, dont ceux repris de labelMaker, peuvent afficher des données de fiches liées (lieu, opération, responsable…). Tant que le contrôle d'accès par fiche de Providence est désactivé (`perform_item_level_access_checking = 0` dans `app.conf`), ils les lisent sans filtrage, comme labelMaker. Si ce contrôle est activé, labelStudio refuse ces lectures : le champ disparaît de l'éditeur, une impression le signale et l'imprime vide, et le journal reçoit une entrée `[acl.cross_table_refused]`. Seuls restent permis les champs « fiches liées » du catalogue (libellé et numéro des fiches liées, parent, emplacement), qui filtrent chaque fiche liée selon les droits de l'utilisateur. Essai : `sudo -u www-data php app/plugins/labelStudio/tests/acl-l7.php --utilisateur=<administrateur> --table=ca_objects --id=<fiche>`.
+
 ## Mise à jour
 
 Remplacer le répertoire `app/plugins/labelStudio/` par la nouvelle version, puis ouvrir labelstudio en administrateur : si les tables doivent évoluer, l'écran d'installation propose **Mettre à jour**. Aucune mise à jour de tables ne s'exécute toute seule.

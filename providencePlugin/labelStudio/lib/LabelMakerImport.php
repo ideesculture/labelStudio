@@ -595,7 +595,7 @@ final class LabelMakerImport
 			}
 			$out[] = ['key' => (string)$key, 'tables' => $tables,
 				'catalog' => FieldCatalog::isDefaultDefinition((string)$tpl['table'], $def),
-				'refused' => FieldCatalog::freeTemplateRefusal((string)$tpl['table'], $def) !== null];
+				'refused' => FieldCatalog::freeTemplateRefusal((string)$tpl['table'], $def, (string)$key) !== null];
 		}
 		return $out;
 	}

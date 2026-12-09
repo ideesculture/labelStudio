@@ -586,6 +586,10 @@ final class FieldCatalog
 			if (!self::userMayReadField($user, $table, $f)) {
 				continue;
 			}
+			// contrôle d'accès par fiche actif : les champs refusés au rendu ne sont pas proposés
+			if (Access::itemCheckingEnabled() && self::freeTemplateRefusal($table, self::definitionOf($f), (string)$f['key']) !== null) {
+				continue;
+			}
 			unset($f['typeCode']);
 			$out[] = $f;
 		}
@@ -705,26 +709,55 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Gabarits libres (Q-L2-1, décision de GM du 09/12) : un gabarit absent du
-	 * catalogue par défaut ne peut lire que la table du modèle, sauf réglage
-	 * allowCrossTableTemplates. Renvoie le message de refus, ou null.
+	 * Champs par défaut que RecordData évalue en filtrant les fiches liées par
+	 * droits et ACL (describeRelated, locationPaths) : ils restent permis quand
+	 * le contrôle d'accès par fiche est actif.
+	 */
+	public static function isAclFilteredDefault(string $table, ?string $key, array $def): bool
+	{
+		if ($key === null || !preg_match('/^t_(?:ca_[a-z_]+_(?:preferred_labels|idno)|parent_(?:preferred_labels|idno)|emplacement)$/', $key)) {
+			return false;
+		}
+		return self::defaultEntry($table, $key, $def) !== null;
+	}
+
+	/**
+	 * Lecture d'autres tables par un gabarit. Renvoie le message de refus, ou null.
+	 *
+	 * - Gabarits libres (Q-L2-1, décision de GM du 09/12) : un gabarit absent du
+	 *   catalogue par défaut ne peut lire que la table du modèle, sauf réglage
+	 *   allowCrossTableTemplates.
+	 * - Contrôle d'accès par fiche actif (décision de GM du 09/12, lot L7) :
+	 *   aucun gabarit ne lit une autre table, catalogue par défaut et réglage
+	 *   compris, car caProcessTemplateForIDs ne filtre pas les fiches liées par
+	 *   ACL. Seuls restent les champs par défaut filtrés (isAclFilteredDefault).
 	 * @param array<string, mixed> $def
 	 */
-	public static function freeTemplateRefusal(string $table, array $def): ?string
+	public static function freeTemplateRefusal(string $table, array $def, ?string $key = null): ?string
 	{
 		if (($def['kind'] ?? '') !== 'template' || !is_string($def['template'] ?? null)) {
-			return null;
-		}
-		if (Settings::get('allowCrossTableTemplates') === true || self::isDefaultDefinition($table, $def)) {
 			return null;
 		}
 		$foreign = self::foreignTables($table, (string)$def['template']);
 		if (!$foreign) {
 			return null;
 		}
+		if (Access::itemCheckingEnabled()) {
+			if (self::isAclFilteredDefault($table, $key, $def)) {
+				return null;
+			}
+			return self::ACL_REFUSAL_PREFIX . ' : ce champ lit une autre table (' . implode(', ', $foreign)
+				. ') sans filtrer les fiches liées par ACL, et le contrôle d\'accès par fiche est actif (perform_item_level_access_checking).';
+		}
+		if (Settings::get('allowCrossTableTemplates') === true || self::isDefaultDefinition($table, $def)) {
+			return null;
+		}
 		return 'Gabarit libre refusé : il lit une autre table (' . implode(', ', $foreign) . ') ; seule la table du modèle (' . $table
 			. ') est permise. Un administrateur peut lever cette interdiction (réglage allowCrossTableTemplates).';
 	}
+
+	/** Début du message de refus lié au contrôle d'accès par fiche. */
+	public const ACL_REFUSAL_PREFIX = 'Lecture d\'une autre table refusée';
 
 	public static function signature(array $def): ?string
 	{
@@ -833,7 +866,7 @@ final class FieldCatalog
 				if (($def['kind'] ?? '') === 'template' && strpos($key, 't_') !== 0) {
 					$errors[] = ['path' => $p . '/key', 'message' => 'La clé d\'un gabarit commence par t_.'];
 				}
-				if (($msg = self::freeTemplateRefusal($table, $def)) !== null) {
+				if (($msg = self::freeTemplateRefusal($table, $def, $key)) !== null) {
 					$errors[] = ['path' => $p . '/definition/template', 'message' => $msg];
 				}
 			}
