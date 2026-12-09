@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo/logo.svg" alt="labelStudio" width="96"></p>
+<p align="center"><img src="docs/logo/labelStudio_256x256.png" alt="labelStudio" width="96"></p>
 
 <h1 align="center">labelStudio</h1>
 

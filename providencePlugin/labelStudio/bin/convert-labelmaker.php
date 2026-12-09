@@ -1,6 +1,6 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, greffon CollectiveAccess Providence
  * Copyright (C) 2026 IdéesCulture
  *
  * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
@@ -55,7 +55,7 @@ use LabelStudio\Plugin;
 use LabelStudio\Schema;
 
 if (!Plugin::isEnabled() || Schema::state()['state'] !== 'ok') {
-	fwrite(STDERR, "plugin désactivé, ou tables absentes ou à mettre à jour\n");
+	fwrite(STDERR, "greffon désactivé, ou tables absentes ou à mettre à jour\n");
 	exit(1);
 }
 $dry = isset($opts['simuler']);
