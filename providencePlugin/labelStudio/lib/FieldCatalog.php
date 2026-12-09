@@ -348,6 +348,8 @@ final class FieldCatalog
 		$fields = [];
 		$add = static function (array $f) use (&$fields): void {
 			if (!isset($fields[$f['key']])) {
+				$f['label'] = self::plainText((string)$f['label'], (string)$f['key']);
+				$f['group'] = self::plainText((string)$f['group'], 'Fiche');
 				$f['rank'] = count($fields);
 				$fields[$f['key']] = $f;
 			}
@@ -567,8 +569,29 @@ final class FieldCatalog
 			}
 		}
 		$list = array_values($fields);
+		foreach ($list as $i => $f) {
+			// libellés enregistrés dans la configuration ou repris d'un champ ajouté
+			$list[$i]['label'] = self::plainText((string)$f['label'], (string)$f['key']);
+			$list[$i]['group'] = self::plainText((string)$f['group'], 'Fiche');
+		}
 		usort($list, static fn (array $a, array $b): int => [$a['rank'], $a['key']] <=> [$b['rank'], $b['key']]);
 		return $list;
+	}
+
+	/**
+	 * Libellé en texte brut. Dans Providence, les libellés d'éléments de
+	 * métadonnées portent parfois du HTML (mise en couleur, astérisque des
+	 * champs obligatoires) : balises retirées, entités décodées, espaces
+	 * réduits. $fallback sert si rien ne reste.
+	 */
+	public static function plainText(string $text, string $fallback = ''): string
+	{
+		if (strpbrk($text, '<&') === false) {
+			return $text !== '' ? $text : $fallback;
+		}
+		$plain = html_entity_decode(strip_tags((string)preg_replace('/<(br|\/p|\/div)\b[^>]*>/i', ' ', $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		$plain = trim((string)preg_replace('/\s+/u', ' ', $plain));
+		return $plain !== '' ? $plain : $fallback;
 	}
 
 	/**

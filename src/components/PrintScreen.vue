@@ -8,8 +8,7 @@ import { apiMode } from '../lib/api'
 import { loadRecords, selection } from '../lib/selection'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
-import { openTemplate, state, toast } from '../store'
-import { createDefaultTemplate } from '../lib/template'
+import { openTemplate, newTemplate, state, toast } from '../store'
 import Icon from './Icon.vue'
 import Check from './Check.vue'
 import Segmented from './Segmented.vue'
@@ -114,10 +113,8 @@ function editTemplate() {
   openTemplate(tpl.value, { asNew: scope.value === 'file' })
   go('editor')
 }
-function createTemplate() {
-  const t = createDefaultTemplate()
-  t.name = 'Nouveau modèle'
-  openTemplate(t, { asNew: true })
+async function createTemplate() {
+  await newTemplate(ctx.value.table || null)
   go('editor')
 }
 const lastId = localStorage.getItem(LS_LAST)

@@ -4,13 +4,14 @@ import { CONTEXTS } from './data/context.js'
 import { printLabels } from './lib/printing.js'
 import { api, apiMode } from './lib/api.js'
 import { selection } from './lib/selection.js'
-import { loadCatalog, fieldDefinition } from './lib/catalog.js'
+import { catalog, loadCatalog, fieldDefinition } from './lib/catalog.js'
 import { round, clamp } from './lib/units.js'
 import { library, loadLibrary, getEntry, saveToLibrary, canWrite } from './lib/library.js'
 
 const LS_TPL = 'labelstudio.template.v1'
 const LS_UI = 'labelstudio.ui.v1'
 
+let pristineDefault = false
 function loadTemplate() {
   try {
     const raw = localStorage.getItem(LS_TPL)
@@ -18,7 +19,32 @@ function loadTemplate() {
   } catch (e) {
     console.warn('Modèle local illisible, modèle par défaut chargé', e)
   }
-  return createDefaultTemplate()
+  pristineDefault = true
+  // Plugin: only the background band until the field catalogue is known (see below)
+  return apiMode ? createDefaultTemplate({ table: selection.table || 'ca_objects', keys: {} }) : createDefaultTemplate()
+}
+
+/**
+ * Modèle par défaut. Démonstration : champs fictifs. Plugin : champs du catalogue de la table, présents
+ * dans toute instance ou presque (numéro, libellé, personnes liées, emplacement) ; un champ absent du
+ * catalogue est simplement omis, pour qu'aucun champ inconnu ne figure dans un nouveau modèle.
+ */
+export async function defaultTemplate(table) {
+  if (!apiMode) return createDefaultTemplate()
+  const tbl = table || 'ca_objects'
+  await loadCatalog(tbl, null)
+  const list = catalog.table === tbl ? catalog.fields : []
+  const has = (k) => list.some((f) => f.key === k)
+  const first = (...ks) => ks.find(has) || null
+  const keys = {
+    idno: first(tbl + '.idno', tbl + '.idno_stub'),
+    label: first(tbl + '.preferred_labels', tbl + '.preferred_labels.displayname', tbl + '.preferred_labels.name'),
+    people: first('t_ca_entities_preferred_labels'),
+    place: first('t_emplacement', 't_ca_storage_locations_preferred_labels', 't_parent_preferred_labels'),
+  }
+  const fields = {}
+  for (const k of Object.values(keys)) if (k) fields[k] = fieldDefinition(k)
+  return createDefaultTemplate({ table: tbl, keys, fields })
 }
 
 function loadUi() {
@@ -68,6 +94,17 @@ if (apiMode) {
     } catch { /* aperçu sans valeurs */ }
   })
   watch(() => state.template.table || selection.table, (t) => loadCatalog(t, state.template.types?.[0] || null), { immediate: true })
+  // Aucun modèle local : dès que le catalogue est connu, le modèle par défaut reçoit ses champs,
+  // sauf si l'utilisateur a déjà modifié ou ouvert autre chose
+  if (pristineDefault) {
+    const initial = JSON.stringify(state.template)
+    const stop = watch(() => catalog.fields.length, async (n) => {
+      if (!n) return
+      stop()
+      const t = await defaultTemplate(catalog.table)
+      if (JSON.stringify(state.template) === initial) openTemplate(t, { asNew: true })
+    })
+  }
 }
 
 // Imperative hooks registered by the active view (zoom commands)
@@ -359,9 +396,8 @@ export function toast(msg, kind = 'info') {
   setTimeout(() => { if (state.ui.toast?.t === t) state.ui.toast = null }, 3200)
 }
 
-export function newTemplate() {
-  const t = createDefaultTemplate()
-  t.name = 'Nouveau modèle'
+export async function newTemplate(table = null) {
+  const t = await defaultTemplate(table || state.template.table || selection.table || 'ca_objects')
   openTemplate(t, { asNew: true })
 }
 

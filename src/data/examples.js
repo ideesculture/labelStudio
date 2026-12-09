@@ -1,5 +1,5 @@
 // Example templates seeded into the library on first use.
-import { createDefaultTemplate, normalizeTemplate, elementFromField, baseElement, textEl, DEFAULT_LABEL, DEFAULT_SHEET } from '../lib/template.js'
+import { normalizeTemplate, elementFromField, baseElement, textEl, DEFAULT_LABEL, DEFAULT_SHEET } from '../lib/template.js'
 
 const sheet = (o) => ({ ...JSON.parse(JSON.stringify(DEFAULT_SHEET)), ...o })
 
@@ -12,10 +12,35 @@ function free(text, x, y, w, h, style = {}) {
   return textEl('free', x, y, w, h, style, { text })
 }
 
+// Container label of the demonstration, 70 × 37 mm (fictional archaeology fields)
 function containerTemplate() {
-  const t = createDefaultTemplate()
-  t.name = 'Contenant 70 × 37'
-  return t
+  const bar = elementFromField('barcode')
+  Object.assign(bar, { x: 2, y: 25.5, w: 46, h: 9.5 })
+  const qr = elementFromField('qr')
+  Object.assign(qr, { x: 53, y: 2, w: 15, h: 15 })
+  const line = elementFromField('line')
+  Object.assign(line, { x: 2, y: 17.6, w: 66, h: 0.8 })
+  line.shape.strokeWidth = 0.25
+  return normalizeTemplate({
+    version: 1,
+    table: 'ca_objects',
+    name: 'Contenant 70 × 37',
+    label: { ...DEFAULT_LABEL },
+    elements: [
+      textEl('op_nom', 2, 2, 49, 4.6, { size: 9, weight: 700, fit: 'shrinkLine' }),
+      textEl('op_commune', 2, 6.6, 34, 3.6, { size: 7, fit: 'nowrap' }),
+      textEl('op_dept', 36, 6.6, 15, 3.6, { size: 7, align: 'right' }, { prefix: 'Dép. ' }),
+      textEl('op_code_oa', 2, 11.2, 24, 4.4, { size: 8, weight: 700 }, { prefix: 'OA ' }),
+      textEl('op_code_inrap', 26, 11.2, 25, 4.4, { size: 8, weight: 500, align: 'right' }),
+      qr,
+      line,
+      textEl('ct_type', 2, 19.2, 46, 3.6, { size: 6.5, font: 'plex-mono', fit: 'nowrap' }),
+      textEl('ct_numero', 49, 19, 19, 6.2, { size: 13, weight: 800, align: 'right', fit: 'shrinkLine' }),
+      bar,
+      textEl('lo_centre', 49, 26, 19, 9, { size: 5.5, align: 'right', valign: 'bottom', color: '#333333', lineHeight: 1.2 }),
+    ],
+    sheet: sheet({}),
+  })
 }
 
 function bagTemplate() {

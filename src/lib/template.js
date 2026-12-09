@@ -223,33 +223,28 @@ export function textEl(source, x, y, w, h, style = {}, extra = {}) {
   return { ...el, source, x, y, w, h, style: { ...el.style, ...style }, ...extra }
 }
 
-// Default container label, 70 × 37 mm (3 × 8 per A4 sheet)
-export function createDefaultTemplate() {
-  const bar = elementFromField('barcode')
-  Object.assign(bar, { x: 2, y: 25.5, w: 46, h: 9.5 })
-  const qr = elementFromField('qr')
-  Object.assign(qr, { x: 53, y: 2, w: 15, h: 15 })
-  const line = elementFromField('line')
-  Object.assign(line, { x: 2, y: 17.6, w: 66, h: 0.8 })
-  line.shape.strokeWidth = 0.25
-  const els = [
-    textEl('op_nom', 2, 2, 49, 4.6, { size: 9, weight: 700, fit: 'shrinkLine' }),
-    textEl('op_commune', 2, 6.6, 34, 3.6, { size: 7, fit: 'nowrap' }),
-    textEl('op_dept', 36, 6.6, 15, 3.6, { size: 7, align: 'right' }, { prefix: 'Dép. ' }),
-    textEl('op_code_oa', 2, 11.2, 24, 4.4, { size: 8, weight: 700 }, { prefix: 'OA ' }),
-    textEl('op_code_inrap', 26, 11.2, 25, 4.4, { size: 8, weight: 500, align: 'right' }),
-    qr,
-    line,
-    textEl('ct_type', 2, 19.2, 46, 3.6, { size: 6.5, font: 'plex-mono', fit: 'nowrap' }),
-    textEl('ct_numero', 49, 19, 19, 6.2, { size: 13, weight: 800, align: 'right', fit: 'shrinkLine' }),
-    bar,
-    textEl('lo_centre', 49, 26, 19, 9, { size: 5.5, align: 'right', valign: 'bottom', color: '#333333', lineHeight: 1.2 }),
-  ]
+// Demonstration keys of the generic default label (fictional catalogue, data/catalog.js)
+const DEMO_DEFAULT_KEYS = { idno: 'ct_id', label: 'op_nom', people: 'op_responsable', place: 'lo_emplacement' }
+
+// Generic default label, 70 × 37 mm (3 × 8 per A4 sheet): record number, label, related people,
+// and the storage location path on a dark band along the bottom edge (inside the safety margin). `keys` gives the field key of
+// each part (a missing key leaves the part out), `fields` their definitions (plugin mode, D4).
+export function createDefaultTemplate({ table = 'ca_objects', keys = DEMO_DEFAULT_KEYS, fields = {} } = {}) {
+  const els = []
+  if (keys.idno) els.push(textEl(keys.idno, 2, 2, 66, 7, { size: 14, weight: 800, fit: 'shrinkLine' }))
+  if (keys.label) els.push(textEl(keys.label, 2, 9.5, 66, 7.5, { size: 8, weight: 600, valign: 'top', fit: 'shrink', lineHeight: 1.1 }))
+  if (keys.people) els.push(textEl(keys.people, 2, 17.5, 66, 9.5, { size: 6.5, valign: 'top', fit: 'shrink', color: '#333333', lineHeight: 1.15 }))
+  const band = baseElement('rect')
+  Object.assign(band, { name: 'Fond', x: 2, y: 27.5, w: 66, h: 7.5 })
+  Object.assign(band.shape, { fill: '#1b1f24', strokeWidth: 0 })
+  els.push(band)
+  if (keys.place) els.push(textEl(keys.place, 3, 27.5, 64, 7.5, { size: 6.5, weight: 600, color: '#ffffff', fit: 'shrink', lineHeight: 1.1 }))
   return normalizeTemplate({
     version: 1,
-    table: 'ca_objects',
-    name: 'Contenant 70 × 37',
+    table,
+    name: 'Etiquette 70 x 37',
     label: { ...DEFAULT_LABEL },
+    fields,
     elements: els,
     sheet: JSON.parse(JSON.stringify(DEFAULT_SHEET)),
   })
