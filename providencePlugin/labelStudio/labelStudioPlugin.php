@@ -197,6 +197,17 @@ class labelStudioPlugin extends BaseApplicationPlugin
 					$entries['labelstudio_configuration'] = $item(I18n::t('menu.configuration'), 'configuration', $cfg);
 				}
 			}
+			// Providence garde le menu en session pendant dix minutes (do_menu_bar_caching) et ne
+			// tient alors pas compte de cette accroche : quand la liste des entrées change
+			// (installation faite, tables ou moteur perdus), ce cache est vidé pour que
+			// « Installer labelStudio » et « Configuration des étiquettes » ne se croisent jamais.
+			$signature = implode(',', array_keys($entries));
+			if (class_exists('\Session') && (string)\Session::getVar('labelstudio_menu_entries') !== $signature) {
+				\Session::setVar('labelstudio_menu_entries', $signature);
+				\Session::setVar('ca_nav_menubar_cache_lasttime', 0);
+				\Session::setVar('ca_nav_menubar_cache', null);
+				\Session::setVar('ca_nav_menubar_link_cache', null);
+			}
 			if (!$entries) {
 				return $menu_bar;
 			}
