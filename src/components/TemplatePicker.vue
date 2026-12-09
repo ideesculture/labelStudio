@@ -1,0 +1,266 @@
+<script setup>
+import { ref, computed } from 'vue'
+import {
+  library, byScope, SCOPES, REGION, REGION_CODE, session, canWrite, renameEntry, duplicateEntry,
+  removeFromLibrary, readTemplateFile, saveToLibrary, uniqueName,
+} from '../lib/library'
+import { computeLayout } from '../lib/sheet'
+import { fmt } from '../lib/units'
+import { toast } from '../store'
+import Icon from './Icon.vue'
+import Modal from './Modal.vue'
+import TemplateThumb from './TemplateThumb.vue'
+
+const props = defineProps({
+  record: { type: Object, default: null },
+  selectedId: { type: String, default: null },
+  initialTab: { type: String, default: 'shared' },
+  pickLabel: { type: String, default: 'Choisir' },
+})
+const emit = defineEmits(['pick', 'create'])
+
+const TABS = [
+  { id: 'shared', icon: 'users', label: 'Modèles partagés', hint: 'Définis par les administratrices, pour votre région ou pour tout l\'Inrap' },
+  { id: 'personal', icon: 'user', label: 'Mes modèles', hint: 'Vos modèles personnels, que vous pouvez modifier' },
+  { id: 'file', icon: 'fileUp', label: 'Charger un fichier', hint: 'Un modèle reçu ou exporté, au format .json' },
+]
+const tab = ref(props.initialTab)
+const q = ref('')
+
+const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const filter = (list) => {
+  const n = norm(q.value.trim())
+  return n ? list.filter((e) => norm(e.name).includes(n)) : list
+}
+const counts = computed(() => ({
+  shared: byScope('national').length + byScope('region').length,
+  personal: byScope('personal').length,
+}))
+const showSearch = computed(() => (tab.value === 'shared' ? counts.value.shared : counts.value.personal) > 6)
+const sections = computed(() => {
+  if (tab.value === 'shared') {
+    return [
+      { id: 'region', title: `Ma région · ${REGION}`, sub: `Groupe ${REGION_CODE}`, items: filter(byScope('region')) },
+      { id: 'national', title: 'National', sub: 'Communs à toutes les régions', items: filter(byScope('national')) },
+    ]
+  }
+  if (tab.value === 'personal') return [{ id: 'personal', title: '', items: filter(byScope('personal')) }]
+  return []
+})
+
+function info(t) {
+  const lay = computeLayout(t.sheet, t.label)
+  return {
+    size: `${fmt(t.label.width, 1)} × ${fmt(t.label.height, 1)} mm`,
+    paper: `${t.sheet.paper === 'custom' ? 'Papier perso.' : t.sheet.paper}${t.sheet.orientation === 'landscape' ? ' paysage' : ''}`,
+    per: lay.perPage,
+  }
+}
+
+/* ---------- Card actions ---------- */
+const renaming = ref(null)
+function startRename(e) { renaming.value = { id: e.id, name: e.name } }
+async function confirmRename() {
+  const r = renaming.value
+  if (r && r.name.trim()) await renameEntry(r.id, r.name.trim())
+  renaming.value = null
+}
+async function dup(e) {
+  const d = await duplicateEntry(e.id)
+  toast(`« ${d.name} » ajouté à Mes modèles`)
+  tab.value = 'personal'
+}
+async function del(e) {
+  if (confirm(`Supprimer le modèle « ${e.name} » ? Cette action est définitive.`)) {
+    await removeFromLibrary(e.id)
+    toast('Modèle supprimé')
+  }
+}
+
+/* ---------- File import ---------- */
+const fileInput = ref(null)
+const fileTpl = ref(null)
+const fileError = ref('')
+const over = ref(false)
+async function loadFile(f) {
+  fileError.value = ''
+  fileTpl.value = null
+  try {
+    fileTpl.value = await readTemplateFile(f)
+  } catch (err) {
+    fileError.value = err.message
+  }
+}
+function onDrop(e) {
+  over.value = false
+  const f = e.dataTransfer.files?.[0]
+  if (f) loadFile(f)
+}
+async function saveFileToMine() {
+  const t = JSON.parse(JSON.stringify(fileTpl.value))
+  t.id = null
+  t.name = uniqueName(t.name)
+  await saveToLibrary(t, 'personal')
+  toast(`« ${t.name} » enregistré dans Mes modèles`)
+  fileTpl.value = null
+  tab.value = 'personal'
+}
+</script>
+
+<template>
+  <div class="picker">
+    <div class="tabs" role="tablist">
+      <button v-for="t in TABS" :key="t.id" role="tab" class="tab" :class="{ on: tab === t.id }" :aria-selected="tab === t.id" @click="tab = t.id; q = ''">
+        <span class="tico"><Icon :name="t.icon" :size="18" /></span>
+        <span class="ttxt">
+          <span class="tlabel">{{ t.label }}<span v-if="t.id !== 'file'" class="tcount">{{ counts[t.id] }}</span></span>
+          <span class="thint">{{ t.hint }}</span>
+        </span>
+      </button>
+    </div>
+
+    <label v-if="showSearch" class="search">
+      <Icon name="search" :size="15" />
+      <input v-model="q" placeholder="Filtrer les modèles par nom" spellcheck="false" />
+    </label>
+
+    <!-- Shared / personal -->
+    <template v-if="tab !== 'file'">
+      <section v-for="s in sections" :key="s.id" class="section">
+        <h3 v-if="s.title"><Icon :name="SCOPES[s.id].icon" :size="15" />{{ s.title }}<span class="muted"> · {{ s.sub }}</span></h3>
+        <div class="grid">
+          <article v-for="e in s.items" :key="e.id" class="card" :class="{ sel: e.id === selectedId }" tabindex="0"
+            @click="emit('pick', e.template)" @keydown.enter="emit('pick', e.template)">
+            <div class="preview"><TemplateThumb :template="e.template" :record="record" :max-w="236" :max-h="128" /></div>
+            <div class="meta">
+              <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ SCOPES[e.scope].badge }}</span></div>
+              <div class="sub">{{ info(e.template).size }} · {{ info(e.template).paper }} · {{ info(e.template).per }} par planche</div>
+            </div>
+            <div class="actions" @click.stop>
+              <button class="icon-btn sm" :title="SCOPES[e.scope].shared ? 'Dupliquer dans mes modèles pour l\'adapter' : 'Dupliquer'" @click="dup(e)"><Icon name="copy" :size="14" /></button>
+              <template v-if="canWrite(e.scope)">
+                <button class="icon-btn sm" title="Renommer" @click="startRename(e)"><Icon name="edit" :size="14" /></button>
+                <button class="icon-btn sm danger" title="Supprimer" @click="del(e)"><Icon name="trash" :size="14" /></button>
+              </template>
+            </div>
+          </article>
+          <button v-if="s.id === 'personal' && !q" class="card create" @click="emit('create')">
+            <span class="cplus"><Icon name="plus" :size="20" /></span>
+            <span class="name">Créer un modèle</span>
+            <span class="sub">Ouvre l'éditeur avec un modèle vierge</span>
+          </button>
+        </div>
+        <p v-if="!s.items.length && (s.id !== 'personal' || q)" class="empty">
+          {{ q ? 'Aucun modèle ne correspond à ce filtre.' : 'Aucun modèle dans cette catégorie pour le moment.' }}
+        </p>
+      </section>
+      <p v-if="tab === 'shared'" class="foot-hint">
+        <Icon name="info" :size="13" />
+        Les modèles partagés ne se modifient pas ici : dupliquez-les dans « Mes modèles » pour les adapter.
+        <template v-if="session.admin"> Mode administratrice actif : vous pouvez les renommer ou les supprimer.</template>
+      </p>
+    </template>
+
+    <!-- File -->
+    <section v-else class="section file">
+      <div v-if="!fileTpl" class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop"
+        @click="fileInput.click()">
+        <Icon name="fileUp" :size="30" :stroke="1.5" />
+        <strong>Déposez un fichier de modèle ici</strong>
+        <span>ou <u>choisissez un fichier</u> sur votre ordinateur (.json)</span>
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="loadFile($event.target.files[0]); $event.target.value = ''" />
+      </div>
+      <div v-if="fileError" class="note warn"><Icon name="warning" :size="15" /><span>{{ fileError }}</span></div>
+      <div v-if="fileTpl" class="fpreview">
+        <div class="fthumb"><TemplateThumb :template="fileTpl" :record="record" :max-w="420" :max-h="260" /></div>
+        <div class="finfo">
+          <span class="badge b-file">Fichier</span>
+          <div class="fname">{{ fileTpl.name }}</div>
+          <div class="sub">{{ info(fileTpl).size }} · {{ info(fileTpl).paper }} · {{ info(fileTpl).per }} par planche · {{ fileTpl.elements.length }} éléments</div>
+          <div class="fbtns">
+            <button class="btn primary" @click="emit('pick', fileTpl)"><Icon name="check" :size="15" />{{ pickLabel }} ce modèle</button>
+            <button class="btn" @click="saveFileToMine"><Icon name="save" :size="15" />Enregistrer dans Mes modèles</button>
+            <button class="btn ghost" @click="fileTpl = null">Choisir un autre fichier</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <Modal v-if="renaming" title="Renommer le modèle" @close="renaming = null">
+      <input v-model="renaming.name" class="input big" autofocus @keydown.enter="confirmRename" />
+      <template #footer>
+        <button class="btn ghost" @click="renaming = null">Annuler</button>
+        <button class="btn primary" @click="confirmRename">Renommer</button>
+      </template>
+    </Modal>
+  </div>
+</template>
+
+<style scoped>
+.picker { display: flex; flex-direction: column; gap: 16px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tab {
+  display: flex; align-items: flex-start; gap: 12px; text-align: left; padding: 12px 14px;
+  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--panel);
+  transition: border-color .12s, box-shadow .12s, background .12s;
+}
+.tab:hover { border-color: #aeb6c0; }
+.tab.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.tico { flex: none; width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; background: #eef0f3; color: var(--text-2); }
+.tab.on .tico { background: var(--accent); color: #fff; }
+.ttxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tlabel { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.tab.on .tlabel { color: var(--accent); }
+.tcount { font-size: 11px; font-weight: 600; color: var(--text-3); background: #eef0f3; border-radius: 9px; padding: 0 6px; }
+.thint { font-size: 12px; color: var(--text-2); line-height: 1.35; }
+.search {
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; max-width: 360px;
+  border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text-3); background: var(--panel);
+}
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-2); }
+.search input { flex: 1; border: 0; outline: none; background: transparent; font-size: 13px; }
+.section h3 { display: flex; align-items: center; gap: 7px; margin: 4px 0 10px; font-size: 13px; font-weight: 650; }
+.section + .section { margin-top: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.card {
+  position: relative; display: flex; flex-direction: column; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden;
+  transition: border-color .12s, box-shadow .12s, transform .12s;
+}
+.card:hover { border-color: #aeb6c0; box-shadow: 0 6px 20px rgba(16, 24, 40, .10); }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.preview { height: 150px; display: grid; place-items: center; background: #eef0f3; padding: 10px; }
+.meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
+.name { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 12px; color: var(--text-2); }
+.nrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nrow .name { flex: 1; min-width: 0; }
+.badge { flex: none; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #eef0f3; color: var(--text-2); }
+.b-national { color: #1c47b8; }
+.b-region { color: #8a4b00; }
+.b-personal { color: #2f6b3a; }
+.b-file { color: #6b3fa0; align-self: flex-start; }
+.actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: rgba(255, 255, 255, .95); box-shadow: 0 1px 4px rgba(16, 24, 40, .15); opacity: 0; transition: opacity .12s; }
+.card:hover .actions, .card:focus-within .actions { opacity: 1; }
+.create { align-items: center; justify-content: center; gap: 6px; min-height: 200px; border-style: dashed; border-width: 1.5px; color: var(--text-2); }
+.create:hover { color: var(--accent); border-color: var(--accent); }
+.cplus { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.empty { color: var(--text-3); margin: 4px 0 0; }
+.foot-hint { display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12px; margin: 0; }
+.drop {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 40px 20px; cursor: pointer; text-align: center;
+  border: 1.5px dashed var(--border-strong); border-radius: 12px; color: var(--text-2); background: var(--panel-2);
+  transition: border-color .12s, background .12s;
+}
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.drop strong { font-size: 14px; color: var(--text); }
+.file { display: flex; flex-direction: column; gap: 12px; }
+.fpreview { display: flex; gap: 24px; align-items: center; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.fthumb { flex: none; min-width: 200px; display: grid; place-items: center; padding: 16px; background: #eef0f3; border-radius: 8px; }
+.finfo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fname { font-size: 16px; font-weight: 650; }
+.fbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fbtns .btn { height: 32px; padding: 0 12px; }
+.input.big { height: 34px; font-size: 13px; }
+</style>

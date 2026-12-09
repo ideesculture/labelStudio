@@ -1,0 +1,28 @@
+<script setup>
+import { computed } from 'vue'
+import { PX_PER_MM as PX } from '../lib/units'
+import LabelRender from './LabelRender.vue'
+
+// Scaled real preview of a template filled with one record
+const props = defineProps({
+  template: { type: Object, required: true },
+  record: { type: Object, default: null },
+  maxW: { type: Number, default: 220 },
+  maxH: { type: Number, default: 130 },
+})
+const L = computed(() => props.template.label)
+const scale = computed(() => Math.min(props.maxW / (L.value.width * PX), props.maxH / (L.value.height * PX), 4))
+</script>
+
+<template>
+  <div class="thumb" :style="{ width: L.width * PX * scale + 'px', height: L.height * PX * scale + 'px', borderRadius: L.radius * PX * scale + 'px' }">
+    <div class="inner" :style="{ transform: `scale(${scale})` }">
+      <LabelRender :label="L" :elements="template.elements" :images="template.images" :record="record" />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.thumb { position: relative; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(16, 24, 40, .1), 0 2px 8px rgba(16, 24, 40, .1); flex: none; }
+.inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+</style>

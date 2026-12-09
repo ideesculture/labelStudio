@@ -1,0 +1,75 @@
+<script setup>
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { computeLayout, paginate } from '../lib/sheet'
+import { PX_PER_MM as PX } from '../lib/units'
+import LabelRender from './LabelRender.vue'
+
+// Read-only preview of the filled sheets, scaled to the available width
+const props = defineProps({
+  template: { type: Object, required: true },
+  sheet: { type: Object, required: true },
+  records: { type: Array, required: true },
+  maxPages: { type: Number, default: 8 },
+  pickable: { type: Boolean, default: false },
+  reserve: { type: Number, default: 150 }, // vertical px taken by the surrounding UI
+})
+const emit = defineEmits(['start'])
+
+const box = ref(null)
+const width = ref(800)
+let ro
+onMounted(() => {
+  ro = new ResizeObserver(([e]) => { width.value = e.contentRect.width })
+  ro.observe(box.value)
+})
+onBeforeUnmount(() => ro?.disconnect())
+
+const L = computed(() => props.template.label)
+const layout = computed(() => computeLayout(props.sheet, L.value))
+const pages = computed(() => paginate(layout.value, props.sheet, props.records))
+const P = computed(() => layout.value.paper)
+const vh = ref(window.innerHeight)
+const onResize = () => { vh.value = window.innerHeight }
+window.addEventListener('resize', onResize)
+onBeforeUnmount(() => window.removeEventListener('resize', onResize))
+// Whole page visible: fit both the column width and the window height
+const z = computed(() => Math.min((width.value - 8) / (P.value.w * PX), (vh.value - props.reserve) / (P.value.h * PX), 1.1))
+const mm = (v) => v + 'mm'
+defineExpose({ pages, layout })
+</script>
+
+<template>
+  <div ref="box" class="pages">
+    <div v-for="(page, pi) in pages.slice(0, maxPages)" :key="pi" class="pwrap">
+      <div class="pcap">Planche {{ pi + 1 }} sur {{ pages.length }} · {{ page.count }} étiquette{{ page.count > 1 ? 's' : '' }}</div>
+      <div class="page" :style="{ width: P.w * PX * z + 'px', height: P.h * PX * z + 'px' }">
+        <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(P.w), height: mm(P.h) }">
+          <div v-for="cell in page.cells" :key="cell.index" class="cell"
+            :class="{ used: cell.used, blank: !cell.used && cell.rec === null, out: cell.out, pick: pickable && pi === 0 }"
+            :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(L.width), height: mm(L.height), borderRadius: mm(L.radius) }"
+            :title="pickable && pi === 0 ? 'Commencer l\'impression à cette case' : ''"
+            @click="pickable && pi === 0 && emit('start', cell.index)">
+            <LabelRender v-if="cell.rec !== null" :label="L" :elements="template.elements" :images="template.images"
+              :record="records[cell.rec]" :cut="L.showCut" />
+          </div>
+        </div>
+      </div>
+    </div>
+    <p v-if="pages.length > maxPages" class="more">+ {{ pages.length - maxPages }} planche(s) non affichée(s), incluses dans l'impression.</p>
+  </div>
+</template>
+
+<style scoped>
+.pages { display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; }
+.pwrap { display: flex; flex-direction: column; gap: 6px; }
+.pcap { font-size: 12px; color: var(--text-2); }
+.page { position: relative; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 10px 30px rgba(16,24,40,.12); }
+.scaled { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.cell { position: absolute; overflow: hidden; }
+.cell.blank { outline: .2mm dashed #d3d8de; }
+.cell.used { background: repeating-linear-gradient(-45deg, #eef0f3 0 1.2mm, #f8f9fa 1.2mm 2.4mm); outline: .2mm solid #d6dae0; }
+.cell.out { outline: .5mm solid var(--danger) !important; }
+.cell.pick { cursor: pointer; }
+.cell.pick:hover { outline: .6mm solid var(--accent); z-index: 1; }
+.more { color: var(--text-2); }
+</style>
