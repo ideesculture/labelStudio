@@ -134,8 +134,8 @@ function setAll(on) { S.value.records = on ? null : [] }
             <input type="checkbox" :checked="ids.includes(i)" @change="toggleRec(i)" />
             <span class="rnum">{{ i + 1 }}</span>
             <span class="rtxt" :title="recordTitle(r)">
-              <span class="rid">{{ r.ct_id }}</span>
-              <span class="hint">{{ r.op_nom }} · {{ r.mo_categorie }}</span>
+              <span v-if="r.ct_id" class="rid">{{ r.ct_id }}</span>
+              <span class="hint">{{ r.ct_id ? `${r.op_nom} · ${r.mo_categorie}` : recordTitle(r) }}</span>
             </span>
           </label>
         </li>

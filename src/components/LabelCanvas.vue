@@ -401,7 +401,7 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
           <!-- hit boxes -->
           <div v-for="el in els" v-show="!el.hidden" :key="el.id" class="hit"
             :class="{ sel: state.ui.selected.includes(el.id), locked: el.locked, warn: outside.has(el.id), hover: hoverId === el.id, thin: el.type === 'line' }"
-            :style="rect(el)" :title="elementName(el)"
+            :style="rect(el)" :title="elementName(el, state.template.fields)"
             @pointerdown="onElDown(el, $event)" @pointerenter="hoverId = el.id" @pointerleave="hoverId = null"></div>
 
           <!-- selection -->

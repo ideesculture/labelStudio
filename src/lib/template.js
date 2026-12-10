@@ -93,12 +93,13 @@ export function elementFromField(key) {
   return el
 }
 
-export function elementName(el) {
+// fields : définitions de champs du modèle (libellés réels) ; sans elles, libellés de la démonstration
+export function elementName(el, fields = null) {
   if (el.name) return el.name
   if (el.type === 'line') return 'Ligne'
   if (el.type === 'image') return `Image · ${el.fileName || 'sans nom'}`
   if (el.type === 'rect') return 'Rectangle'
-  const src = el.source === 'free' ? (el.text || 'Texte libre').slice(0, 24) : fieldLabel(el.source)
+  const src = el.source === 'free' ? (el.text || 'Texte libre').slice(0, 24) : ((fields && fields[el.source] && fields[el.source].label) || fieldLabel(el.source))
   if (el.type === 'barcode') return `Code-barres · ${src}`
   if (el.type === 'qr') return `QR · ${src}`
   return src

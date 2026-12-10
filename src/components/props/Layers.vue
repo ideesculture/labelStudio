@@ -46,7 +46,7 @@ function onDragEnd() { dragFrom = null; clearDrop() }
         draggable="true" @dragstart="onDragStart(i, $event)" @dragover.prevent="onDragOver(v, $event)" @drop.prevent="onDrop"
         @dragend="onDragEnd" @click="pick(el, $event)">
         <Icon :name="TYPE_ICON[el.type]" :size="13" class="ti" />
-        <span class="nm">{{ elementName(el) }}</span>
+        <span class="nm">{{ elementName(el, state.template.fields) }}</span>
         <button class="icon-btn sm" :class="{ act: el.locked }" :title="el.locked ? 'Déverrouiller' : 'Verrouiller'" @click.stop="el.locked = !el.locked">
           <Icon :name="el.locked ? 'lock' : 'unlock'" :size="13" />
         </button>

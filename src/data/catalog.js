@@ -109,7 +109,11 @@ export const RECORDS = [
   makeRecord({ oa: '199842', inrap: 'D138210', nom: 'Bois de la Chaussée', commune: 'Vannes', dept: '56', region: 'Bretagne', annee: '2026', resp: 'Erwan Kervella', type: 'Fouille préventive', code: 'BAM', num: 5, total: 16, ctType: 'BAC-600x400x220', matiere: 'Polypropylène', classe: 'Classe 1 — stable', poids: '18,9 kg', volume: '0,053 m³', inv: '199842-3120-005', ue: 'US 3120', cat: 'Terre cuite architecturale', datation: 'Antiquité tardive', nr: '96 restes', desc: 'Tegulae et imbrices, une estampille partielle.', centre: 'CRA Cesson-Sévigné', epi: 6, travee: 'E', tablette: 5 }),
 ]
 
-export const recordTitle = (r) => `${r.ct_id} — ${r.mo_categorie}`
+// Titre d'une fiche d'aperçu : titre de la fiche réelle (plugin), sinon champs de la démonstration
+export const recordTitle = (r) => {
+  if (r && (r._title || r._id != null)) return r._title || `n° ${r._id}`
+  return r && r.ct_id ? `${r.ct_id} — ${r.mo_categorie}` : 'aucune fiche'
+}
 
 export function todayFr() {
   return new Date().toLocaleDateString('fr-FR')

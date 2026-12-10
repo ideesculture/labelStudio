@@ -75,24 +75,33 @@ export const state = reactive({
   },
 })
 
-// Fiches d'exemple de l'éditeur : contextes simulés (démonstration) ; avec le plugin, les 50 premières
-// fiches de la sélection, lues avec les champs du modèle en cours
+// Fiches d'aperçu de l'éditeur : contextes simulés (démonstration) ; avec le plugin, les 20 premières
+// fiches de la sélection ou, sans sélection, les 10 premières fiches lisibles de la table du modèle,
+// lues avec les champs du modèle en cours
+const EDITOR_RECORDS = 20
+const EDITOR_SAMPLE = 10
 export const records = reactive(apiMode ? [{}] : [...CONTEXTS.set.records, ...CONTEXTS.search.records])
 if (apiMode) {
   let seq = 0
-  watch(() => JSON.stringify([state.template.fields, state.template.table, selection.ids.length]), async () => {
+  watch(() => JSON.stringify([selection.ready, state.template.fields, state.template.table, selection.table, selection.ids.slice(0, EDITOR_RECORDS)]), async () => {
+    // la sélection de la page hôte doit être connue : sinon l'échantillon de la table serait lu pour rien
+    if (!selection.ready) return
     const n = ++seq
-    const ids = selection.ids.slice(0, 50)
+    const ids = selection.ids.slice(0, EDITOR_RECORDS)
     const fields = Object.entries(state.template.fields || {}).filter(([k, d]) => isFieldKey(k) && !String(d.template || '').startsWith('demo:'))
       .map(([key, definition]) => ({ key, definition }))
-    if (!ids.length || !fields.length) { records.splice(0, records.length, ...(ids.length ? ids.map((id) => ({ _id: id })) : [{}])); return }
+    const table = ids.length ? selection.table : (state.template.table || selection.table || 'ca_objects')
     try {
-      const { data } = await api.post('Records', { table: selection.table, ids, fields })
+      const { data } = await api.post('Records', { table, ...(ids.length ? { ids } : { sample: EDITOR_SAMPLE }), fields })
       if (n !== seq) return
       const list = data.records.map((r) => ({ ...r.values, _id: r.id, _type: r.type, _title: r.title }))
       records.splice(0, records.length, ...(list.length ? list : [{}]))
-    } catch { /* aperçu sans valeurs */ }
-  })
+    } catch {
+      // aperçu sans valeurs
+      if (n === seq) records.splice(0, records.length, ...(ids.length ? ids.map((id) => ({ _id: id })) : [{}]))
+    }
+    if (state.ui.record >= records.length) state.ui.record = 0
+  }, { immediate: true })
   watch(() => state.template.table || selection.table, (t) => loadCatalog(t, state.template.types?.[0] || null), { immediate: true })
   // Aucun modèle local : dès que le catalogue est connu, le modèle par défaut reçoit ses champs,
   // sauf si l'utilisateur a déjà modifié ou ouvert autre chose

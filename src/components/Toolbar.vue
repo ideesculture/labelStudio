@@ -14,6 +14,8 @@ import Segmented from './Segmented.vue'
 const menu = ref(null)
 // Retour à Providence (plugin) : même libellé que l'écran d'impression quand l'éditeur vient d'une fiche,
 // d'un ensemble ou d'une recherche ; « Retour » depuis le menu Gérer
+const recHint = computed(() => (!apiMode ? "Enregistrement d'exemple utilisé pour l'aperçu"
+  : selection.ids.length ? "Fiche de la sélection utilisée pour l'aperçu (les 20 premières)" : "Fiche de la base utilisée pour l'aperçu (les 10 premières)"))
 const backLabel = computed(() => (selection.ready && selection.back && selection.back !== 'Fermer' ? selection.back : 'Retour'))
 // Pas de confirmation : le modèle en cours est gardé par le navigateur et rouvert au retour dans l'éditeur
 function goBack() { closeApp() }
@@ -60,10 +62,10 @@ function rec(d) {
     <Segmented :model-value="state.ui.view" :options="VIEWS" @update:model-value="setView" />
     <Segmented v-model="state.ui.mode" :options="MODES" />
 
-    <div class="recnav" title="Enregistrement d'exemple utilisé pour l'aperçu">
+    <div class="recnav" :title="recHint">
       <button class="icon-btn sm" title="Enregistrement précédent" @click="rec(-1)"><Icon name="chevronLeft" :size="14" /></button>
       <select v-model.number="state.ui.record" class="recsel">
-        <option v-for="(r, i) in records" :key="i" :value="i">Exemple {{ i + 1 }}/{{ records.length }} · {{ recordTitle(r) }}</option>
+        <option v-for="(r, i) in records" :key="i" :value="i">{{ apiMode ? 'Fiche' : 'Exemple' }} {{ i + 1 }}/{{ records.length }} · {{ recordTitle(r) }}</option>
       </select>
       <button class="icon-btn sm" title="Enregistrement suivant" @click="rec(1)"><Icon name="chevronRight" :size="14" /></button>
     </div>

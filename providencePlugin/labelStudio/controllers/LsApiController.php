@@ -43,6 +43,9 @@ use LabelStudio\Print\SheetGrid;
  */
 class LsApiController extends ActionController
 {
+	/** Nombre maximal de fiches d'aperçu demandées sans sélection (Records, clé sample). */
+	private const MAX_SAMPLE = 50;
+
 	/**
 	 * Table des routes : méthodes, droit, schéma requis, écriture,
 	 * route permise quand le moteur manque, implémentée.
@@ -442,6 +445,23 @@ class LsApiController extends ActionController
 		return $ok[0] ?? null;
 	}
 
+	/**
+	 * Premières fiches de la table (ordre de création) lisibles par l'utilisateur.
+	 * @return list<int>
+	 */
+	private function firstReadableRecords(\ca_users $user, string $table, int $count): array
+	{
+		$t = \Datamodel::getInstanceByTableName($table, true);
+		$pk = $t->primaryKey();
+		$candidates = [];
+		$res = Schema::db()->query('SELECT ' . $pk . ' AS id FROM ' . $table . ($t->hasField('deleted') ? ' WHERE deleted = 0' : '') . ' ORDER BY ' . $pk . ' ASC LIMIT 200');
+		while ($res && $res->nextRow()) {
+			$candidates[] = (int)$res->get('id');
+		}
+		[$ok] = Access::filterReadable($user, $table, $candidates);
+		return array_slice(array_values($ok), 0, $count);
+	}
+
 	// ------------------------------------------------------------------ modèles
 
 	private function doGroups(\ca_users $user): void
@@ -580,11 +600,27 @@ class LsApiController extends ActionController
 	private function doRecords(\ca_users $user): void
 	{
 		$body = $this->body ?? [];
-		$this->checkKeys($body, ['table', 'ids', 'templateId', 'fields']);
+		$this->checkKeys($body, ['table', 'ids', 'sample', 'templateId', 'fields']);
 		$table = $this->tableParam($body['table'] ?? null);
-		$ids = $body['ids'] ?? null;
+		if (isset($body['sample'])) {
+			// fiches d'aperçu de l'éditeur, sans sélection : les premières fiches lisibles de la table
+			if (isset($body['ids']) || !is_int($body['sample']) || $body['sample'] < 1 || $body['sample'] > self::MAX_SAMPLE) {
+				throw new ApiException('BAD_REQUEST', 'sample : entier de 1 à ' . self::MAX_SAMPLE . ', sans ids.');
+			}
+			$ids = $this->firstReadableRecords($user, $table, $body['sample']);
+			if (!$ids) {
+				[, $fieldErrors] = $this->requestedFields($user, $table, $body);
+				$this->send(200, Http::ok([
+					'table' => $table, 'records' => [], 'denied' => [], 'missing' => [],
+					'fieldErrors' => $fieldErrors ?: new \stdClass(),
+				]));
+				return;
+			}
+		} else {
+			$ids = $body['ids'] ?? null;
+		}
 		if (!is_array($ids) || !$ids) {
-			throw new ApiException('BAD_REQUEST', 'ids (liste non vide) attendu.');
+			throw new ApiException('BAD_REQUEST', 'ids (liste non vide) ou sample attendu.');
 		}
 		if (count($ids) > RecordData::MAX_IDS) {
 			throw new ApiException('TOO_LARGE', 'Au plus 1 000 fiches par paquet.', ['limit' => RecordData::MAX_IDS]);

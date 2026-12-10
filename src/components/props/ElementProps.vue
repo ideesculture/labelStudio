@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import {
   state, selectedEls, removeSelected, duplicateSelected, align, distribute, reorder, bbox,
 } from '../../store'
-import { GROUPS } from '../../data/catalog'
+import { apiMode } from '../../lib/api'
+import { paletteGroups, fieldDefinition } from '../../lib/catalog'
 import { FONTS, WEIGHTS } from '../../data/fonts'
-import { elementName } from '../../lib/template'
+import { elementName, isFieldKey } from '../../lib/template'
 import { round } from '../../lib/units'
 import Icon from '../Icon.vue'
 import NumField from '../NumField.vue'
@@ -27,10 +28,27 @@ const IMG_FIT = [
   { value: 'stretch', label: 'Étirer', title: 'Remplit la zone en déformant' },
 ]
 
-const SOURCES = GROUPS.map((g) => ({
-  label: g.label,
-  fields: g.fields.filter((f) => !f.kind || f.kind === 'date' || f.kind === 'free'),
-}))
+// Sources proposées : les champs du catalogue (ceux de la configuration du plugin, comme la palette),
+// puis les champs que le modèle porte déjà et que le catalogue ne propose plus
+const SOURCES = computed(() => {
+  const groups = paletteGroups.value.map((g) => ({
+    label: g.label,
+    fields: g.fields.filter((f) => !f.kind || ['text', 'date', 'free'].includes(f.kind)),
+  })).filter((g) => g.fields.length)
+  const known = new Set(groups.flatMap((g) => g.fields.map((f) => f.key)))
+  const own = Object.entries(state.template.fields || {}).filter(([k]) => !known.has(k)).map(([key, d]) => ({ key, label: (d && d.label) || key }))
+  const cur = el.value?.source
+  if (cur && !known.has(cur) && !own.some((f) => f.key === cur)) own.push({ key: cur, label: cur })
+  if (own.length) groups.unshift({ label: 'Dans ce modèle', fields: own })
+  return groups
+})
+// Champ du catalogue choisi comme source : sa définition est copiée dans le modèle (D4), comme à l'ajout
+function onSource() {
+  const key = el.value?.source
+  if (!apiMode || !isFieldKey(key) || state.template.fields[key]) return
+  const def = fieldDefinition(key)
+  if (def) state.template.fields[key] = def
+}
 
 const RENDER = [
   { value: 'text', label: 'Texte', icon: 'text' },
@@ -136,7 +154,7 @@ function moveMulti(axis, v) {
       <div class="ehead">
         <span class="eico"><Icon :name="TYPE_ICON[el.type]" :size="15" /></span>
         <div class="ename">
-          <strong :title="elementName(el)">{{ elementName(el) }}</strong>
+          <strong :title="elementName(el, state.template.fields)">{{ elementName(el, state.template.fields) }}</strong>
           <span class="hint">{{ { text: 'Zone de texte', barcode: 'Code-barres', qr: 'QR code', line: 'Ligne', rect: 'Rectangle', image: 'Image' }[el.type] }}</span>
         </div>
         <button class="icon-btn" title="Dupliquer (Ctrl D)" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
@@ -156,7 +174,7 @@ function moveMulti(axis, v) {
       <Section v-if="isData" title="Contenu">
         <div class="prow">
           <span class="lbl">Source</span>
-          <select v-model="el.source" class="select">
+          <select v-model="el.source" class="select" @change="onSource">
             <optgroup v-for="g in SOURCES" :key="g.label" :label="g.label">
               <option v-for="f in g.fields" :key="f.key" :value="f.key">{{ f.label }}</option>
             </optgroup>
