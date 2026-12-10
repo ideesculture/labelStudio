@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import {
-  library, byScope, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, MY_GROUPS, session, canWrite, renameEntry, duplicateEntry,
+  library, byScope, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, MY_GROUPS, HAS_GROUP, session, canWrite, renameEntry, duplicateEntry,
   removeFromLibrary, readTemplateFile, saveToLibrary, uniqueName,
 } from '../lib/library'
 import { computeLayout } from '../lib/engine'
@@ -42,7 +42,8 @@ const showSearch = computed(() => (tab.value === 'shared' ? counts.value.shared 
 const sections = computed(() => {
   if (tab.value === 'shared') {
     return [
-      { id: 'region', title: GROUP_TITLE, sub: REGION_CODE ? `Groupe ${REGION_CODE}` : '', items: filter(byScope('region')) },
+      // rubrique du groupe masquée pour qui n'a aucun groupe, sauf s'il voit quand même de tels modèles
+      ...(HAS_GROUP || byScope('region').length ? [{ id: 'region', title: GROUP_TITLE, sub: REGION_CODE ? `Groupe ${REGION_CODE}` : '', items: filter(byScope('region')) }] : []),
       { id: 'national', title: WORDING.all, sub: WORDING.allHint, items: filter(byScope('national')) },
     ]
   }

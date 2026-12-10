@@ -83,8 +83,7 @@ final class Launcher
 			$opts['id'] = $id;
 			$label = I18n::t('launcher.record_button');
 		}
-		// logo du plugin, centré, sans bordure ni fond ; le libellé reste en info-bulle et en texte de remplacement
-		$logo = '<img src="' . self::e(Plugin::assetsBase('image') . '/logo-labelstudio.png') . '" alt="' . self::e($label) . '">';
+		$logo = self::logo($label);
 		return self::styles()
 			. '<div class="labelstudio-inspector" id="labelstudio-inspector">'
 			. self::link($params, $opts, $returnUrl, $label, 'labelstudio-logo', $logo)
@@ -100,11 +99,12 @@ final class Launcher
 			$params['find_type'] = $findType;
 			$opts['findType'] = $findType;
 		}
-		$html = self::styles() . '<div class="labelstudio-results" id="labelstudio-results" data-table="' . self::e($table) . '" data-count="' . $count . '">'
-			. '<h3 class="labelstudio-title">' . self::e(I18n::t('launcher.block_title')) . '</h3>';
+		$html = self::styles() . '<div class="labelstudio-results" id="labelstudio-results" data-table="' . self::e($table) . '" data-count="' . $count . '">';
 		if ($count > 0) {
+			// même logo que sous l'inspecteur ; le libellé complet (avec le nombre de résultats) reste en info-bulle
+			$all = I18n::t('launcher.print_all', ['count' => $count]);
 			$html .= '<div class="labelstudio-all">'
-				. self::link($params, $opts, $returnUrl, I18n::t('launcher.print_all', ['count' => $count]), 'labelstudio-button')
+				. self::link($params, $opts, $returnUrl, $all, 'labelstudio-logo', self::logo($all))
 				. '</div>'
 				. '<div class="labelstudio-checked" style="display:none">'
 				. '<a href="#" class="labelstudio-launch-ids labelstudio-button" data-table="' . self::e($table) . '" data-csrf="' . self::e($csrfToken) . '" data-label="'
@@ -113,6 +113,12 @@ final class Launcher
 			$html .= '<p class="labelstudio-empty">' . self::e(I18n::t('launcher.no_results')) . '</p>';
 		}
 		return $html . '</div>' . self::script();
+	}
+
+	/** Logo du plugin, centré, sans bordure ni fond ; le libellé reste en info-bulle et en texte de remplacement. */
+	private static function logo(string $label): string
+	{
+		return '<img src="' . self::e(Plugin::assetsBase('image') . '/logo-labelstudio.png') . '" alt="' . self::e($label) . '">';
 	}
 
 	/** Chemin de la page courante, comme adresse de retour (même origine, commence par /). */
@@ -157,8 +163,7 @@ final class Launcher
 			. '.labelstudio-inspector{margin:8px 0 4px 0;text-align:center;}'
 			. 'a.labelstudio-logo,a.labelstudio-logo:hover{display:inline-block;padding:0;border:0;background:none;box-shadow:none;text-decoration:none;line-height:0;}'
 			. 'a.labelstudio-logo img{display:block;height:22px;width:auto;border:0;}'
-			. '.labelstudio-results{margin:10px 0 6px 0;padding-top:6px;border-top:1px solid #ddd;}'
-			. '.labelstudio-results .labelstudio-title{font-size:11px;font-weight:bold;text-transform:uppercase;margin:0 0 4px 0;}'
+			. '.labelstudio-results{margin:10px 0 6px 0;padding-top:8px;border-top:1px solid #ddd;text-align:center;}'
 			. '.labelstudio-results .labelstudio-checked{margin-top:4px;}'
 			. '.labelstudio-results .labelstudio-empty{font-size:11px;color:#666;margin:0;}'
 			. 'a.labelstudio-button{display:inline-block;padding:3px 8px;border:1px solid #8a8a8a;border-radius:3px;background:#f4f4f4;color:#222;font-size:11px;text-decoration:none;white-space:normal;}'

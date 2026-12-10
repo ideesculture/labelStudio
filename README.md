@@ -31,7 +31,7 @@ The built interface is committed in this repository (`providencePlugin/labelStud
 
 The plugin installs from a plain copy of this repository, with no build step:
 
-1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.8`).
+1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.9`).
 2. Copy the `providencePlugin/labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
 3. Log in to Providence as an administrator and open **Manage > Install labelStudio**. Then click **Install** to create the tables.
 
@@ -103,7 +103,7 @@ L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelSt
 
 Le plugin s'installe à partir d'une simple copie de ce dépôt, sans étape de construction :
 
-1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.8`).
+1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.9`).
 2. Copier le répertoire `providencePlugin/labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
 3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables.
 

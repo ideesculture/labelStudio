@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { canWrite, WORDING, GROUP_DETAIL, SHARED_NAMES, MY_GROUPS } from '../lib/library'
+import { canWrite, WORDING, GROUP_DETAIL, SHARED_NAMES, MY_GROUPS, HAS_GROUP } from '../lib/library'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 
@@ -14,7 +14,8 @@ const groupId = ref(MY_GROUPS[0]?.id ?? null)
 const DESTS = computed(() => [
   { id: 'personal', icon: 'user', label: 'Mes modèles', hint: 'Visible par vous seul·e' },
   ...(canWrite('national') ? [
-    { id: 'region', icon: 'pin', label: `Partagé · ${WORDING.group}`, hint: GROUP_DETAIL },
+    // sans groupe pour l'utilisateur, seul « toute la base » est proposé
+    ...(HAS_GROUP ? [{ id: 'region', icon: 'pin', label: `Partagé · ${WORDING.group}`, hint: GROUP_DETAIL }] : []),
     { id: 'national', icon: 'globe', label: `Partagé · ${WORDING.all}`, hint: WORDING.allHint },
   ] : []),
 ])

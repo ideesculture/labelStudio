@@ -2,7 +2,7 @@
 // Tablet mode (Galaxy Tab Active5): generate labels only, never edit templates.
 import { ref, computed, watch, onMounted } from 'vue'
 import { route, context } from '../router'
-import { library, byScope, getEntry, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, readTemplateFile, saveToLibrary, uniqueName } from '../lib/library'
+import { library, byScope, getEntry, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, HAS_GROUP, readTemplateFile, saveToLibrary, uniqueName } from '../lib/library'
 import { computeLayout, paginate } from '../lib/engine'
 import { apiMode } from '../lib/api'
 import { loadRecords, selection } from '../lib/selection'
@@ -42,7 +42,7 @@ const otherType = computed(() => allRecs.value.length - recs.value.length)
 
 const groups = computed(() => (tab.value === 'shared'
   ? [
-      { id: 'region', title: GROUP_TITLE, items: byScope('region') },
+      ...(HAS_GROUP || byScope('region').length ? [{ id: 'region', title: GROUP_TITLE, items: byScope('region') }] : []),
       { id: 'national', title: WORDING.all, items: byScope('national') },
     ]
   : [{ id: 'personal', title: '', items: byScope('personal') }]))

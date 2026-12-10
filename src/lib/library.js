@@ -15,6 +15,8 @@ const LS_ADMIN = 'labelstudio.admin.v1'
 // Un utilisateur peut appartenir à plusieurs groupes : il choisit alors le groupe à l'enregistrement
 export const MY_GROUPS = apiMode ? ((boot.user && boot.user.groups) || []).filter((g) => g.member !== false) : []
 const myGroup = MY_GROUPS.length === 1 ? MY_GROUPS[0] : null
+/** Faux quand l'utilisateur n'est membre d'aucun groupe (ou que la base n'en a pas) : l'espace du groupe est alors masqué. */
+export const HAS_GROUP = !apiMode || MY_GROUPS.length > 0
 export const REGION = apiMode ? (myGroup ? myGroup.name : 'Mon groupe') : 'Méditerranée'
 export const REGION_CODE = apiMode ? (myGroup ? myGroup.code : '') : 'MED'
 
@@ -48,7 +50,7 @@ export const GROUP_DETAIL = GROUP_NAME
   ? `${GROUP_NAME}${REGION_CODE ? ` (${REGION_CODE})` : ''} — ${WORDING.groupHint}`
   : WORDING.groupHint.charAt(0).toUpperCase() + WORDING.groupHint.slice(1)
 /** Les deux portées partagées, en minuscules, pour les phrases d'aide. */
-export const SHARED_NAMES = `${WORDING.groupBadge.toLowerCase()}, ${WORDING.allBadge.toLowerCase()}`
+export const SHARED_NAMES = HAS_GROUP ? `${WORDING.groupBadge.toLowerCase()}, ${WORDING.allBadge.toLowerCase()}` : WORDING.allBadge.toLowerCase()
 
 export const SCOPES = {
   national: { label: WORDING.all, badge: WORDING.allBadge, icon: 'globe', shared: true },
@@ -82,7 +84,8 @@ watch(() => session.admin, (v) => localStorage.setItem(LS_ADMIN, v ? '1' : '0'))
 
 const rights = () => (apiMode ? boot.rights || {} : { editTemplates: true, manageShared: session.admin })
 export const canWrite = (scope) => (scope === 'personal' ? !!rights().editTemplates
-  : (scope === 'national' || scope === 'region') ? !!rights().manageShared : false)
+  : scope === 'region' ? !!rights().manageShared && HAS_GROUP
+  : scope === 'national' ? !!rights().manageShared : false)
 /** Droit d'ouvrir l'éditeur (D1) : modifier ses modèles ou gérer les modèles partagés. */
 export const canEdit = () => !!(rights().editTemplates || rights().manageShared)
 
