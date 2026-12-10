@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,8 +15,8 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * État du schéma et migrations numérotées (CONTRAT.md § b.2, b.4).
- * Aucun cache persistant : l'état est calculé une fois par requête.
+ * Schema state and numbered migrations (CONTRAT.md § b.2, b.4).
+ * No persistent cache: the state is computed once per request.
  */
 final class Schema
 {
@@ -36,7 +36,7 @@ final class Schema
 		return self::$db;
 	}
 
-	/** Oublie l'état calculé (après une migration). */
+	/** Forgets the computed state (after a migration). */
 	public static function reset(): void
 	{
 		self::$tables = null;
@@ -44,7 +44,7 @@ final class Schema
 		Settings::reset();
 	}
 
-	/** @return list<string> tables labelstudio_% présentes */
+	/** @return list<string> existing labelstudio_% tables */
 	public static function existingTables(): array
 	{
 		if (self::$tables !== null) {
@@ -75,7 +75,7 @@ final class Schema
 	}
 
 	/**
-	 * Migrations livrées, triées. @return list<array{version: int, name: string, file: string, kind: string}>
+	 * Shipped migrations, sorted. @return list<array{version: int, name: string, file: string, kind: string}>
 	 */
 	public static function migrations(): array
 	{
@@ -96,7 +96,7 @@ final class Schema
 		return $list ? (int)end($list)['version'] : 0;
 	}
 
-	/** Tables créées par les migrations SQL livrées. @return list<string> */
+	/** Tables created by the shipped SQL migrations. @return list<string> */
 	public static function expectedTables(): array
 	{
 		$tables = [];
@@ -117,7 +117,7 @@ final class Schema
 	}
 
 	/**
-	 * État du schéma (SchemaState d'openapi.yaml, plus applied et warnings).
+	 * Schema state (SchemaState of openapi.yaml, plus applied and warnings).
 	 * @return array<string, mixed>
 	 */
 	public static function state(): array
@@ -155,7 +155,7 @@ final class Schema
 					$version = max($version, $v);
 					$applied[] = ['version' => $v, 'name' => (string)$res->get('name'), 'appliedOn' => Plugin::isoDate((int)$res->get('applied_on'))];
 					if (isset($byVersion[$v]) && sha1_file($byVersion[$v]['file']) !== (string)$res->get('checksum')) {
-						$warnings[] = sprintf('Le fichier de la migration %03d a changé depuis son application.', $v);
+						$warnings[] = I18n::t('schema.warning.checksum', ['version' => sprintf('%03d', $v)]);
 					}
 				}
 			}
@@ -180,15 +180,15 @@ final class Schema
 		];
 	}
 
-	/** SchemaState pour l'API (sans clés vides inutiles). @return array<string, mixed> */
+	/** SchemaState for the API (without useless empty keys). @return array<string, mixed> */
 	public static function publicState(): array
 	{
 		return self::state();
 	}
 
 	/**
-	 * Applique les migrations jusqu'à $target. Recrée aussi les tables
-	 * manquantes (état error) en rejouant les migrations SQL appliquées
+	 * Applies the migrations up to $target. Also recreates the missing
+	 * tables (error state) by replaying the SQL migrations already applied
 	 * (CREATE TABLE IF NOT EXISTS).
 	 *
 	 * @return array{applied: list<array<string, mixed>>, schema: array<string, mixed>}
@@ -208,7 +208,7 @@ final class Schema
 			self::reset();
 			$before = self::state();
 			$from = (int)$before['version'];
-			// réparation : tables manquantes d'une version déjà appliquée
+			// repair: missing tables of a version already applied
 			if ($before['state'] === 'error') {
 				foreach (self::migrations() as $m) {
 					if ($m['version'] <= $from && $m['kind'] === 'sql') {
@@ -230,18 +230,18 @@ final class Schema
 						self::runPhp($m);
 					}
 				} catch (\Throwable $e) {
-					EventLog::err('migrate.error', sprintf('Échec de la migration %03d_%s', $m['version'], $m['name']), [
+					EventLog::err('migrate.error', sprintf('Migration %03d_%s failed', $m['version'], $m['name']), [
 						'version' => $m['version'], 'error' => $e->getMessage(),
 					]);
 					self::reset();
-					throw new MigrationException(sprintf('Migration %03d_%s : %s', $m['version'], $m['name'], $e->getMessage()), 0, $e);
+					throw new MigrationException(sprintf('Migration %03d_%s: %s', $m['version'], $m['name'], $e->getMessage()), 0, $e);
 				}
 				$ok = $db->query(
 					'INSERT INTO labelstudio_schema (version, name, checksum, plugin_version, applied_on, applied_by) VALUES (?, ?, ?, ?, ?, ?)',
 					[$m['version'], $m['name'], (string)sha1_file($m['file']), Plugin::VERSION, time(), $userId]
 				);
 				if (!$ok) {
-					throw new MigrationException('Écriture de labelstudio_schema impossible : ' . self::lastError($db));
+					throw new MigrationException('Cannot write to labelstudio_schema: ' . self::lastError($db));
 				}
 				$done[] = ['version' => $m['version'], 'name' => $m['name'], 'appliedOn' => Plugin::isoDate(time())];
 			}
@@ -252,11 +252,11 @@ final class Schema
 		$after = self::state();
 		if ($done) {
 			if ($from === 0) {
-				EventLog::sys('install.ok', sprintf('Tables labelstudio installées (schéma %d)', $after['version']), [
+				EventLog::sys('install.ok', sprintf('labelstudio tables installed (schema %d)', $after['version']), [
 					'from' => 0, 'to' => $after['version'], 'duration_ms' => (int)round((microtime(true) - $t0) * 1000),
 				]);
 			} else {
-				EventLog::sys('migrate.ok', sprintf('Schéma labelstudio mis à jour de %d à %d', $from, $after['version']), [
+				EventLog::sys('migrate.ok', sprintf('labelstudio schema upgraded from %d to %d', $from, $after['version']), [
 					'from' => $from, 'to' => $after['version'], 'applied' => array_column($done, 'version'),
 				]);
 			}
@@ -271,9 +271,9 @@ final class Schema
 	}
 
 	/**
-	 * Découpe une migration SQL selon les règles de 001_initial.sql :
-	 * lignes de commentaire retirées, une instruction par bloc terminé par
-	 * un point-virgule en fin de ligne. @return list<string>
+	 * Splits an SQL migration according to the rules of 001_initial.sql:
+	 * comment lines removed, one statement per block ended by a semicolon
+	 * at the end of a line. @return list<string>
 	 */
 	public static function splitSql(string $sql): array
 	{
@@ -311,7 +311,7 @@ final class Schema
 		require_once $m['file'];
 		$class = sprintf('LabelStudioMigration%03d', $m['version']);
 		if (!class_exists($class)) {
-			throw new \RuntimeException("classe $class absente");
+			throw new \RuntimeException("class $class not found");
 		}
 		(new $class())->up(self::db());
 	}
@@ -324,16 +324,16 @@ final class Schema
 				return implode('; ', array_map('strval', $errors));
 			}
 		}
-		return 'erreur SQL';
+		return 'SQL error';
 	}
 }
 
-/** Échec d'une migration. */
+/** Failure of a migration. */
 final class MigrationException extends \RuntimeException
 {
 }
 
-/** Verrou de migration déjà pris. */
+/** Migration lock already taken. */
 final class LockException extends \RuntimeException
 {
 }

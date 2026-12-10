@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { computeLayout, paginate } from '../lib/engine'
 import { PX_PER_MM as PX } from '../lib/units'
+import { t, tn } from '../lib/i18n'
 import LabelRender from './LabelRender.vue'
 
 // Read-only preview of the filled sheets, scaled to the available width
@@ -41,13 +42,13 @@ defineExpose({ pages, layout })
 <template>
   <div ref="box" class="pages">
     <div v-for="(page, pi) in pages.slice(0, maxPages)" :key="pi" class="pwrap">
-      <div class="pcap">Planche {{ pi + 1 }} sur {{ pages.length }} · {{ page.count }} étiquette{{ page.count > 1 ? 's' : '' }}</div>
+      <div class="pcap">{{ tn('Sheet {i} of {total} · {n} label', 'Sheet {i} of {total} · {n} labels', page.count, { i: pi + 1, total: pages.length }) }}</div>
       <div class="page" :style="{ width: P.w * PX * z + 'px', height: P.h * PX * z + 'px' }">
         <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(P.w), height: mm(P.h) }">
           <div v-for="cell in page.cells" :key="cell.index" class="cell"
             :class="{ used: cell.used, blank: !cell.used && cell.rec === null, out: cell.out, pick: pickable && pi === 0 }"
             :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(L.width), height: mm(L.height), borderRadius: mm(L.radius) }"
-            :title="pickable && pi === 0 ? 'Commencer l\'impression à cette case' : ''"
+            :title="pickable && pi === 0 ? t('Start printing at this cell') : ''"
             @click="pickable && pi === 0 && emit('start', cell.index)">
             <LabelRender v-if="cell.rec !== null" :label="L" :elements="template.elements" :images="template.images"
               :record="records[cell.rec]" :cut="L.showCut" />
@@ -55,7 +56,7 @@ defineExpose({ pages, layout })
         </div>
       </div>
     </div>
-    <p v-if="pages.length > maxPages" class="more">+ {{ pages.length - maxPages }} planche(s) non affichée(s), incluses dans l'impression.</p>
+    <p v-if="pages.length > maxPages" class="more">{{ tn('+ {n} sheet not shown, included in the print job.', '+ {n} sheets not shown, included in the print job.', pages.length - maxPages) }}</p>
   </div>
 </template>
 

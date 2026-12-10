@@ -15,6 +15,7 @@ import ColorField from '../ColorField.vue'
 import Check from '../Check.vue'
 import Section from '../Section.vue'
 import Layers from './Layers.vue'
+import { t } from '../../lib/i18n'
 
 const sel = computed(() => selectedEls.value)
 const el = computed(() => (sel.value.length === 1 ? sel.value[0] : null))
@@ -23,13 +24,13 @@ const isData = computed(() => el.value && ['text', 'barcode', 'qr'].includes(el.
 const hasText = computed(() => el.value && (el.value.type === 'text' || (el.value.type === 'barcode' && el.value.code.showText)))
 const TYPE_ICON = { text: 'text', barcode: 'barcode', qr: 'qr', line: 'line', rect: 'rect', image: 'image' }
 const IMG_FIT = [
-  { value: 'contain', label: 'Contenir', title: 'Image entière, proportions gardées' },
-  { value: 'cover', label: 'Remplir', title: 'Remplit la zone, proportions gardées (rogne)' },
-  { value: 'stretch', label: 'Étirer', title: 'Remplit la zone en déformant' },
+  { value: 'contain', label: t('Contain'), title: t('Whole image, proportions kept') },
+  { value: 'cover', label: t('Fill'), title: t('Fills the box, proportions kept (crops)') },
+  { value: 'stretch', label: t('Stretch'), title: t('Fills the box by distorting the image') },
 ]
 
-// Sources proposées : les champs du catalogue (ceux de la configuration du plugin, comme la palette),
-// puis les champs que le modèle porte déjà et que le catalogue ne propose plus
+// Sources offered: the catalogue fields (those of the plugin configuration, like the palette),
+// then the fields the template already carries and that the catalogue no longer offers
 const SOURCES = computed(() => {
   const groups = paletteGroups.value.map((g) => ({
     label: g.label,
@@ -39,10 +40,10 @@ const SOURCES = computed(() => {
   const own = Object.entries(state.template.fields || {}).filter(([k]) => !known.has(k)).map(([key, d]) => ({ key, label: (d && d.label) || key }))
   const cur = el.value?.source
   if (cur && !known.has(cur) && !own.some((f) => f.key === cur)) own.push({ key: cur, label: cur })
-  if (own.length) groups.unshift({ label: 'Dans ce modèle', fields: own })
+  if (own.length) groups.unshift({ label: t('In this template'), fields: own })
   return groups
 })
-// Champ du catalogue choisi comme source : sa définition est copiée dans le modèle (D4), comme à l'ajout
+// Catalogue field chosen as source: its definition is copied into the template (D4), as when adding a field
 function onSource() {
   const key = el.value?.source
   if (!apiMode || !isFieldKey(key) || state.template.fields[key]) return
@@ -50,47 +51,47 @@ function onSource() {
   if (def) state.template.fields[key] = def
 }
 
-const PREFIX_HINT = { text: 'ex. « OA », « Dép. »', barcode: 'ex. « INV- »', qr: 'ex. « https://… »' }
+const PREFIX_HINT = { text: t('e.g. “OA”, “Dep.”'), barcode: t('e.g. “INV-”'), qr: t('e.g. “https://…”') }
 const PREFIX_TITLE = {
-  text: 'Texte placé avant la valeur',
-  barcode: 'Texte figé codé avant la valeur, dans le code-barres',
-  qr: "Texte figé codé avant la valeur, par exemple le début d'une adresse web",
+  text: t('Text placed before the value'),
+  barcode: t('Fixed text encoded before the value, in the barcode'),
+  qr: t('Fixed text encoded before the value, for example the start of a web address'),
 }
 
 const RENDER = [
-  { value: 'text', label: 'Texte', icon: 'text' },
-  { value: 'barcode', label: 'Code-barres', icon: 'barcode' },
-  { value: 'qr', label: 'QR', icon: 'qr' },
+  { value: 'text', label: t('Text'), icon: 'text' },
+  { value: 'barcode', label: t('Barcode'), icon: 'barcode' },
+  { value: 'qr', label: t('QR'), icon: 'qr' },
 ]
 const H_ALIGN = [
-  { value: 'left', icon: 'textLeft', title: 'Aligner à gauche' },
-  { value: 'center', icon: 'textCenter', title: 'Centrer' },
-  { value: 'right', icon: 'textRight', title: 'Aligner à droite' },
-  { value: 'justify', icon: 'textJustify', title: 'Justifier' },
+  { value: 'left', icon: 'textLeft', title: t('Align left') },
+  { value: 'center', icon: 'textCenter', title: t('Centre') },
+  { value: 'right', icon: 'textRight', title: t('Align right') },
+  { value: 'justify', icon: 'textJustify', title: t('Justify') },
 ]
 const V_ALIGN = [
-  { value: 'top', icon: 'vTop', title: 'En haut' },
-  { value: 'middle', icon: 'vMiddle', title: 'Au milieu' },
-  { value: 'bottom', icon: 'vBottom', title: 'En bas' },
+  { value: 'top', icon: 'vTop', title: t('At the top') },
+  { value: 'middle', icon: 'vMiddle', title: t('In the middle') },
+  { value: 'bottom', icon: 'vBottom', title: t('At the bottom') },
 ]
 const FIT = [
-  { value: 'wrap', label: 'Retour à la ligne' },
-  { value: 'nowrap', label: 'Une ligne, tronquée' },
-  { value: 'shrink', label: 'Réduire pour tenir (multiligne)' },
-  { value: 'shrinkLine', label: 'Une ligne, réduite pour tenir' },
+  { value: 'wrap', label: t('Wrap lines') },
+  { value: 'nowrap', label: t('One line, truncated') },
+  { value: 'shrink', label: t('Shrink to fit (multi-line)') },
+  { value: 'shrinkLine', label: t('One line, shrunk to fit') },
 ]
 const DASH = [
-  { value: 'solid', label: 'Plein' },
-  { value: 'dashed', label: 'Tirets' },
-  { value: 'dotted', label: 'Points' },
+  { value: 'solid', label: t('Solid') },
+  { value: 'dashed', label: t('Dashed') },
+  { value: 'dotted', label: t('Dotted') },
 ]
 const ALIGN_BTNS = [
-  { m: 'left', icon: 'alignLeft', t: 'Aligner à gauche' },
-  { m: 'hcenter', icon: 'alignHCenter', t: 'Centrer horizontalement' },
-  { m: 'right', icon: 'alignRight', t: 'Aligner à droite' },
-  { m: 'top', icon: 'alignTop', t: 'Aligner en haut' },
-  { m: 'vcenter', icon: 'alignVCenter', t: 'Centrer verticalement' },
-  { m: 'bottom', icon: 'alignBottom', t: 'Aligner en bas' },
+  { m: 'left', icon: 'alignLeft', t: t('Align left'), tl: t('Align left on the label') },
+  { m: 'hcenter', icon: 'alignHCenter', t: t('Centre horizontally'), tl: t('Centre horizontally on the label') },
+  { m: 'right', icon: 'alignRight', t: t('Align right'), tl: t('Align right on the label') },
+  { m: 'top', icon: 'alignTop', t: t('Align top'), tl: t('Align top on the label') },
+  { m: 'vcenter', icon: 'alignVCenter', t: t('Centre vertically'), tl: t('Centre vertically on the label') },
+  { m: 'bottom', icon: 'alignBottom', t: t('Align bottom'), tl: t('Align bottom on the label') },
 ]
 
 function setType(t) {
@@ -109,6 +110,8 @@ function setType(t) {
   e.type = t
 }
 
+const KBD_ALL = '<span class="kbd">Ctrl A</span>'
+
 const multiBox = computed(() => (sel.value.length > 1 ? bbox(sel.value) : null))
 function moveMulti(axis, v) {
   const d = v - multiBox.value[axis]
@@ -121,20 +124,20 @@ function moveMulti(axis, v) {
     <!-- Nothing selected -->
     <div v-if="!sel.length" class="empty">
       <div class="empty-ico"><Icon name="cursor" :size="20" /></div>
-      <div class="empty-t">Aucun élément sélectionné</div>
-      <div class="hint">Cliquez sur un élément de l'étiquette, ou tracez un cadre pour en sélectionner plusieurs.
-        <span class="kbd">Ctrl A</span> sélectionne tout.</div>
+      <div class="empty-t">{{ t('No element selected') }}</div>
+      <div class="hint">{{ t('Click an element on the label, or draw a frame to select several.') }}
+        <span v-html="t('{key} selects everything.', { key: KBD_ALL })"></span></div>
     </div>
 
     <!-- Multiple selection -->
     <template v-else-if="!el">
       <div class="ehead">
         <span class="eico"><Icon name="layers" :size="15" /></span>
-        <div class="ename"><strong>{{ sel.length }} éléments</strong><span class="hint">Sélection multiple</span></div>
-        <button class="icon-btn" title="Dupliquer (Ctrl D)" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
-        <button class="icon-btn danger" title="Supprimer (Suppr)" @click="removeSelected"><Icon name="trash" :size="15" /></button>
+        <div class="ename"><strong>{{ t('{n} elements', { n: sel.length }) }}</strong><span class="hint">{{ t('Multiple selection') }}</span></div>
+        <button class="icon-btn" :title="t('Duplicate (Ctrl D)')" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
+        <button class="icon-btn danger" :title="t('Delete (Del)')" @click="removeSelected"><Icon name="trash" :size="15" /></button>
       </div>
-      <Section title="Aligner et répartir">
+      <Section :title="t('Align and distribute')">
         <div class="row">
           <div class="btn-group">
             <button v-for="b in ALIGN_BTNS" :key="b.m" class="icon-btn" :title="b.t" @click="align(b.m)"><Icon :name="b.icon" :size="15" /></button>
@@ -142,13 +145,13 @@ function moveMulti(axis, v) {
         </div>
         <div class="row">
           <div class="btn-group">
-            <button class="icon-btn" title="Répartir horizontalement (3 éléments ou plus)" :disabled="sel.length < 3" @click="distribute('x')"><Icon name="distributeH" :size="15" /></button>
-            <button class="icon-btn" title="Répartir verticalement (3 éléments ou plus)" :disabled="sel.length < 3" @click="distribute('y')"><Icon name="distributeV" :size="15" /></button>
+            <button class="icon-btn" :title="t('Distribute horizontally (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('x')"><Icon name="distributeH" :size="15" /></button>
+            <button class="icon-btn" :title="t('Distribute vertically (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('y')"><Icon name="distributeV" :size="15" /></button>
           </div>
-          <span class="hint">Alignement sur l'emprise de la sélection</span>
+          <span class="hint">{{ t('Aligned to the bounds of the selection') }}</span>
         </div>
       </Section>
-      <Section title="Position">
+      <Section :title="t('Position')">
         <div class="g2">
           <NumField label="X" unit="mm" :model-value="round(multiBox.x)" @update:model-value="moveMulti('x', $event)" />
           <NumField label="Y" unit="mm" :model-value="round(multiBox.y)" @update:model-value="moveMulti('y', $event)" />
@@ -162,122 +165,122 @@ function moveMulti(axis, v) {
         <span class="eico"><Icon :name="TYPE_ICON[el.type]" :size="15" /></span>
         <div class="ename">
           <strong :title="elementName(el, state.template.fields)">{{ elementName(el, state.template.fields) }}</strong>
-          <span class="hint">{{ { text: 'Zone de texte', barcode: 'Code-barres', qr: 'QR code', line: 'Ligne', rect: 'Rectangle', image: 'Image' }[el.type] }}</span>
+          <span class="hint">{{ { text: t('Text box'), barcode: t('Barcode'), qr: t('QR code'), line: t('Line'), rect: t('Rectangle'), image: t('Image') }[el.type] }}</span>
         </div>
-        <button class="icon-btn" title="Dupliquer (Ctrl D)" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
-        <button class="icon-btn danger" title="Supprimer (Suppr)" @click="removeSelected"><Icon name="trash" :size="15" /></button>
+        <button class="icon-btn" :title="t('Duplicate (Ctrl D)')" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
+        <button class="icon-btn danger" :title="t('Delete (Del)')" @click="removeSelected"><Icon name="trash" :size="15" /></button>
       </div>
 
       <div class="quick">
         <div class="btn-group">
-          <button v-for="b in ALIGN_BTNS" :key="b.m" class="icon-btn" :title="b.t + ' sur l\'étiquette'" @click="align(b.m)"><Icon :name="b.icon" :size="15" /></button>
+          <button v-for="b in ALIGN_BTNS" :key="b.m" class="icon-btn" :title="b.tl" @click="align(b.m)"><Icon :name="b.icon" :size="15" /></button>
         </div>
         <div class="btn-group">
-          <button class="icon-btn" title="Premier plan" @click="reorder('front')"><Icon name="front" :size="15" /></button>
-          <button class="icon-btn" title="Arrière-plan" @click="reorder('back')"><Icon name="back" :size="15" /></button>
+          <button class="icon-btn" :title="t('Bring to front')" @click="reorder('front')"><Icon name="front" :size="15" /></button>
+          <button class="icon-btn" :title="t('Send to back')" @click="reorder('back')"><Icon name="back" :size="15" /></button>
         </div>
       </div>
 
-      <Section v-if="isData" title="Contenu">
+      <Section v-if="isData" :title="t('Content')">
         <div class="prow">
-          <span class="lbl">Source</span>
+          <span class="lbl">{{ t('Source') }}</span>
           <select v-model="el.source" class="select" @change="onSource">
             <optgroup v-for="g in SOURCES" :key="g.label" :label="g.label">
               <option v-for="f in g.fields" :key="f.key" :value="f.key">{{ f.label }}</option>
             </optgroup>
           </select>
         </div>
-        <textarea v-if="el.source === 'free'" v-model="el.text" class="textarea" rows="2" placeholder="Saisissez le texte"></textarea>
+        <textarea v-if="el.source === 'free'" v-model="el.text" class="textarea" rows="2" :placeholder="t('Enter the text')"></textarea>
         <div class="prow">
-          <span class="lbl">Préfixe</span>
+          <span class="lbl">{{ t('Prefix') }}</span>
           <input v-model="el.prefix" class="input" :placeholder="PREFIX_HINT[el.type]" :title="PREFIX_TITLE[el.type]" spellcheck="false" />
         </div>
-        <Segmented :model-value="el.type" :options="RENDER" stretch title="Rendu" @update:model-value="setType" />
+        <Segmented :model-value="el.type" :options="RENDER" stretch :title="t('Rendering')" @update:model-value="setType" />
       </Section>
 
-      <Section title="Position et taille">
+      <Section :title="t('Position and size')">
         <div class="g2">
-          <NumField v-model="el.x" label="X" unit="mm" :step="0.5" title="Position horizontale" />
-          <NumField v-model="el.y" label="Y" unit="mm" :step="0.5" title="Position verticale" />
-          <NumField v-model="el.w" label="L" unit="mm" :step="0.5" :min="0.2" title="Largeur" />
-          <NumField v-model="el.h" label="H" unit="mm" :step="0.5" :min="0.2" title="Hauteur" />
+          <NumField v-model="el.x" label="X" unit="mm" :step="0.5" :title="t('Horizontal position')" />
+          <NumField v-model="el.y" label="Y" unit="mm" :step="0.5" :title="t('Vertical position')" />
+          <NumField v-model="el.w" :label="t('W')" unit="mm" :step="0.5" :min="0.2" :title="t('Width')" />
+          <NumField v-model="el.h" :label="t('H')" unit="mm" :step="0.5" :min="0.2" :title="t('Height')" />
         </div>
         <div class="row">
-          <Check v-model="el.locked">Verrouiller</Check>
+          <Check v-model="el.locked">{{ t('Lock') }}</Check>
           <span class="spacer"></span>
-          <Check v-model="el.hidden">Masquer</Check>
+          <Check v-model="el.hidden">{{ t('Hide') }}</Check>
         </div>
       </Section>
 
-      <Section v-if="hasText" :title="el.type === 'barcode' ? 'Texte sous le code' : 'Typographie'">
-        <select v-model="st.font" class="select" title="Police" :style="{ fontFamily: FONTS.find(f => f.id === st.font)?.css }">
+      <Section v-if="hasText" :title="el.type === 'barcode' ? t('Text under the code') : t('Typography')">
+        <select v-model="st.font" class="select" :title="t('Font')" :style="{ fontFamily: FONTS.find(f => f.id === st.font)?.css }">
           <option v-for="f in FONTS" :key="f.id" :value="f.id">{{ f.label }}</option>
         </select>
         <div class="g2">
-          <NumField v-model="st.size" label="Corps" unit="pt" :step="0.5" :min="2" :max="400" :decimals="2" title="Taille en points" />
-          <select v-model.number="st.weight" class="select" title="Graisse">
+          <NumField v-model="st.size" :label="t('Size')" unit="pt" :step="0.5" :min="2" :max="400" :decimals="2" :title="t('Size in points')" />
+          <select v-model.number="st.weight" class="select" :title="t('Weight')">
             <option v-for="w in WEIGHTS" :key="w.value" :value="w.value">{{ w.label }}</option>
           </select>
         </div>
         <div v-if="el.type === 'text'" class="g2">
-          <NumField v-model="st.lineHeight" label="Interl." :step="0.05" :min="0.6" :max="3" title="Interlignage (multiple du corps)" />
-          <NumField v-model="st.letterSpacing" label="Appr." unit="pt" :step="0.1" :min="-2" :max="10" title="Approche (espacement des lettres)" />
+          <NumField v-model="st.lineHeight" :label="t('Lead.')" :step="0.05" :min="0.6" :max="3" :title="t('Leading (multiple of the font size)')" />
+          <NumField v-model="st.letterSpacing" :label="t('Track.')" unit="pt" :step="0.1" :min="-2" :max="10" :title="t('Tracking (letter spacing)')" />
         </div>
         <div class="row">
           <Segmented v-model="st.align" :options="el.type === 'text' ? H_ALIGN : H_ALIGN.slice(0, 3)" icon-only />
           <Segmented v-if="el.type === 'text'" v-model="st.valign" :options="V_ALIGN" icon-only />
         </div>
         <div class="row">
-          <button class="icon-btn" :class="{ on: st.italic }" title="Italique" @click="st.italic = !st.italic"><Icon name="italic" :size="15" /></button>
-          <button v-if="el.type === 'text'" class="icon-btn" :class="{ on: st.uppercase }" title="Majuscules" @click="st.uppercase = !st.uppercase"><Icon name="caseUpper" :size="15" /></button>
+          <button class="icon-btn" :class="{ on: st.italic }" :title="t('Italic')" @click="st.italic = !st.italic"><Icon name="italic" :size="15" /></button>
+          <button v-if="el.type === 'text'" class="icon-btn" :class="{ on: st.uppercase }" :title="t('Uppercase')" @click="st.uppercase = !st.uppercase"><Icon name="caseUpper" :size="15" /></button>
           <div class="grow"><ColorField v-model="st.color" /></div>
         </div>
         <div v-if="el.type === 'text'" class="prow">
-          <span class="lbl">Débordement</span>
+          <span class="lbl">{{ t('Overflow') }}</span>
           <select v-model="st.fit" class="select">
             <option v-for="f in FIT" :key="f.value" :value="f.value">{{ f.label }}</option>
           </select>
         </div>
       </Section>
 
-      <Section v-if="el.type === 'barcode' || el.type === 'qr'" title="Code">
+      <Section v-if="el.type === 'barcode' || el.type === 'qr'" :title="t('Code')">
         <div v-if="el.type === 'barcode'" class="row">
-          <Check v-model="el.code.showText">Afficher la valeur sous le code</Check>
+          <Check v-model="el.code.showText">{{ t('Show the value under the code') }}</Check>
         </div>
         <div class="prow">
-          <span class="lbl">Couleur</span>
+          <span class="lbl">{{ t('Colour') }}</span>
           <ColorField v-model="st.color" />
         </div>
-        <p class="hint">Rendu simulé : motif stable dérivé de la valeur, non lisible par un lecteur.</p>
+        <p class="hint">{{ t('Simulated rendering: stable pattern derived from the value, not readable by a scanner.') }}</p>
       </Section>
 
-      <Section v-if="el.type === 'line' || el.type === 'rect'" title="Trait">
+      <Section v-if="el.type === 'line' || el.type === 'rect'" :title="t('Stroke')">
         <div class="g2">
-          <NumField v-model="el.shape.strokeWidth" label="Ép." unit="mm" :step="0.05" :min="0" :max="20" title="Épaisseur du trait" />
-          <select v-model="el.shape.dash" class="select" title="Style du trait">
+          <NumField v-model="el.shape.strokeWidth" :label="t('Thick.')" unit="mm" :step="0.05" :min="0" :max="20" :title="t('Stroke thickness')" />
+          <select v-model="el.shape.dash" class="select" :title="t('Stroke style')">
             <option v-for="d in DASH" :key="d.value" :value="d.value">{{ d.label }}</option>
           </select>
         </div>
-        <div class="prow"><span class="lbl">Couleur</span><ColorField v-model="el.shape.strokeColor" /></div>
+        <div class="prow"><span class="lbl">{{ t('Colour') }}</span><ColorField v-model="el.shape.strokeColor" /></div>
         <template v-if="el.type === 'rect'">
-          <div class="prow"><span class="lbl">Fond</span><ColorField v-model="el.shape.fill" allow-none /></div>
-          <div class="prow"><span class="lbl">Coins</span><NumField v-model="st.radius" unit="mm" :step="0.5" :min="0" /></div>
+          <div class="prow"><span class="lbl">{{ t('Background') }}</span><ColorField v-model="el.shape.fill" allow-none /></div>
+          <div class="prow"><span class="lbl">{{ t('Corners') }}</span><NumField v-model="st.radius" unit="mm" :step="0.5" :min="0" /></div>
         </template>
-        <p v-if="el.type === 'line'" class="hint">La ligne suit le plus grand côté de sa zone : horizontale si la zone est plus large que haute.</p>
+        <p v-if="el.type === 'line'" class="hint">{{ t('The line follows the longer side of its box: horizontal if the box is wider than it is tall.') }}</p>
       </Section>
 
-      <Section v-if="el.type === 'image'" title="Image">
-        <Segmented v-model="el.fit" :options="IMG_FIT" stretch title="Ajustement" />
+      <Section v-if="el.type === 'image'" :title="t('Image')">
+        <Segmented v-model="el.fit" :options="IMG_FIT" stretch :title="t('Image fit')" />
       </Section>
 
-      <Section v-if="el.type !== 'line' && el.type !== 'rect'" title="Zone">
-        <div class="prow"><span class="lbl">Fond</span><ColorField v-model="st.bg" allow-none /></div>
+      <Section v-if="el.type !== 'line' && el.type !== 'rect'" :title="t('Box')">
+        <div class="prow"><span class="lbl">{{ t('Background') }}</span><ColorField v-model="st.bg" allow-none /></div>
         <div class="g2">
-          <NumField v-model="st.padding" label="Marge" unit="mm" :step="0.1" :min="0" :max="50" title="Marge intérieure" />
-          <NumField v-model="st.radius" label="Coins" unit="mm" :step="0.5" :min="0" title="Rayon des coins" />
+          <NumField v-model="st.padding" :label="t('Padding')" unit="mm" :step="0.1" :min="0" :max="50" :title="t('Inner padding')" />
+          <NumField v-model="st.radius" :label="t('Corners')" unit="mm" :step="0.5" :min="0" :title="t('Corner radius')" />
         </div>
         <div class="g2">
-          <NumField v-model="st.borderWidth" label="Bord." unit="mm" :step="0.05" :min="0" :max="10" title="Épaisseur de la bordure" />
+          <NumField v-model="st.borderWidth" :label="t('Border')" unit="mm" :step="0.05" :min="0" :max="10" :title="t('Border thickness')" />
           <ColorField v-model="st.borderColor" />
         </div>
       </Section>

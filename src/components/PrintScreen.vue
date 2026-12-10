@@ -17,6 +17,7 @@ import TemplatePicker from './TemplatePicker.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
 import { printLabels, engineFor } from '../lib/printing'
+import { t, tn } from '../lib/i18n'
 
 const ctx = computed(() => context())
 const allRecs = computed(() => ctx.value.records)
@@ -27,15 +28,15 @@ const fileTpl = ref(null)
 const entry = computed(() => (route.templateId && route.templateId !== 'fichier' ? getEntry(route.templateId) : null))
 const tpl = computed(() => (route.templateId === 'fichier' ? fileTpl.value : entry.value?.template) || null)
 const scope = computed(() => (route.templateId === 'fichier' ? 'file' : entry.value?.scope))
-// Valeurs des fiches pour le modèle choisi (plugin) ; restriction de types du modèle (D3)
+// Record values for the chosen template (plugin); type restriction of the template (D3)
 watch(tpl, (t) => { if (t) loadRecords(t) }, { immediate: true })
 const recs = computed(() => {
   const types = tpl.value?.types
   return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
 })
 const otherType = computed(() => allRecs.value.length - recs.value.length)
-// Nombre de fiches annoncé : avant le choix d'un modèle, les valeurs des fiches ne sont pas encore lues
-// (elles dépendent du modèle) ; le nombre vient alors de la sélection elle-même
+// Number of records announced: before a template is chosen, the record values have not been read yet
+// (they depend on the template); the number then comes from the selection itself
 const shownCount = computed(() => (apiMode && !tpl.value ? selection.count : recs.value.length))
 
 function pick(t) {
@@ -73,8 +74,8 @@ const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const paperOpts = computed(() => PAPERS.map((p) => ({ value: p.id, label: p.id })))
 const fits = (pid) => computeLayout({ ...tpl.value.sheet, paper: pid }, tpl.value.label).perPage > 0
 
-// Impression : PDF produit par wkhtmltopdf sur le serveur (Q13) ; navigateur en démonstration
-// ou si singlePageEngine = browser pour une planche seule
+// Printing: PDF produced by wkhtmltopdf on the server (Q13); browser in the demo
+// or if singlePageEngine = browser for a single sheet
 const busy = ref('')
 const progress = ref(null)
 async function run(download) {
@@ -88,10 +89,10 @@ async function run(download) {
       context: scope.value === 'file' ? 'file' : ctx.value.kind, device: 'desktop', download,
       onProgress: (job) => { progress.value = job },
     })
-    if (res.engine === 'server') toast(`PDF prêt : ${plural(res.labels, 'étiquette')}, ${plural(res.pages, 'page')}`)
+    if (res.engine === 'server') toast(t('PDF ready: {labels}, {pages}', { labels: nLabels(res.labels), pages: nPages(res.pages) }))
   } catch (err) {
     console.error(err)
-    toast(err.message || "L'impression a échoué", 'error')
+    toast(err.message || t('Printing failed'), 'error')
   } finally {
     busy.value = ''
     progress.value = null
@@ -101,9 +102,9 @@ const print = () => run(false)
 const downloadPdf = () => run(true)
 const busyLabel = computed(() => {
   const j = progress.value
-  if (!j) return 'Préparation…'
-  if (j.status === 'queued') return j.queuePosition ? `En attente (${j.queuePosition})…` : 'En attente…'
-  return `Production du PDF… ${j.progress || 0} %`
+  if (!j) return t('Preparing…')
+  if (j.status === 'queued') return j.queuePosition ? t('Queued ({n})…', { n: j.queuePosition }) : t('Queued…')
+  return t('Producing the PDF… {n}%', { n: j.progress || 0 })
 })
 const browserHint = computed(() => engineFor(pages.value.length) === 'browser')
 const onKey = (e) => {
@@ -121,7 +122,7 @@ async function createTemplate() {
   go('editor')
 }
 const lastId = localStorage.getItem(LS_LAST)
-// Aucun modèle utilisable pour la table et les types de la sélection
+// No usable template for the table and types of the selection
 const noTemplate = computed(() => !library.items.some((e) => !apiMode || !e.table || !ctx.value.table || e.table === ctx.value.table))
 const typeNames = computed(() => Object.keys(ctx.value.types || {}).join(', '))
 function goBack() {
@@ -129,20 +130,27 @@ function goBack() {
   if (ctx.value.returnUrl) navigateTo(ctx.value.returnUrl)
   else closeApp()
 }
-const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
+const nLabels = (n) => tn('{n} label', '{n} labels', n)
+const nPages = (n) => tn('{n} page', '{n} pages', n)
+const nSheets = (n) => tn('{n} sheet', '{n} sheets', n)
+const nRecords = (n) => (ctx.value.kind === 'set' ? tn('{n} record', '{n} records', n) : tn('{n} result', '{n} results', n))
+const chooseHint = computed(() => (ctx.value.kind === 'set'
+  ? tn('Choose a label template for the {n} record of the set.', 'Choose a label template for the {n} records of the set.', shownCount.value)
+  : tn('Choose a label template for the {n} result of the search.', 'Choose a label template for the {n} results of the search.', shownCount.value)))
+const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell left blank).', 'Printing starts at cell {cell} ({n} cells left blank).', start.value, { cell: `<strong>${start.value + 1}</strong>` }))
 </script>
 
 <template>
   <div class="pscreen">
-    <!-- Contexte de la sélection (simulé en démonstration) -->
+    <!-- Selection context (simulated in the demo) -->
     <div class="ctxbar">
-      <button class="back" :title="apiMode ? ctx.back : ctx.back + ' (simulation)'" @click="goBack"><Icon name="arrowLeft" :size="15" />{{ ctx.back }}</button>
+      <button class="back" :title="apiMode ? ctx.back : t('{label} (simulation)', { label: ctx.back })" @click="goBack"><Icon name="arrowLeft" :size="15" />{{ ctx.back }}</button>
       <span class="vsep"></span>
       <span class="kind" :class="ctx.kind"><Icon :name="ctx.kind === 'set' ? 'layers' : 'search'" :size="13" />{{ ctx.kindLabel }}</span>
       <span class="ctitle">{{ ctx.title }}</span>
-      <span class="ccount">· {{ plural(shownCount, ctx.kind === 'set' ? 'fiche' : 'résultat') }}</span>
+      <span class="ccount">· {{ nRecords(shownCount) }}</span>
       <span class="spacer"></span>
-      <button v-if="editAllowed()" class="link" title="Créer ou modifier des modèles d'étiquettes" @click="go('editor')"><Icon name="edit" :size="14" />Éditeur de modèles</button>
+      <button v-if="editAllowed()" class="link" :title="t('Create or edit label templates')" @click="go('editor')"><Icon name="edit" :size="14" />{{ t('Template editor') }}</button>
       <DemoMenu />
     </div>
 
@@ -150,19 +158,18 @@ const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
       <!-- Step 1: choose a template -->
       <div v-if="!tpl" class="wrap">
         <header class="head">
-          <h1>Imprimer des étiquettes</h1>
-          <p>Choisissez un modèle d'étiquette pour les {{ plural(shownCount, ctx.kind === 'set' ? 'fiche' : 'résultat') }} {{ ctx.kind === 'set' ? 'de l\'ensemble' : 'de la recherche' }}.
-            L'aperçu montre la première fiche.</p>
+          <h1>{{ t('Print labels') }}</h1>
+          <p>{{ chooseHint }} {{ t('The preview shows the first record.') }}</p>
         </header>
-        <div v-if="route.templateId && library.ready" class="note warn"><Icon name="warning" :size="15" /><span>Ce modèle n'existe plus. Choisissez-en un autre.</span></div>
+        <div v-if="route.templateId && library.ready" class="note warn"><Icon name="warning" :size="15" /><span>{{ t('This template no longer exists. Choose another one.') }}</span></div>
         <div v-if="library.ready && noTemplate" class="empty">
           <Icon name="label" :size="28" />
-          <h2>Aucun modèle d'étiquette pour les fiches {{ typeNames ? 'de type ' + typeNames : 'de cette table' }}.</h2>
-          <p v-if="editAllowed()">Créez un premier modèle dans l'éditeur.</p>
-          <p v-else>Demandez à un administrateur de labelStudio de créer un modèle ou de vous en partager un.</p>
-          <button v-if="editAllowed()" class="btn primary" @click="createTemplate"><Icon name="plus" :size="15" />Créer un modèle</button>
+          <h2>{{ typeNames ? t('No label template for records of type {types}.', { types: typeNames }) : t('No label template for the records of this table.') }}</h2>
+          <p v-if="editAllowed()">{{ t('Create a first template in the editor.') }}</p>
+          <p v-else>{{ t('Ask a labelStudio administrator to create a template or to share one with you.') }}</p>
+          <button v-if="editAllowed()" class="btn primary" @click="createTemplate"><Icon name="plus" :size="15" />{{ t('Create a template') }}</button>
         </div>
-        <TemplatePicker v-if="library.ready" :can-create="editAllowed()" :record="recs[0]" :selected-id="lastId" pick-label="Utiliser" @pick="pick" @create="createTemplate" />
+        <TemplatePicker v-if="library.ready" :can-create="editAllowed()" :record="recs[0]" :selected-id="lastId" :pick-label="t('Use')" @pick="pick" @create="createTemplate" />
       </div>
 
       <!-- Step 2: check and print -->
@@ -172,50 +179,50 @@ const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
         </div>
 
         <aside class="side">
-          <button class="change" @click="go('print')"><Icon name="chevronLeft" :size="14" />Changer de modèle</button>
+          <button class="change" @click="go('print')"><Icon name="chevronLeft" :size="14" />{{ t('Change template') }}</button>
           <div class="model">
             <div class="mthumb"><TemplateThumb :template="tpl" :record="recs[0]" :max-w="250" :max-h="120" /></div>
             <div class="mname">{{ tpl.name }} <span class="badge" :class="'b-' + scope">{{ SCOPES[scope]?.badge }}</span></div>
-            <div class="msub">Étiquette {{ fmt(tpl.label.width, 1) }} × {{ fmt(tpl.label.height, 1) }} mm · {{ layout.perPage }} par planche {{ sheet.paper }}</div>
+            <div class="msub">{{ t('Label {w} × {h} mm · {n} per {paper} sheet', { w: fmt(tpl.label.width, 1), h: fmt(tpl.label.height, 1), n: layout.perPage, paper: sheet.paper }) }}</div>
           </div>
 
           <div class="field">
-            <span class="flabel">Copies par fiche</span>
+            <span class="flabel">{{ t('Copies per record') }}</span>
             <div class="stepper">
-              <button :disabled="copies <= 1" title="Moins" @click="copies--"><Icon name="minus" :size="15" /></button>
+              <button :disabled="copies <= 1" :title="t('Fewer copies')" @click="copies--"><Icon name="minus" :size="15" /></button>
               <input v-model.number="copies" inputmode="numeric" @change="copies = Math.min(99, Math.max(1, Math.round(copies) || 1))" />
-              <button :disabled="copies >= 99" title="Plus" @click="copies++"><Icon name="plus" :size="15" /></button>
+              <button :disabled="copies >= 99" :title="t('More copies')" @click="copies++"><Icon name="plus" :size="15" /></button>
             </div>
           </div>
 
           <div v-if="tpl.sheet.allowPaperChange" class="field col">
-            <span class="flabel">Papier</span>
+            <span class="flabel">{{ t('Paper') }}</span>
             <Segmented v-model="paper" :options="paperOpts.filter(o => fits(o.value))" stretch />
           </div>
 
           <div class="field col">
-            <Check v-model="started">Ma planche est déjà entamée</Check>
+            <Check v-model="started">{{ t('My sheet is already partly used') }}</Check>
             <template v-if="started">
-              <p class="hint">Cliquez sur la première case libre, ici ou sur l'aperçu.</p>
+              <p class="hint">{{ t('Click the first free cell, here or on the preview.') }}</p>
               <div class="mini" :style="{ gridTemplateColumns: `repeat(${layout.cols}, 1fr)`, aspectRatio: `${layout.paper.w} / ${layout.paper.h}` }">
                 <button v-for="i in layout.perPage" :key="i" :class="{ used: i - 1 < start, first: i - 1 === start }"
-                  :title="`Case ${i}`" @click="start = i - 1"></button>
+                  :title="t('Cell {n}', { n: i })" @click="start = i - 1"></button>
               </div>
-              <p class="hint">Impression à partir de la case <strong>{{ start + 1 }}</strong> ({{ start }} case{{ start > 1 ? 's' : '' }} laissée{{ start > 1 ? 's' : '' }} vierge{{ start > 1 ? 's' : '' }}).</p>
+              <p class="hint" v-html="startHint"></p>
             </template>
           </div>
 
-          <div v-if="!layout.perPage" class="note warn"><Icon name="warning" :size="15" /><span>Ce modèle ne tient pas sur ce papier.</span></div>
+          <div v-if="!layout.perPage" class="note warn"><Icon name="warning" :size="15" /><span>{{ t('This template does not fit on this paper.') }}</span></div>
 
-          <div v-if="selection.loading" class="note"><Icon name="clock" :size="15" /><span>Lecture des fiches… {{ selection.progress }} / {{ selection.ids.length }}</span></div>
-          <div v-if="otherType" class="note warn"><Icon name="warning" :size="15" /><span>{{ otherType }} fiche{{ otherType > 1 ? 's' : '' }} d'un autre type ne {{ otherType > 1 ? 'seront' : 'sera' }} pas imprimée{{ otherType > 1 ? 's' : '' }}.</span></div>
+          <div v-if="selection.loading" class="note"><Icon name="clock" :size="15" /><span>{{ t('Reading records… {done} / {total}', { done: selection.progress, total: selection.ids.length }) }}</span></div>
+          <div v-if="otherType" class="note warn"><Icon name="warning" :size="15" /><span>{{ tn('{n} record of another type will not be printed.', '{n} records of another type will not be printed.', otherType) }}</span></div>
           <div class="summary">
-            <strong>{{ plural(total, 'étiquette') }}</strong> sur {{ plural(pages.length, 'planche') }} {{ sheet.paper }}
+            <strong>{{ nLabels(total) }}</strong> {{ t('on {sheets} of {paper}', { sheets: nSheets(pages.length), paper: sheet.paper }) }}
           </div>
-          <button class="btn primary big" :disabled="!total || !!busy || selection.loading" @click="print"><Icon name="print" :size="18" />{{ busy === 'print' ? busyLabel : 'Imprimer' }}</button>
-          <button class="btn big2" :disabled="!total || !!busy || selection.loading" @click="downloadPdf"><Icon name="download" :size="16" />{{ busy === 'pdf' ? busyLabel : 'Télécharger le PDF' }}</button>
-          <p class="hint center">{{ browserHint ? "À l'impression : échelle 100 %, sans marges." : 'Le PDF s\'ouvre dans un nouvel onglet : imprimez-le à 100 %, sans ajustement à la page.' }}</p>
-          <button v-if="editAllowed()" class="link small" @click="editTemplate"><Icon name="edit" :size="13" />Modifier ce modèle</button>
+          <button class="btn primary big" :disabled="!total || !!busy || selection.loading" @click="print"><Icon name="print" :size="18" />{{ busy === 'print' ? busyLabel : t('Print') }}</button>
+          <button class="btn big2" :disabled="!total || !!busy || selection.loading" @click="downloadPdf"><Icon name="download" :size="16" />{{ busy === 'pdf' ? busyLabel : t('Download the PDF') }}</button>
+          <p class="hint center">{{ browserHint ? t('When printing: 100% scale, no margins.') : t('The PDF opens in a new tab: print it at 100%, without fit-to-page.') }}</p>
+          <button v-if="editAllowed()" class="link small" @click="editTemplate"><Icon name="edit" :size="13" />{{ t('Edit this template') }}</button>
         </aside>
       </div>
     </main>

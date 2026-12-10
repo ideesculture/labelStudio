@@ -1,18 +1,18 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  *
- * Écran d'installation, rendu dans la page classique de Providence (menu,
- * en-tête, pied de page) : tables du plugin et moteur PDF. Les boutons
- * appellent l'API du plugin (Migrate, SettingsSave, EngineCheck).
+ * Installation screen, rendered inside the classic Providence page (menu,
+ * header, footer): plugin tables and PDF engine. The buttons call the
+ * plugin API (Migrate, SettingsSave, EngineCheck).
  */
 
 use LabelStudio\I18n;

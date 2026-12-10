@@ -1,5 +1,6 @@
 <script setup>
 import Icon from './Icon.vue'
+import { t } from '../lib/i18n'
 const props = defineProps({
   modelValue: { type: String, default: '' },
   allowNone: { type: Boolean, default: false },
@@ -8,7 +9,7 @@ const emit = defineEmits(['update:modelValue'])
 
 function onHex(e) {
   let v = e.target.value.trim()
-  if (!v || /^aucune$/i.test(v)) {
+  if (!v || v.toLowerCase() === t('None').toLowerCase()) {
     if (props.allowNone) emit('update:modelValue', '')
     else e.target.value = props.modelValue
     return
@@ -16,19 +17,19 @@ function onHex(e) {
   if (!v.startsWith('#')) v = '#' + v
   if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + [...v.slice(1)].map((c) => c + c).join('')
   if (/^#[0-9a-f]{6}$/i.test(v)) emit('update:modelValue', v.toLowerCase())
-  else e.target.value = props.modelValue || 'Aucune'
+  else e.target.value = props.modelValue || t('None')
 }
 </script>
 
 <template>
   <div class="color">
-    <label class="swatch" :class="{ none: !modelValue }" :title="modelValue || 'Aucune couleur'">
+    <label class="swatch" :class="{ none: !modelValue }" :title="modelValue || t('No colour')">
       <span class="chip" :style="{ background: modelValue || 'transparent' }"></span>
       <input type="color" :value="modelValue || '#ffffff'" @input="emit('update:modelValue', $event.target.value)" />
     </label>
-    <input class="hex" :value="modelValue ? modelValue.toUpperCase() : 'Aucune'" spellcheck="false"
+    <input class="hex" :value="modelValue ? modelValue.toUpperCase() : t('None')" spellcheck="false"
       @change="onHex" @keydown.enter="$event.target.blur()" />
-    <button v-if="allowNone && modelValue" type="button" class="icon-btn sm" title="Aucune couleur"
+    <button v-if="allowNone && modelValue" type="button" class="icon-btn sm" :title="t('No colour')"
       @click="emit('update:modelValue', '')"><Icon name="x" :size="13" /></button>
   </div>
 </template>

@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,17 +15,18 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Reprise des formats labelMaker en modèles partagés (lot L7, CONTRAT.md § j).
- * Réécriture PHP du prototype L0 (reprise/convertir_prototype.py), avec deux
- * ajouts : les champs reprennent la clé et la définition du catalogue par
- * défaut quand elles existent (formats et labelMaker.conf de l'instance,
- * Q-L2-2), et chaque format reçoit un statut (converti, partiel, non converti).
+ * Import of labelMaker layouts as shared templates (lot L7, CONTRAT.md § j).
+ * PHP rewrite of the L0 prototype (reprise/convertir_prototype.py), with two
+ * additions: fields take the key and the definition of the default catalogue
+ * when they exist (layouts and labelMaker.conf of the instance,
+ * Q-L2-2), and every layout gets a status (converti, partiel, non converti:
+ * converted, partial, not converted).
  *
- * Idempotent : un modèle repris porte origin_kind = 'labelmaker' et
- * origin_key = nom du fichier. Relancé, l'import ne recrée rien ; il met à
- * jour un modèle dont le fichier (SHA-1) ou le convertisseur a changé, seulement s'il n'a pas été
- * modifié dans labelstudio (révision 1). Réversible : remove() supprime les
- * modèles repris restés en révision 1.
+ * Idempotent: an imported template carries origin_kind = 'labelmaker' and
+ * origin_key = file name. Run again, the import recreates nothing; it
+ * updates a template whose file (SHA-1) or converter has changed, only if it has not been
+ * edited in labelstudio (revision 1). Reversible: remove() deletes the
+ * imported templates that are still at revision 1.
  */
 final class LabelMakerImport
 {
@@ -34,14 +35,14 @@ final class LabelMakerImport
 	private const PX_MM = 25.4 / 96;
 	private const TAG_DIV = '<div\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>';
 
-	/** Répertoire des formats du labelMaker voisin, ou null. */
+	/** Directory of the layouts of the neighbouring labelMaker, or null. */
 	public static function defaultSource(): ?string
 	{
 		$dir = LabelMakerDefaults::dir();
 		return $dir !== null && is_dir($dir . '/layouts') ? $dir . '/layouts' : null;
 	}
 
-	/** @return list<string> chemins des formats (fichiers), triés */
+	/** @return list<string> paths of the layouts (files), sorted */
 	public static function files(string $dir): array
 	{
 		$out = [];
@@ -54,7 +55,7 @@ final class LabelMakerImport
 		return $out;
 	}
 
-	/** @return array<string, string> champs du formulaire labelMaker, plus html et _sha1 */
+	/** @return array<string, string> fields of the labelMaker form, plus html and _sha1 */
 	public static function load(string $raw): array
 	{
 		$out = [];
@@ -119,7 +120,7 @@ final class LabelMakerImport
 		return preg_match('/\b' . preg_quote($name, '/') . '="([^"]*)"/', $attrs, $m) ? $m[1] : null;
 	}
 
-	/** Blocs de premier niveau (structure plate du format). @return list<string> */
+	/** Top-level blocks (flat structure of the layout). @return list<string> */
 	private static function splitBlocks(string $h): array
 	{
 		$blocks = [];
@@ -162,7 +163,7 @@ final class LabelMakerImport
 			'shape' => ['strokeWidth' => 0.26, 'strokeColor' => '#000000', 'dash' => 'solid', 'fill' => '']];
 	}
 
-	/** Logo du thème de Providence en JPEG (fond blanc, 600 px au plus). @return array{0: string, 1: int, 2: int}|null */
+	/** Logo of the Providence theme as a JPEG (white background, 600 px at most). @return array{0: string, 1: int, 2: int}|null */
 	private static function jpeg(string $path): ?array
 	{
 		if (!function_exists('imagecreatefromstring')) {
@@ -189,7 +190,7 @@ final class LabelMakerImport
 		return ['data:image/jpeg;base64,' . base64_encode($data), $nw, $nh];
 	}
 
-	/** Fichier d'image du thème désigné par un src labelMaker, ou null. */
+	/** Image file of the theme pointed to by a labelMaker src, or null. */
 	private static function themeImage(string $src): ?string
 	{
 		$path = (string)parse_url($src, PHP_URL_PATH);
@@ -206,7 +207,7 @@ final class LabelMakerImport
 	}
 
 	/**
-	 * Correspondance signature -> [clé, définition] du catalogue PAR DÉFAUT d'une table.
+	 * Map signature -> [key, definition] of the DEFAULT catalogue of a table.
 	 * @return array<string, array{0: string, 1: array<string, mixed>}>
 	 */
 	private static function catalogIndex(string $table): array
@@ -226,7 +227,7 @@ final class LabelMakerImport
 	}
 
 	/**
-	 * Convertit un format. Ne touche pas à la base.
+	 * Converts a layout. Does not touch the database.
 	 * @return array{status: string, template: ?array<string, mixed>, warnings: list<string>, losses: list<string>, reason: ?string, region: ?string, sha1: string, name: string}
 	 */
 	public static function convert(string $file, bool $useCatalog = true): array
@@ -242,7 +243,7 @@ final class LabelMakerImport
 		$W = self::num($o['labelWidth'] ?? null);
 		$H = self::num($o['labelHeight'] ?? null);
 		if (!$W || !$H || $W <= 0 || $H <= 0) {
-			$res['reason'] = sprintf('dimensions d\'étiquette illisibles (%s × %s)', $o['labelWidth'] ?? '?', $o['labelHeight'] ?? '?');
+			$res['reason'] = I18n::t('import.reason.label_size', ['width' => $o['labelWidth'] ?? '?', 'height' => $o['labelHeight'] ?? '?']);
 			return $res;
 		}
 		$pw = self::num($o['paperWidth'] ?? null) ?: 210.0;
@@ -250,14 +251,14 @@ final class LabelMakerImport
 		$cols = (int)(self::num($o['nbColumns'] ?? null) ?? 0);
 		$rows = (int)(self::num($o['nbRows'] ?? null) ?? 0);
 		if ($cols < 1 || $rows < 1) {
-			$warn[] = sprintf('grille %d × %d remplacée par 1 × 1 (comportement de l\'ancien moteur)', $cols, $rows);
+			$warn[] = I18n::t('import.warn.grid_default', ['cols' => $cols, 'rows' => $rows]);
 			$cols = max(1, $cols);
 			$rows = max(1, $rows);
 		}
-		// labelMaker imprime toujours sur A4 portrait (wkhtmltopdf --page-size A4) :
-		// paperWidth ne règle que la largeur de la « planche » où les étiquettes se
-		// placent les unes après les autres ; paperHeight n'est pas utilisé. Ce qui
-		// sort de la page est rogné. La reprise suit ce qui s'imprimait vraiment.
+		// labelMaker always prints on A4 portrait (wkhtmltopdf --page-size A4):
+		// paperWidth only sets the width of the "sheet" where labels are laid out
+		// one after the other; paperHeight is not used. Whatever goes beyond the
+		// page is clipped. The import follows what was actually printed.
 		$mt = max(0.0, self::num($o['marginTop'] ?? null) ?? 0.0);
 		$ml = max(0.0, self::num($o['marginLeft'] ?? null) ?? 0.0);
 		$gh = max(0.0, self::num($o['horizontalPadding'] ?? null) ?? 0.0);
@@ -265,47 +266,47 @@ final class LabelMakerImport
 		$pair = [(int)round($pw), (int)round($ph)];
 		sort($pair);
 		if ($pair !== [210, 297]) {
-			$warn[] = sprintf('papier déclaré %s × %s mm, mais labelMaker imprime sur A4 portrait : repris en A4 portrait', self::fmt($pw), self::fmt($ph));
+			$warn[] = I18n::t('import.warn.paper_declared', ['width' => self::fmt($pw), 'height' => self::fmt($ph)]);
 		} elseif ($pw > $ph) {
-			$warn[] = 'papier déclaré A4 paysage, mais labelMaker imprime sur A4 portrait : repris en A4 portrait';
+			$warn[] = I18n::t('import.warn.paper_landscape');
 		}
-		// Géométrie réelle de labelMaker (views/generate_pdf.php) : étiquette de
-		// (largeur − 0,5) × (hauteur − 0,4) mm plus une bordure de 1 pt, flottante,
-		// marge droite = écart horizontal ; rangées de hauteur fixe
-		// (int)hauteur − 0,4 + (int)écart vertical, la rangée suivante passant sous
-		// les étiquettes de la précédente (clear: both). La reprise garde ce pas,
-		// calé sur les planches d'étiquettes des utilisateurs.
-		// 1 pt de bordure, arrondi par wkhtmltopdf (--dpi 100) à 1 pixel, soit 0,254 mm
+		// Actual geometry of labelMaker (views/generate_pdf.php): label of
+		// (width − 0.5) × (height − 0.4) mm plus a 1 pt border, floated,
+		// right margin = horizontal gap; rows of fixed height
+		// (int)height − 0.4 + (int)vertical gap, the next row going below
+		// the labels of the previous one (clear: both). The import keeps this pitch,
+		// which matches the label sheets of the users.
+		// 1 pt of border, rounded by wkhtmltopdf (--dpi 100) to 1 pixel, i.e. 0.254 mm
 		$border = 2 * 25.4 / 100;
 		$LW = self::r2($W - 0.5 + $border);
 		$LH = self::r2($H - 0.4 + $border);
 		$pitchH = $LW + $gh;
 		$rowPitch = (int)$H - 0.4 + (int)$gv;
-		// constaté sur les PDF de labelMaker : la bordure ne compte pas dans le
-		// placement des étiquettes flottantes (arrondi au pixel à 100 dpi)
+		// observed on labelMaker PDFs: the border does not count in the
+		// placement of the floated labels (rounding to the pixel at 100 dpi)
 		$floatCols = max(1, (int)floor(($pw + 0.5) / ($W - 0.5 + $gh)));
 		if ($cols > $floatCols) {
-			$warn[] = sprintf('%d colonnes déclarées, mais la planche (%s mm) n\'en contient que %d : les étiquettes se suivaient en %d colonne(s)', $cols, self::fmt($pw), $floatCols, $floatCols);
+			$warn[] = I18n::t('import.warn.columns_overflow', ['declared' => $cols, 'width' => self::fmt($pw), 'fit' => $floatCols]);
 		}
 		$vPitch = $cols > $floatCols ? $LH : max($rowPitch, $LH);
 		if (abs($vPitch - ($H + $gv)) > 0.3) {
-			$warn[] = sprintf('pas vertical repris tel que labelMaker l\'imprimait : %s mm (étiquette %s + écart %s déclarés)', self::fmt(self::r2($vPitch)), self::fmt($H), self::fmt($gv));
+			$warn[] = I18n::t('import.warn.vertical_pitch', ['pitch' => self::fmt(self::r2($vPitch)), 'height' => self::fmt($H), 'gap' => self::fmt($gv)]);
 		}
 		$paperW = 210.0;
 		$paperH = 297.0;
 		$orient = 'portrait';
-		// la bordure peut faire dépasser de 0,2 mm une étiquette de la taille du papier
+		// the border can make a label of the size of the paper overflow by 0.2 mm
 		$cw = $W - 0.5;
 		$ch = $H - 0.4;
 		if ($LW > $paperW - $ml || $LH > $paperH - $mt) {
 			if ($cw <= $paperW + 0.01 && $ch <= $paperH + 0.01) {
-				$warn[] = sprintf('étiquette %s × %s mm rognée par labelMaker avec les marges %s / %s mm : marges réduites pour l\'imprimer entière', self::fmt($W), self::fmt($H), self::fmt($mt), self::fmt($ml));
+				$warn[] = I18n::t('import.warn.clipped_margins', ['width' => self::fmt($W), 'height' => self::fmt($H), 'top' => self::fmt($mt), 'left' => self::fmt($ml)]);
 			} elseif ($cw <= $paperH + 0.01 && $ch <= $paperW + 0.01) {
 				$orient = 'landscape';
 				[$paperW, $paperH] = [$paperH, $paperW];
-				$warn[] = sprintf('étiquette %s × %s mm plus large que l\'A4 portrait (labelMaker la rognait) : reprise en A4 paysage', self::fmt($W), self::fmt($H));
+				$warn[] = I18n::t('import.warn.landscape', ['width' => self::fmt($W), 'height' => self::fmt($H)]);
 			} else {
-				$res['reason'] = sprintf('étiquette %s × %s mm plus grande qu\'une feuille A4', self::fmt($W), self::fmt($H));
+				$res['reason'] = I18n::t('import.reason.too_big', ['width' => self::fmt($W), 'height' => self::fmt($H)]);
 				return $res;
 			}
 			$LW = min($LW, $paperW);
@@ -316,28 +317,30 @@ final class LabelMakerImport
 		$effCols = max(1, min($cols, $floatCols, (int)floor(($paperW - $ml - $LW + 0.5) / $pitchH) + 1));
 		$want = min($cols, $floatCols);
 		if ($effCols < $want) {
-			// dernière colonne rognée de 2 mm au plus : marge gauche réduite, puis
-			// étiquettes ramenées à la largeur disponible (quelques dixièmes)
+			// last column clipped by 2 mm at most: left margin reduced, then
+			// labels brought down to the available width (a few tenths)
 			$over = $ml + $want * $LW + ($want - 1) * $gh - $paperW;
 			if ($over <= 2.0) {
 				$cut = min($ml, $over);
 				$ml -= $cut;
-				$warn[] = sprintf('dernière colonne rognée de %s mm par labelMaker : marge gauche réduite de %s mm%s', self::fmt(self::r2($over)), self::fmt(self::r2($cut)), $over - $cut > 0.01 ? ', étiquettes rétrécies de ' . self::fmt(self::r2(($over - $cut) / $want)) . ' mm' : '');
+				$warn[] = $over - $cut > 0.01
+					? I18n::t('import.warn.last_column_shrunk', ['over' => self::fmt(self::r2($over)), 'cut' => self::fmt(self::r2($cut)), 'shrink' => self::fmt(self::r2(($over - $cut) / $want))])
+					: I18n::t('import.warn.last_column_margin', ['over' => self::fmt(self::r2($over)), 'cut' => self::fmt(self::r2($cut))]);
 				$effCols = $want;
 			}
 		}
 		if ($effCols < $want) {
-			$warn[] = sprintf('labelMaker imprimait %d colonne(s), la dernière coupée au bord de la page : reprise en %d colonne(s) entières', min($cols, $floatCols), $effCols);
+			$warn[] = I18n::t('import.warn.last_column_cut', ['printed' => min($cols, $floatCols), 'kept' => $effCols]);
 		}
-		// quelques centièmes de trop (bordure) : étiquette ramenée à la largeur disponible
+		// a few hundredths too many (border): label brought down to the available width
 		$LW = min($LW, self::r2(floor(($paperW - $ml - ($effCols - 1) * $gh) / $effCols * 100) / 100));
 		$pageRows = max(1, (int)floor(($paperH - $mt - $LH + 0.01) / $vPitch) + 1);
 		$effRows = max(1, min((int)ceil($cols * $rows / $effCols), $pageRows));
 		if ($effCols !== $cols || $effRows !== $rows) {
-			$warn[] = sprintf('grille déclarée %d × %d ; labelMaker en imprimait %d × %d par page : reprise en %d × %d', $cols, $rows, $effCols, $effRows, $effCols, $effRows);
+			$warn[] = I18n::t('import.warn.grid_effective', ['cols' => $cols, 'rows' => $rows, 'effCols' => $effCols, 'effRows' => $effRows]);
 		}
 		if ($effCols * $effRows < $cols * $rows) {
-			$warn[] = 'labelMaker passait à la page suivante au milieu d\'une planche : l\'enchaînement des pages peut différer';
+			$warn[] = I18n::t('import.warn.page_break');
 		}
 		$sheet = ['paper' => 'A4', 'custom' => ['w' => 210, 'h' => 297], 'orientation' => $orient,
 			'margins' => ['top' => self::r2($mt), 'right' => 0, 'bottom' => 0, 'left' => self::r2($ml)],
@@ -387,20 +390,20 @@ final class LabelMakerImport
 			if (($st['position'] ?? '') === 'relative' || !isset($st['position'])) {
 				$topAbs = $flowY + $top;
 				$flowY += $estH;
-				$warn[] = sprintf('« %s » : position relative (dans le flux) convertie en position absolue (%s mm)', $bid, self::fmt(self::r2($topAbs * self::PX_MM)));
+				$warn[] = I18n::t('import.warn.relative_position', ['id' => $bid, 'top' => self::fmt(self::r2($topAbs * self::PX_MM))]);
 			} else {
 				$topAbs = $top;
 			}
 			if (($w !== null && $w <= 0) || ($hh !== null && $hh <= 0)) {
-				$warn[] = sprintf('« %s » : bloc de taille nulle (invisible dans labelMaker), ignoré', $bid);
+				$warn[] = I18n::t('import.warn.zero_size', ['id' => $bid]);
 				continue;
 			}
 			$rot = in_array('rotate270', $cls, true) ? 270 : (in_array('rotate90', $cls, true) ? 90 : (in_array('rotate180', $cls, true) ? 180 : 0));
 			if ($rot === 180) {
-				// la feuille de style de labelMaker donne -webkit-transform: rotate(90deg) à rotate180 :
-				// wkhtmltopdf (WebKit) l'imprime donc à 90°
+				// the labelMaker stylesheet gives -webkit-transform: rotate(90deg) to rotate180:
+				// wkhtmltopdf (WebKit) therefore prints it at 90°
 				$rot = 90;
-				$warn[] = sprintf('« %s » : rotation 180° imprimée à 90° par labelMaker : reprise à 90°', $bid);
+				$warn[] = I18n::t('import.warn.rotation_180', ['id' => $bid]);
 			}
 			$n++;
 			$eid = sprintf('lm%02d', $n);
@@ -413,8 +416,8 @@ final class LabelMakerImport
 				$path = self::themeImage($src);
 				$jpg = $path !== null ? self::jpeg($path) : null;
 				if ($jpg === null) {
-					// absente du thème : labelMaker ne peut pas l'afficher non plus (rien de perdu à l'impression)
-					$warn[] = sprintf('image « %s » absente du thème de cette instance (labelMaker ne l\'affiche pas non plus) : non reprise', basename((string)parse_url($src, PHP_URL_PATH)));
+					// absent from the theme: labelMaker cannot display it either (nothing lost in print)
+					$warn[] = I18n::t('import.warn.image_missing', ['name' => basename((string)parse_url($src, PHP_URL_PATH))]);
 					continue;
 				}
 				$fn = basename($path);
@@ -426,9 +429,9 @@ final class LabelMakerImport
 				$imgStyle = preg_match('/<img[^>]*\bstyle="([^"]*)"/', $b, $ism) ? self::styleMap(html_entity_decode($ism[1])) : [];
 				$mh = self::px($imgStyle['max-height'] ?? null) ?? $hh;
 				$mw = self::px($imgStyle['max-width'] ?? null) ?? $w;
-				// labelMaker affiche l'image à sa taille naturelle, réduite pour tenir dans
-				// max-width × max-height, calée en haut à gauche du bloc : la boîte reprise
-				// prend exactement cette taille (sinon « contain » la centrerait)
+				// labelMaker displays the image at its natural size, scaled down to fit in
+				// max-width × max-height, anchored at the top left of the block: the imported box
+				// takes exactly that size (otherwise "contain" would centre it)
 				$nat = @getimagesize($path) ?: [$jpg[1], $jpg[2]];
 				$k = min(1.0, $mw ? $mw / max(1, $nat[0]) : 1.0, $mh ? $mh / max(1, $nat[1]) : 1.0);
 				$el = array_merge($el, ['imageId' => $imgId, 'fileName' => $fn, 'fit' => 'contain', 'x' => $x, 'y' => $y,
@@ -444,23 +447,23 @@ final class LabelMakerImport
 					$cx = $left + ($w ?? 0) / 2;
 					$cy = $topAbs + ($hh ?? 0) / 2;
 					$el = array_merge($el, ['x' => self::r2(($cx - 0.5 / self::PX_MM) * self::PX_MM), 'y' => self::r2(($cy - $length / 2) * self::PX_MM), 'w' => 1, 'h' => self::r2($length * self::PX_MM)]);
-					$warn[] = sprintf('« %s » : trait pivoté converti en trait vertical, à vérifier', $bid);
+					$warn[] = I18n::t('import.warn.rotated_line', ['id' => $bid]);
 				} else {
 					$el = array_merge($el, ['x' => $x, 'y' => $y, 'w' => self::r2($length * self::PX_MM), 'h' => 1]);
 				}
-				$el['name'] = 'Trait';
+				$el['name'] = I18n::t('import.element.line');
 				$elements[] = $el;
 				continue;
 			}
 			if (in_array('inputToDiv', $cls, true) || str_contains($b, '<input')) {
 				$el = self::baseEl($eid, 'text');
-				$el = array_merge($el, ['source' => 'input', 'text' => (string)($o['inputToDiv'] ?? ''), 'name' => 'Texte saisi à l\'impression',
+				$el = array_merge($el, ['source' => 'input', 'text' => (string)($o['inputToDiv'] ?? ''), 'name' => I18n::t('import.element.input'),
 					'x' => $x, 'y' => $y, 'w' => $ww, 'h' => self::r2($estH * self::PX_MM)]);
 				$elements[] = $el;
 				continue;
 			}
 			if ($tpl === null) {
-				$loss[] = sprintf('bloc « %s » sans champ ni image : non repris', $bid);
+				$loss[] = I18n::t('import.loss.no_field', ['id' => $bid]);
 				continue;
 			}
 			$t = trim(html_entity_decode($tpl, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
@@ -468,7 +471,7 @@ final class LabelMakerImport
 				$t = substr($t, 1);
 			}
 			if ($t === '') {
-				$loss[] = sprintf('bloc « %s » au gabarit vide : non repris', $bid);
+				$loss[] = I18n::t('import.loss.empty_template', ['id' => $bid]);
 				continue;
 			}
 			$inner = substr($b, strlen($m[0]));
@@ -489,7 +492,7 @@ final class LabelMakerImport
 					$def['group'] = $index[$sig][1]['group'];
 				}
 			} elseif ($useCatalog) {
-				$warn[] = sprintf('« %s » : gabarit absent du catalogue par défaut de cette instance', $bid);
+				$warn[] = I18n::t('import.warn.not_in_catalog', ['id' => $bid]);
 			}
 			if (isset($fields[$key]) && FieldCatalog::signature($fields[$key]) !== $sig) {
 				$key = substr($key, 0, 70) . '_' . $n;
@@ -498,14 +501,14 @@ final class LabelMakerImport
 				$fields[$key] = $def;
 			}
 			$el = self::baseEl($eid, 'text');
-			// bloc sans hauteur : hauteur automatique dans labelMaker, les lignes suivantes
-			// restent visibles jusqu'au bord de l'étiquette
+			// block without a height: automatic height in labelMaker, the following lines
+			// stay visible down to the edge of the label
 			$hText = $hh === null ? max($estH * self::PX_MM, $H - 0.4 - $topAbs * self::PX_MM) : $estH * self::PX_MM;
 			$el = array_merge($el, ['source' => $key, 'x' => $x, 'y' => $y, 'w' => $ww, 'h' => self::r2($hText), 'rotation' => $rot]);
 			if ($rot === 90 || $rot === 270) {
-				// labelMaker : bloc en largeur et hauteur automatiques (une ligne), tourné
-				// autour de son centre. Repris : cadre local large comme le bloc d'origine
-				// (pas de retour à la ligne), même centre, emprise tournée.
+				// labelMaker: block with automatic width and height (one line), rotated
+				// around its centre. Imported: local frame as wide as the original block
+				// (no line wrapping), same centre, rotated footprint.
 				$lineH = ($size ?? 9.0) * 1.25 / 72 * 96;
 				$wPx = $w ?? 100.0;
 				$cx = $left + $wPx / 2;
@@ -519,24 +522,24 @@ final class LabelMakerImport
 				'weight' => in_array('addBold', $cls, true) ? 700 : 400, 'italic' => in_array('addItalic', $cls, true),
 				'align' => in_array('alignCenter', $cls, true) ? 'center' : (in_array('alignRight', $cls, true) ? 'right' : 'left')]);
 			if (in_array('addUnderline', $cls, true)) {
-				$loss[] = sprintf('« %s » : soulignement non repris (non pris en charge)', $bid);
+				$loss[] = I18n::t('import.loss.underline', ['id' => $bid]);
 			}
 			if ($rot) {
-				$warn[] = sprintf('« %s » : texte pivoté de %d°, à vérifier visuellement', $bid, $rot);
+				$warn[] = I18n::t('import.warn.rotated_text', ['id' => $bid, 'angle' => $rot]);
 			}
 			if ($el['x'] + $el['w'] > $W + 0.5 || $el['y'] + $el['h'] > $H + 0.5) {
-				$warn[] = sprintf('« %s » : dépasse de l\'étiquette (%s, %s, %s × %s mm)', $bid, self::fmt($el['x']), self::fmt($el['y']), self::fmt($el['w']), self::fmt($el['h']));
+				$warn[] = I18n::t('import.warn.overflow', ['id' => $bid, 'x' => self::fmt($el['x']), 'y' => self::fmt($el['y']), 'w' => self::fmt($el['w']), 'h' => self::fmt($el['h'])]);
 			}
 			$elements[] = $el;
 		}
-		// le contenu commence à l'intérieur de la bordure de 1 pt de labelMaker
+		// the content starts inside the 1 pt border of labelMaker
 		foreach ($elements as &$e) {
 			$e['x'] = self::r2($e['x'] + $border / 2);
 			$e['y'] = self::r2($e['y'] + $border / 2);
 		}
 		unset($e);
 		if (!$elements) {
-			$res['reason'] = 'format vide (aucun élément)';
+			$res['reason'] = I18n::t('import.reason.empty');
 			$res['warnings'] = $warn;
 			$res['losses'] = $loss;
 			return $res;
@@ -544,7 +547,7 @@ final class LabelMakerImport
 		$res['template'] = [
 			'schemaVersion' => 2,
 			'name' => mb_substr($name, 0, 255),
-			'description' => 'Repris de labelMaker',
+			'description' => I18n::t('import.description'),
 			'table' => $table,
 			'types' => [],
 			'scope' => $region !== null ? 'group' : 'global',
@@ -568,7 +571,7 @@ final class LabelMakerImport
 		return rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ',');
 	}
 
-	/** Forme objet (stdClass) attendue par TemplateValidator et TemplateStore. */
+	/** Object form (stdClass) expected by TemplateValidator and TemplateStore. */
 	public static function toObject(array $tpl): \stdClass
 	{
 		$o = json_decode((string)json_encode($tpl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
@@ -579,7 +582,7 @@ final class LabelMakerImport
 	}
 
 	/**
-	 * Lecture d'autres tables par les champs d'un modèle (point 6 de L2).
+	 * Reading of other tables by the fields of a template (item 6 of L2).
 	 * @return list<array{key: string, tables: list<string>, catalog: bool, refused: bool}>
 	 */
 	public static function foreignReads(array $tpl): array
@@ -601,24 +604,24 @@ final class LabelMakerImport
 	}
 
 	/**
-	 * Clé d'origine d'un format : nom du fichier suivi d'une empreinte du nom.
-	 * La colonne origin_key suit une collation insensible à la casse et aux
-	 * accents : deux fichiers comme « Étiquettes_24x » et « ETIQUETTES_24x »
-	 * y seraient confondus sans l'empreinte.
+	 * Origin key of a layout: file name followed by a fingerprint of the name.
+	 * The origin_key column uses a case- and accent-insensitive collation:
+	 * two files such as "Étiquettes_24x" and "ETIQUETTES_24x"
+	 * would be confused there without the fingerprint.
 	 */
 	public static function originKey(string $fileName): string
 	{
 		return mb_substr($fileName, 0, 170) . ' #' . substr(sha1($fileName), 0, 12);
 	}
 
-	/** @return array<string, mixed>|null modèle repris existant (même supprimé) */
+	/** @return array<string, mixed>|null existing imported template (even deleted) */
 	public static function existing(string $originKey): ?array
 	{
 		$res = Schema::db()->query('SELECT template_id, name, revision, deleted, json FROM labelstudio_templates WHERE origin_kind = ? AND origin_key = ?', [self::ORIGIN, $originKey]);
 		return ($res && $res->nextRow()) ? $res->getRow() : null;
 	}
 
-	/** Identifiant d'un groupe CollectiveAccess par son code, ou null. */
+	/** Identifier of a CollectiveAccess group by its code, or null. */
 	public static function groupId(?string $code): ?int
 	{
 		if ($code === null || $code === '') {
@@ -629,9 +632,12 @@ final class LabelMakerImport
 	}
 
 	/**
-	 * Importe un format converti. Renvoie [action, template_id, message].
-	 * action : créé, mis à jour, inchangé, ignoré (modifié dans labelstudio), ignoré (supprimé dans labelstudio), refusé
-	 * @param array<string, mixed> $conv résultat de convert()
+	 * Imports a converted layout. Returns [action, template_id, message].
+	 * action (French values, unchanged: they are compared and written to the report): créé (created),
+	 * mis à jour (updated), inchangé (unchanged), ignoré (modifié dans labelstudio) (skipped, edited in labelstudio),
+	 * ignoré (supprimé dans labelstudio) (skipped, deleted in labelstudio), refusé (refused);
+	 * with $dryRun: à créer (to be created), à mettre à jour (to be updated)
+	 * @param array<string, mixed> $conv result of convert()
 	 * @return array{0: string, 1: ?int, 2: string}
 	 */
 	public static function import(\ca_users $user, string $originKey, array &$conv, bool $dryRun): array
@@ -641,7 +647,7 @@ final class LabelMakerImport
 		if ($tpl['scope'] === 'group') {
 			$groupId = self::groupId((string)$tpl['group']);
 			if ($groupId === null) {
-				$conv['warnings'][] = sprintf('groupe « %s » absent de cette instance : modèle commun (portée globale)', (string)$tpl['group']);
+				$conv['warnings'][] = I18n::t('import.warn.group_missing', ['group' => (string)$tpl['group']]);
 				$tpl['scope'] = 'global';
 				$tpl['group'] = null;
 				$conv['template'] = $tpl;
@@ -650,21 +656,21 @@ final class LabelMakerImport
 		$obj = self::toObject($tpl);
 		$errors = TemplateValidator::validate(TemplateValidator::upgrade($obj));
 		if ($errors) {
-			return ['refusé', null, 'non conforme : ' . implode(' ; ', array_map(static fn (array $e): string => $e['path'] . ' ' . $e['message'], array_slice($errors, 0, 3)))];
+			return ['refusé', null, I18n::t('import.message.invalid', ['errors' => implode(' ; ', array_map(static fn (array $e): string => $e['path'] . ' ' . $e['message'], array_slice($errors, 0, 3)))])];
 		}
 		$old = self::existing($originKey);
 		if ($old !== null) {
 			$oldJson = json_decode((string)$old['json'], true);
 			$oldSha = is_array($oldJson) ? ($oldJson['origin']['sha1'] ?? null) : null;
 			if ((int)$old['deleted'] === 1) {
-				return ['ignoré (supprimé dans labelstudio)', (int)$old['template_id'], 'supprimé par un utilisateur : non recréé'];
+				return ['ignoré (supprimé dans labelstudio)', (int)$old['template_id'], I18n::t('import.message.deleted')];
 			}
 			$oldConverter = is_array($oldJson) ? ($oldJson['origin']['converter'] ?? null) : null;
 			if ($oldSha === $conv['sha1'] && $oldConverter === self::CONVERTER) {
 				return ['inchangé', (int)$old['template_id'], ''];
 			}
 			if ((int)$old['revision'] !== 1) {
-				return ['ignoré (modifié dans labelstudio)', (int)$old['template_id'], 'format labelMaker ou convertisseur modifié depuis la reprise, mais le modèle a été retouché dans labelstudio : non écrasé'];
+				return ['ignoré (modifié dans labelstudio)', (int)$old['template_id'], I18n::t('import.message.modified')];
 			}
 			if ($dryRun) {
 				return ['à mettre à jour', (int)$old['template_id'], ''];
@@ -674,7 +680,7 @@ final class LabelMakerImport
 				'UPDATE labelstudio_templates SET table_num = ?, name = ?, scope = ?, group_id = ?, json = ?, updated_on = ?, updated_by = ? WHERE template_id = ? AND revision = 1',
 				[(int)\Datamodel::getTableNum((string)$tpl['table']), mb_substr((string)$tpl['name'], 0, 255), $tpl['scope'], $groupId, $json, time(), (int)$user->getPrimaryKey(), (int)$old['template_id']]
 			);
-			EventLog::sys('labelmaker.update', sprintf('Modèle « %s » mis à jour depuis labelMaker', (string)$tpl['name']), ['template_id' => (int)$old['template_id'], 'origin_key' => $originKey]);
+			EventLog::sys('labelmaker.update', sprintf('Template "%s" updated from labelMaker', (string)$tpl['name']), ['template_id' => (int)$old['template_id'], 'origin_key' => $originKey]);
 			return ['mis à jour', (int)$old['template_id'], ''];
 		}
 		if ($dryRun) {
@@ -691,21 +697,21 @@ final class LabelMakerImport
 		}
 		$id = (int)$rec['id'];
 		Schema::db()->query('UPDATE labelstudio_templates SET origin_kind = ?, origin_key = ? WHERE template_id = ?', [self::ORIGIN, $originKey, $id]);
-		EventLog::sys('labelmaker.import', sprintf('Modèle « %s » repris de labelMaker', (string)$tpl['name']), ['template_id' => $id, 'origin_key' => $originKey]);
+		EventLog::sys('labelmaker.import', sprintf('Template "%s" imported from labelMaker', (string)$tpl['name']), ['template_id' => $id, 'origin_key' => $originKey]);
 		return ['créé', $id, ''];
 	}
 
 	/**
-	 * Retrait des modèles repris (révision 1 seulement ; les modèles retouchés
-	 * dans labelstudio sont gardés, sauf $all). Suppression définitive.
-	 * $fileName : seulement le modèle repris de ce format (nom du fichier).
+	 * Removal of the imported templates (revision 1 only; templates edited
+	 * in labelstudio are kept, unless $all). Permanent deletion.
+	 * $fileName: only the template imported from this layout (file name).
 	 * @return array{removed: list<array{id: int, name: string}>, kept: list<array{id: int, name: string, revision: int}>}
 	 */
 	public static function remove(bool $all, bool $dryRun, ?string $fileName = null): array
 	{
 		$out = ['removed' => [], 'kept' => []];
 		if ($fileName !== null) {
-			// un seul format : sa clé d'origine (nom du fichier et empreinte)
+			// a single layout: its origin key (file name and fingerprint)
 			$res = Schema::db()->query('SELECT template_id, name, revision FROM labelstudio_templates WHERE origin_kind = ? AND origin_key = ? ORDER BY template_id', [self::ORIGIN, self::originKey($fileName)]);
 		} else {
 			$res = Schema::db()->query('SELECT template_id, name, revision FROM labelstudio_templates WHERE origin_kind = ? ORDER BY template_id', [self::ORIGIN]);
@@ -722,7 +728,7 @@ final class LabelMakerImport
 		if (!$dryRun && $out['removed']) {
 			$ids = implode(',', array_map(static fn (array $r): int => $r['id'], $out['removed']));
 			Schema::db()->query('DELETE FROM labelstudio_templates WHERE template_id IN (' . $ids . ') AND origin_kind = ?', [self::ORIGIN]);
-			EventLog::sys('labelmaker.remove', sprintf('%d modèle(s) repris de labelMaker supprimé(s)', count($out['removed'])), ['ids' => $ids, 'format' => $fileName]);
+			EventLog::sys('labelmaker.remove', sprintf('%d template(s) imported from labelMaker removed', count($out['removed'])), ['ids' => $ids, 'format' => $fileName]);
 		}
 		return $out;
 	}

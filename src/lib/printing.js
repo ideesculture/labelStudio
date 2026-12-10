@@ -1,9 +1,10 @@
-// Impression (CONTRAT.md § i.7, décision Q13) : le PDF est toujours produit par wkhtmltopdf sur le serveur
-// (POST Jobs, suivi par GET Job, puis JobFile), planche seule comprise. Il n'y a plus de PDF fabriqué
-// dans le navigateur. Le réglage singlePageEngine = browser garde l'impression par le navigateur pour une
-// planche seule ; la démonstration sans serveur l'utilise aussi. Les deux voies rendent avec render.js.
+// Printing (CONTRAT.md § i.7, decision Q13): the PDF is always produced by wkhtmltopdf on the server
+// (POST Jobs, followed by GET Job, then JobFile), single sheets included. No PDF is built in the
+// browser any more. The setting singlePageEngine = browser keeps browser printing for a
+// single sheet; the server-less demo uses it too. Both paths render with render.js.
 import { api, apiMode, boot } from './api'
 import { LSP, defaultFontBase } from './engine'
+import { t, lang } from './i18n'
 import { todayFr } from '../data/catalog.js'
 import printCss from '../../providencePlugin/labelStudio/print/print.css?raw'
 import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
@@ -15,15 +16,15 @@ export function singlePageEngine() {
   return (boot && boot.settings && boot.settings.singlePageEngine) || 'server'
 }
 
-/** Voie d'impression pour un document de pages pages : 'server' ou 'browser'. */
+/** Printing path for a document of `pages` pages: 'server' or 'browser'. */
 export function engineFor(pages) {
   if (!apiMode) return 'browser'
   return pages <= 1 && singlePageEngine() === 'browser' ? 'browser' : 'server'
 }
 
 /**
- * Travail d'impression sur le serveur. req : JobRequest (openapi.yaml). onProgress(job) à chaque relevé.
- * Renvoie le Job terminé (status done) ou lève une ApiError.
+ * Print job on the server. req: JobRequest (openapi.yaml). onProgress(job) on every poll.
+ * Returns the finished Job (status done) or throws an ApiError.
  */
 export async function serverJob(req, onProgress = () => {}, signal = null) {
   let { data: job } = await api.post('Jobs', req)
@@ -31,7 +32,7 @@ export async function serverJob(req, onProgress = () => {}, signal = null) {
   while (job.status === 'queued' || job.status === 'running') {
     if (signal && signal.aborted) {
       await api.post('JobCancel', { id: job.id }).catch(() => {})
-      throw Object.assign(new Error('Impression annulée.'), { code: 'CANCELLED' })
+      throw Object.assign(new Error(t('Printing cancelled.')), { code: 'CANCELLED' })
     }
     await sleep(1000)
     job = (await api.get('Job', { id: job.id })).data
@@ -39,24 +40,24 @@ export async function serverJob(req, onProgress = () => {}, signal = null) {
   }
   if (job.status !== 'done') {
     const e = job.error || {}
-    throw Object.assign(new Error(e.message || 'La production du PDF a échoué.'), { code: e.code || 'ENGINE_FAILED', job })
+    throw Object.assign(new Error(e.message || t('The PDF could not be produced.')), { code: e.code || 'ENGINE_FAILED', job })
   }
   return job
 }
 
-/** Adresse du PDF d'un travail terminé (inline : ouverture pour impression ; attachment : téléchargement). */
+/** URL of the PDF of a finished job (inline: opened for printing; attachment: download). */
 export function jobFileUrl(job, disposition) {
   const base = job.downloadUrl || boot.apiBase.replace(/\/$/, '') + '/JobFile?id=' + encodeURIComponent(job.id)
   return base + (base.includes('?') ? '&' : '?') + 'disposition=' + disposition
 }
 
-/** Ouvre ou télécharge le PDF d'un travail terminé. */
+/** Opens or downloads the PDF of a finished job. */
 export function deliver(job, download) {
   const url = jobFileUrl(job, download ? 'attachment' : 'inline')
   if (download) {
     const a = document.createElement('a')
     a.href = url
-    a.download = job.fileName || 'etiquettes.pdf'
+    a.download = job.fileName || t('labels.pdf')
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -66,8 +67,8 @@ export function deliver(job, download) {
 }
 
 /**
- * Impression par le navigateur : document rendu par render.js (mode screen) dans un cadre caché,
- * puis boîte d'impression du navigateur. doc : PrintDocument sans fontBase ni mode.
+ * Browser printing: document rendered by render.js (screen mode) in a hidden frame,
+ * then the browser's print dialog. doc: PrintDocument without fontBase or mode.
  */
 export function browserPrint(doc) {
   return new Promise((resolve, reject) => {
@@ -81,7 +82,8 @@ export function browserPrint(doc) {
     const full = { v: 1, inputs: {}, today: todayFr(), pageRange: { from: 1, to: null }, limits: { maxPages: 2000 }, ...doc, mode: 'screen', fontBase }
     const P = LSP.paperSize(full.sheet)
     d.open()
-    d.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Étiquettes</title></head><body></body></html>')
+    d.write(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title></title></head><body></body></html>`)
+    d.title = t('Labels')
     d.close()
     const style = d.createElement('style')
     style.textContent = printCss + `\n@page { size: ${P.w}mm ${P.h}mm; margin: 0; }`
@@ -98,7 +100,7 @@ export function browserPrint(doc) {
       if (!r && Date.now() - started < 30000) { setTimeout(poll, 50); return }
       if (!r || !r.ok) {
         done()
-        reject(Object.assign(new Error((r && r.message) || 'Le rendu des étiquettes a échoué.'), { code: (r && r.code) || 'RENDER' }))
+        reject(Object.assign(new Error((r && r.message) || t('The labels could not be rendered.')), { code: (r && r.code) || 'RENDER' }))
         return
       }
       w.addEventListener('afterprint', done)
@@ -112,9 +114,9 @@ export function browserPrint(doc) {
 }
 
 /**
- * Imprime ou télécharge les étiquettes de l'écran d'impression.
- * o : {template, templateId, revision, sheet, records, table, sel, context, device, download, inputs, onProgress}
- * Renvoie {pages, labels, engine}.
+ * Prints or downloads the labels of the print screen.
+ * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, inputs, onProgress}
+ * Returns {pages, labels, engine}.
  */
 export async function printLabels(o) {
   const pages = LSP.pageCount({ template: o.template, sheet: o.sheet, records: o.records })
@@ -150,7 +152,7 @@ export async function printLabels(o) {
   return { pages: job.pages, labels: job.labelsTotal, engine, job }
 }
 
-// Fiche plate de l'application vers l'enregistrement d'un PrintDocument
+// Flat record of the application to the record of a PrintDocument
 export function toPrintRecord(r) {
   const values = {}
   for (const [k, v] of Object.entries(r || {})) if (k[0] !== '_') values[k] = v

@@ -1,19 +1,19 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
 
 /*
- * Chargeur des classes du plugin, limité à l'espace de noms LabelStudio\.
+ * Loader of the plugin classes, limited to the LabelStudio\ namespace.
  * LabelStudio\Print\Engine -> lib/Print/Engine.php
  */
 if (!defined('__LABELSTUDIO_AUTOLOAD__')) {

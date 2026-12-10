@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 
@@ -16,9 +16,9 @@ require_once dirname(__DIR__) . '/lib/Autoload.php';
 use LabelStudio\Plugin;
 
 /**
- * Fichiers statiques (CONTRAT.md § a) : /LsAssets/Get/<dir>/<file>, que
- * Providence lit comme le paramètre <dir>=<file>. Trois répertoires, liste
- * blanche de noms et d'extensions ; servis même si wkhtmltopdf manque.
+ * Static files (CONTRAT.md § a): /LsAssets/Get/<dir>/<file>, which
+ * Providence reads as the parameter <dir>=<file>. Three directories, allow
+ * list of names and extensions; served even if wkhtmltopdf is missing.
  */
 class LsAssetsController extends ActionController
 {
@@ -36,10 +36,10 @@ class LsAssetsController extends ActionController
 		'ttf' => 'font/ttf', 'woff2' => 'font/woff2',
 	];
 
-	/** Fichiers du répertoire print/ (qrcode.js est rangé dans print/vendor/). */
+	/** Files of the print/ directory (qrcode.js is stored in print/vendor/). */
 	private const PRINT_FILES = ['render.js' => 'render.js', 'print.css' => 'print.css', 'qrcode.js' => 'vendor/qrcode.js'];
 
-	/** Images du plugin servies aux pages de Providence (logo du bouton de l'inspecteur). */
+	/** Plugin images served to the Providence pages (logo of the inspector button). */
 	private const IMAGE_FILES = ['logo-labelstudio.png' => 'logo-labelstudio.png'];
 
 	public function Get(): void

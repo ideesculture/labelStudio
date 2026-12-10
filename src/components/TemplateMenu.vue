@@ -9,6 +9,7 @@ import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import SaveDialog from './SaveDialog.vue'
 import TemplatePicker from './TemplatePicker.vue'
+import { t } from '../lib/i18n'
 
 const open = ref(false)
 const dialog = ref(null) // 'save' | 'saveas' | 'rename' | 'open'
@@ -21,7 +22,7 @@ const writable = computed(() => canSaveInPlace.value)
 
 function close() { open.value = false }
 function confirmDiscard() {
-  return !dirty.value || confirm('Le modèle en cours contient des modifications non enregistrées. Continuer quand même ?')
+  return !dirty.value || confirm(t('The current template has unsaved changes. Continue anyway?'))
 }
 
 async function save() {
@@ -49,25 +50,25 @@ async function duplicate() {
   const copy = JSON.parse(JSON.stringify(T.value))
   copy.id = null
   copy.scope = null
-  copy.name = uniqueName(`${T.value.name} (copie)`)
+  copy.name = uniqueName(t('{name} (copy)', { name: T.value.name }))
   openTemplate(copy, { asNew: true })
   dialog.value = 'saveas'
 }
 async function remove() {
   close()
   if (!T.value.id || !canWrite(T.value.scope)) return
-  if (!confirm(`Supprimer définitivement le modèle « ${T.value.name} » ?`)) return
+  if (!confirm(t('Permanently delete the template “{name}”?', { name: T.value.name }))) return
   await removeFromLibrary(T.value.id)
   T.value.id = null
   T.value.scope = null
-  toast('Modèle supprimé de la bibliothèque (il reste ouvert, non enregistré)')
+  toast(t('Template deleted from the library (it stays open, unsaved)'))
 }
 function openDialog() { close(); dialog.value = 'open' }
 function onPick(tpl) {
   if (!confirmDiscard()) return
   openTemplate(tpl, { asNew: tpl.scope === 'file' })
   dialog.value = null
-  toast(`Modèle « ${tpl.name} » ouvert`)
+  toast(t('Template “{name}” opened', { name: tpl.name }))
 }
 function onNew() {
   close()
@@ -96,45 +97,45 @@ defineExpose({ onKey })
 
 <template>
   <div class="tmenu" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
-    <button class="tbtn" :class="{ on: open }" title="Modèle : ouvrir, enregistrer, renommer…" @click="open = !open">
+    <button class="tbtn" :class="{ on: open }" :title="t('Template: open, save, rename…')" @click="open = !open">
       <Icon name="folder" :size="15" />
       <span class="tn">{{ T.name }}</span>
       <span v-if="scopeInfo" class="sb" :class="'b-' + T.scope">{{ scopeInfo.badge }}</span>
-      <span v-if="dirty" class="dot" title="Modifications non enregistrées"></span>
+      <span v-if="dirty" class="dot" :title="t('Unsaved changes')"></span>
       <Icon name="chevronDown" :size="13" />
     </button>
     <div v-if="open" class="menu" tabindex="-1">
-      <button @click="save"><Icon name="save" :size="15" />Enregistrer<span class="k">Ctrl S</span></button>
-      <button @click="saveAsDialog"><Icon name="copy" :size="15" />Enregistrer sous…<span class="k">Maj Ctrl S</span></button>
-      <button @click="renameDialog"><Icon name="edit" :size="15" />Renommer…</button>
-      <button @click="duplicate"><Icon name="copy" :size="15" />Dupliquer dans mes modèles…</button>
-      <button :disabled="!writable" @click="remove"><Icon name="trash" :size="15" />Supprimer de la bibliothèque</button>
+      <button @click="save"><Icon name="save" :size="15" />{{ t('Save') }}<span class="k">Ctrl S</span></button>
+      <button @click="saveAsDialog"><Icon name="copy" :size="15" />{{ t('Save as…') }}<span class="k">{{ t('Shift Ctrl S') }}</span></button>
+      <button @click="renameDialog"><Icon name="edit" :size="15" />{{ t('Rename…') }}</button>
+      <button @click="duplicate"><Icon name="copy" :size="15" />{{ t('Duplicate into my templates…') }}</button>
+      <button :disabled="!writable" @click="remove"><Icon name="trash" :size="15" />{{ t('Delete from the library') }}</button>
       <hr />
-      <button @click="openDialog"><Icon name="folder" :size="15" />Ouvrir un modèle…</button>
-      <button @click="onNew"><Icon name="fileNew" :size="15" />Nouveau modèle</button>
+      <button @click="openDialog"><Icon name="folder" :size="15" />{{ t('Open a template…') }}</button>
+      <button @click="onNew"><Icon name="fileNew" :size="15" />{{ t('New template') }}</button>
       <hr />
-      <button @click="close(); fileInput.click()"><Icon name="upload" :size="15" />Charger un fichier JSON…</button>
-      <button @click="close(); exportTemplate()"><Icon name="download" :size="15" />Exporter en fichier JSON</button>
+      <button @click="close(); fileInput.click()"><Icon name="upload" :size="15" />{{ t('Load a JSON file…') }}</button>
+      <button @click="close(); exportTemplate()"><Icon name="download" :size="15" />{{ t('Export as a JSON file') }}</button>
       <p v-if="T.scope && !writable && T.scope !== 'file'" class="mnote">
-        Modèle partagé en lecture seule : « Enregistrer » créera une copie dans vos modèles.
+        {{ t('Read-only shared template: “Save” will create a copy in your templates.') }}
       </p>
     </div>
     <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onFile" />
 
     <SaveDialog v-if="dialog === 'save' || dialog === 'saveas'" :name="dialog === 'save' && !T.id ? T.name : (T.scope && !writable ? uniqueName(T.name) : T.name)"
-      :title="dialog === 'save' ? 'Enregistrer le modèle' : 'Enregistrer sous…'" @save="doSave" @close="dialog = null" />
+      :title="dialog === 'save' ? t('Save template') : t('Save as…')" @save="doSave" @close="dialog = null" />
 
-    <Modal v-if="dialog === 'rename'" title="Renommer le modèle" @close="dialog = null">
+    <Modal v-if="dialog === 'rename'" :title="t('Rename template')" @close="dialog = null">
       <input v-model="renameText" class="input" style="height:34px;font-size:13px" autofocus @keydown.enter="doRename" />
-      <p v-if="T.scope && !writable" class="hint" style="margin-top:8px">Ce modèle partagé n'est pas modifiable : le nouveau nom s'appliquera à votre copie lors de l'enregistrement.</p>
+      <p v-if="T.scope && !writable" class="hint" style="margin-top:8px">{{ t('This shared template cannot be edited: the new name will apply to your copy when you save.') }}</p>
       <template #footer>
-        <button class="btn ghost" @click="dialog = null">Annuler</button>
-        <button class="btn primary" @click="doRename">Renommer</button>
+        <button class="btn ghost" @click="dialog = null">{{ t('Cancel') }}</button>
+        <button class="btn primary" @click="doRename">{{ t('Rename') }}</button>
       </template>
     </Modal>
 
-    <Modal v-if="dialog === 'open'" title="Ouvrir un modèle" wide @close="dialog = null">
-      <TemplatePicker :record="records[0]" :selected-id="T.id" pick-label="Ouvrir" @pick="onPick" @create="onNew" />
+    <Modal v-if="dialog === 'open'" :title="t('Open a template')" wide @close="dialog = null">
+      <TemplatePicker :record="records[0]" :selected-id="T.id" :pick-label="t('Open')" @pick="onPick" @create="onNew" />
     </Modal>
   </div>
 </template>

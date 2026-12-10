@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { session } from '../lib/library'
 import { apiMode } from '../lib/api'
 import { ctx, setContext } from '../router'
+import { t } from '../lib/i18n'
 import Icon from './Icon.vue'
 import Check from './Check.vue'
 import Segmented from './Segmented.vue'
@@ -10,21 +11,21 @@ import Segmented from './Segmented.vue'
 // Demo-only controls: simulated origin of the selection and administrator role
 const open = ref(false)
 const ORIGINS = [
-  { value: 'set', label: 'Ensemble' },
-  { value: 'search', label: 'Recherche' },
+  { value: 'set', label: t('Set') },
+  { value: 'search', label: t('Search') },
 ]
 </script>
 
 <template>
   <div v-if="!apiMode" class="demo" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
-    <button class="dbtn" :class="{ on: open, admin: session.admin }" title="Réglages de démonstration" @click="open = !open">
-      <Icon name="flask" :size="14" />Démo<span v-if="session.admin" class="adm">admin</span>
+    <button class="dbtn" :class="{ on: open, admin: session.admin }" :title="t('Demo settings')" @click="open = !open">
+      <Icon name="flask" :size="14" />{{ t('Demo') }}<span v-if="session.admin" class="adm">{{ t('admin') }}</span>
     </button>
     <div v-if="open" class="pop" tabindex="-1">
-      <div class="ph">Simulation (démonstration)</div>
-      <div class="row2"><span>Arrivée depuis</span><Segmented :model-value="ctx.from" :options="ORIGINS" @update:model-value="setContext" /></div>
-      <Check v-model="session.admin">Je suis administratrice</Check>
-      <p class="hint">L'administratrice peut enregistrer, renommer ou supprimer les modèles partagés (région, national).</p>
+      <div class="ph">{{ t('Simulation (demo)') }}</div>
+      <div class="row2"><span>{{ t('Coming from') }}</span><Segmented :model-value="ctx.from" :options="ORIGINS" @update:model-value="setContext" /></div>
+      <Check v-model="session.admin">{{ t('I am an administrator') }}</Check>
+      <p class="hint">{{ t('The administrator can save, rename or delete shared templates (region, national).') }}</p>
     </div>
   </div>
 </template>

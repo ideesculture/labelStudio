@@ -15,7 +15,7 @@ const forced = new URLSearchParams(location.search).get('appareil')
 const cookie = readCookie('comodo_appareil')
 
 function initial() {
-  if (forced === 'tablette' || forced === 'ordinateur') return { tablet: forced === 'tablette', source: 'paramètre' }
+  if (forced === 'tablette' || forced === 'ordinateur') return { tablet: forced === 'tablette', source: 'parameter' }
   if (cookie === 'tablette' || cookie === 'ordinateur') return { tablet: cookie === 'tablette', source: 'cookie' }
   if (TABLET_MODEL.test(navigator.userAgent)) return { tablet: true, source: 'user-agent' }
   return { tablet: false, source: null }

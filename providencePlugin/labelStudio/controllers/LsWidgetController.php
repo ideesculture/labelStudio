@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 
@@ -18,17 +18,17 @@ use LabelStudio\Launcher;
 use LabelStudio\WidgetWrapper;
 
 /**
- * Bloc « Étiquettes » de la colonne de gauche des résultats (CONTRAT.md
- * § g.2). Appelé par AppNavigation::getHTMLWidgets() à la place du handler
- * d'origine, que Block() rend d'abord, à l'identique. Ce contrôleur n'est
- * pas une page : appelé par une adresse, il répond 404.
+ * "Labels" block of the left column of the results (CONTRAT.md § g.2).
+ * Called by AppNavigation::getHTMLWidgets() instead of the original handler,
+ * which Block() renders first, unchanged. This controller is not a page:
+ * when called through a URL, it answers 404.
  */
 class LsWidgetController extends ActionController
 {
 	public function Block($params = null)
 	{
 		if (!WidgetWrapper::isActive()) {
-			// appel direct par /index.php/labelStudio/LsWidget/Block
+			// direct call through /index.php/labelStudio/LsWidget/Block
 			$this->request->isDownload(true);
 			$this->response->setHTTPResponseCode(404, 'Not Found');
 			$this->response->addHeader('Content-Type', 'text/plain; charset=utf-8', true);
@@ -52,7 +52,7 @@ class LsWidgetController extends ActionController
 			$token = ($count > 0 && function_exists('caGenerateCSRFToken')) ? (string)caGenerateCSRFToken($this->request) : '';
 			return $original . Launcher::resultsBlock($table, $count, $findType, Launcher::currentPath(), $token);
 		} catch (\Throwable $e) {
-			EventLog::err('hook.error', 'Erreur dans le bloc des résultats', ['hook' => 'hookRenderWidgets', 'error' => $e->getMessage()]);
+			EventLog::err('hook.error', 'Error in the results block', ['hook' => 'hookRenderWidgets', 'error' => $e->getMessage()]);
 			return $original;
 		}
 	}
@@ -67,9 +67,9 @@ class LsWidgetController extends ActionController
 	}
 
 	/**
-	 * Rend le widget d'origine comme AppNavigation::getHTMLWidgets() :
-	 * inclusion du contrôleur, instanciation, appel de l'action avec les
-	 * mêmes paramètres, erreurs du contrôleur rendues telles quelles.
+	 * Renders the original widget the way AppNavigation::getHTMLWidgets() does:
+	 * controller included, instantiated, action called with the same
+	 * parameters, controller errors returned as they are.
 	 * @param array<string, mixed>|null $handler @param array<string, mixed> $params
 	 */
 	private function renderOriginal(?array $handler, array $params): string
@@ -85,7 +85,7 @@ class LsWidgetController extends ActionController
 			$file = \Configuration::load()->get('application_plugins') . '/' . $module . '/controllers/' . $classname . '.php';
 		}
 		if (!class_exists($classname, false) && !(is_file($file) && include_once($file))) {
-			EventLog::err('hook.error', 'Widget d\'origine introuvable', ['hook' => 'hookRenderWidgets', 'controller' => $classname]);
+			EventLog::err('hook.error', 'Original widget not found', ['hook' => 'hookRenderWidgets', 'controller' => $classname]);
 			return '';
 		}
 		$controller = new $classname($this->request, $this->response, $this->request->config->get('views_directory') . '/' . $module);

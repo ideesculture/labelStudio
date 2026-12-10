@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,13 +15,13 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Champs par défaut repris du labelMaker de l'instance (Q-L2-2, décision de
- * GM du 09/12). Lecture seule du plugin voisin app/plugins/labelMaker :
- *  - conf/labelMaker.conf : <table>.available_bundles (code, titre,
- *    display_template) ;
- *  - layouts/* : gabarits data-template des blocs de chaque format, table
- *    déduite comme au lot L7 (CONTRAT.md § j.3).
- * Sans labelMaker, rien n'est rendu et le catalogue reste celui de § e.6.
+ * Default fields taken from the labelMaker of the instance (Q-L2-2, decision of
+ * GM, 09/12). Read-only access to the neighbouring plugin app/plugins/labelMaker:
+ *  - conf/labelMaker.conf: <table>.available_bundles (code, titre,
+ *    display_template);
+ *  - layouts/*: data-template display templates of the blocks of each layout, table
+ *    deduced as in lot L7 (CONTRAT.md § j.3).
+ * Without labelMaker, nothing is returned and the catalogue stays that of § e.6.
  */
 final class LabelMakerDefaults
 {
@@ -40,8 +40,8 @@ final class LabelMakerDefaults
 	}
 
 	/**
-	 * Champs labelMaker d'une table, dans l'ordre de labelMaker.conf puis des
-	 * formats : {label, kind, bundle|template, keyHint, origin}.
+	 * labelMaker fields of a table, in the order of labelMaker.conf then of the
+	 * layouts: {label, kind, bundle|template, keyHint, origin}.
 	 * @return list<array<string, mixed>>
 	 */
 	public static function fieldsFor(string $table): array
@@ -88,7 +88,7 @@ final class LabelMakerDefaults
 					}
 				}
 			}
-			// 2. formats (layouts)
+			// 2. layouts
 			foreach ((array)glob($dir . '/layouts/*') as $file) {
 				if (!is_file($file) || filesize($file) > 5 * 1024 * 1024) {
 					continue;
@@ -112,14 +112,14 @@ final class LabelMakerDefaults
 				}
 			}
 		} catch (\Throwable $e) {
-			EventLog::err('labelmaker.read', 'Lecture du paramétrage labelMaker impossible', ['error' => $e->getMessage()]);
+			EventLog::err('labelmaker.read', 'Unable to read the labelMaker configuration', ['error' => $e->getMessage()]);
 			return [];
 		}
 		return $out;
 	}
 
 	/**
-	 * Blocs à gabarit d'un format labelMaker (CONTRAT.md § j.2) :
+	 * Display-template blocks of a labelMaker layout (CONTRAT.md § j.2):
 	 * {template, label, id}. @return list<array{template: string, label: string, id: string}>
 	 */
 	public static function layoutBlocks(string $raw): array
@@ -136,7 +136,7 @@ final class LabelMakerDefaults
 			return [];
 		}
 		$blocks = [];
-		// balise ouvrante dont les attributs peuvent contenir « > » entre guillemets
+		// opening tag whose attributes may contain ">" between quotes
 		if (!preg_match_all('/<div\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>(.*?)(?=<div\b|<\/div>)/s', $content, $mm, PREG_SET_ORDER)) {
 			return [];
 		}
@@ -159,7 +159,7 @@ final class LabelMakerDefaults
 		return $blocks;
 	}
 
-	/** Libellé d'un élément de métadonnées, ou son code. */
+	/** Label of a metadata element, or its code. */
 	private static function elementLabel(string $code): string
 	{
 		try {
@@ -170,12 +170,12 @@ final class LabelMakerDefaults
 				}
 			}
 		} catch (\Throwable $e) {
-			// code brut
+			// raw code
 		}
 		return $code;
 	}
 
-	/** Table d'un format, règle de § j.3 (D14). @param list<string> $templates */
+	/** Table of a layout, rule of § j.3 (D14). @param list<string> $templates */
 	public static function rootTable(array $templates): string
 	{
 		$direct = [];

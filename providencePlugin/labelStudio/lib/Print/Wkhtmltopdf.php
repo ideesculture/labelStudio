@@ -1,39 +1,40 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
 
 namespace LabelStudio\Print;
 
+use LabelStudio\I18n;
 use LabelStudio\Plugin;
 
 /**
- * Seul appel à wkhtmltopdf du plugin (CONTRAT.md § i.4).
+ * The only call to wkhtmltopdf in the plugin (CONTRAT.md § i.4).
  *
- * proc_open avec un tableau d'arguments (aucun interpréteur de commandes),
- * environnement réduit, accès aux seuls fichiers des polices et du dossier du
- * travail, relais réseau fermé, délai avec SIGTERM puis SIGKILL, contrôle de
- * la sortie (code, LSOK, %PDF-, nombre de pages).
+ * proc_open with an array of arguments (no shell),
+ * reduced environment, access limited to the font files and to the job
+ * directory, network proxy closed, timeout with SIGTERM then SIGKILL, check of
+ * the output (exit code, LSOK, %PDF-, number of pages).
  */
 final class Wkhtmltopdf
 {
-	/** Délai de lecture de la version. */
+	/** Timeout for reading the version. */
 	public const VERSION_TIMEOUT = 2;
 
-	/** Derniers caractères du canal d'erreur gardés pour le journal. */
+	/** Last characters of the error stream kept for the event log. */
 	public const STDERR_TAIL = 2000;
 
 	/**
-	 * Lit « wkhtmltopdf X.Y.Z[.W] (with patched qt) ».
+	 * Reads "wkhtmltopdf X.Y.Z[.W] (with patched qt)".
 	 * @return array{version: ?string, patchedQt: bool, raw: string}
 	 */
 	public static function version(string $binary): array
@@ -48,7 +49,7 @@ final class Wkhtmltopdf
 	}
 
 	/**
-	 * Arguments de § i.4, dans cet ordre.
+	 * Arguments of § i.4, in this order.
 	 * @return list<string>
 	 */
 	public static function arguments(string $binary, float $pageWidthMm, float $pageHeightMm, string $title, string $jobDir): array
@@ -74,7 +75,7 @@ final class Wkhtmltopdf
 	}
 
 	/**
-	 * Produit $jobDir/document.pdf à partir de $jobDir/document.html.
+	 * Produces $jobDir/document.pdf from $jobDir/document.html.
 	 *
 	 * @param callable(int $page, int $pages, int $pid): void|null $onProgress
 	 * @param callable(): bool|null $shouldCancel
@@ -117,33 +118,33 @@ final class Wkhtmltopdf
 		];
 		if ($r['cancelled']) {
 			$out['errorCode'] = 'CANCELLED';
-			$out['message'] = 'Travail annulé.';
+			$out['message'] = I18n::t('print.error.cancelled');
 			return $out;
 		}
 		if ($r['timedOut']) {
 			$out['errorCode'] = 'ENGINE_TIMEOUT';
-			$out['message'] = "Délai de génération du PDF dépassé ({$timeoutSeconds} s).";
+			$out['message'] = I18n::t('print.error.timeout', ['seconds' => $timeoutSeconds]);
 			return $out;
 		}
 		if (preg_match('/LSERR:([A-Z0-9_]+):([^\r\n]*)/', $stderr, $m)) {
 			$out['errorCode'] = 'ENGINE_RENDER_ERROR';
 			$out['renderCode'] = $m[1];
-			$out['message'] = 'Erreur du moteur de rendu : ' . $m[1];
+			$out['message'] = I18n::t('print.error.render', ['code' => $m[1]]);
 			return $out;
 		}
 		if ($r['exitCode'] !== 0) {
 			if (preg_match('/(ConnectionRefused|HostNotFound|ProtocolUnknown|ContentNotFound|ContentAccessDenied|ContentOperationNotPermitted|Blocked access|Failed loading|Failed to load|Network Error|ProxyConnection)/i', $stderr)) {
 				$out['errorCode'] = 'ENGINE_RESOURCE_BLOCKED';
-				$out['message'] = 'Le document demande une ressource interdite (réseau ou fichier).';
+				$out['message'] = I18n::t('print.error.resource_blocked');
 			} else {
 				$out['errorCode'] = 'ENGINE_FAILED';
-				$out['message'] = 'wkhtmltopdf a échoué (code ' . $r['exitCode'] . ').';
+				$out['message'] = I18n::t('print.error.engine_failed', ['code' => $r['exitCode']]);
 			}
 			return $out;
 		}
 		if (!preg_match_all('/LSOK:(\d+):(\d+)/', $stderr, $mm, PREG_SET_ORDER)) {
 			$out['errorCode'] = 'ENGINE_FAILED';
-			$out['message'] = "Le moteur de rendu n'a pas confirmé le rendu (LSOK absent).";
+			$out['message'] = I18n::t('print.error.no_confirmation');
 			return $out;
 		}
 		$last = end($mm);
@@ -153,13 +154,13 @@ final class Wkhtmltopdf
 		$size = is_file($pdf) ? (int)filesize($pdf) : 0;
 		if ($size === 0 || $head !== '%PDF-') {
 			$out['errorCode'] = 'ENGINE_FAILED';
-			$out['message'] = 'Fichier PDF absent ou invalide.';
+			$out['message'] = I18n::t('print.error.pdf_invalid');
 			return $out;
 		}
 		$pdfPages = self::countPdfPages($pdf);
 		if ($lsPages !== $pdfPages || ($totalPages > 0 && $totalPages !== $pdfPages)) {
 			$out['errorCode'] = 'ENGINE_OUTPUT_MISMATCH';
-			$out['message'] = "Nombre de pages incohérent (rendu {$lsPages}, PDF {$pdfPages}, wkhtmltopdf {$totalPages}).";
+			$out['message'] = I18n::t('print.error.page_mismatch', ['rendered' => $lsPages, 'pdf' => $pdfPages, 'engine' => $totalPages]);
 			$out['pages'] = $pdfPages;
 			return $out;
 		}
@@ -169,7 +170,7 @@ final class Wkhtmltopdf
 		return $out;
 	}
 
-	/** Nombre d'objets /Type /Page d'un PDF (wkhtmltopdf n'emploie pas de flux d'objets). */
+	/** Number of /Type /Page objects of a PDF (wkhtmltopdf does not use object streams). */
 	public static function countPdfPages(string $file): int
 	{
 		$data = (string)file_get_contents($file);
@@ -177,7 +178,7 @@ final class Wkhtmltopdf
 	}
 
 	/**
-	 * Lance un programme sans interpréteur de commandes, avec délai.
+	 * Runs a program without a shell, with a timeout.
 	 * @param list<string> $args
 	 * @return array{exitCode: int, stdout: string, stderr: string, timedOut: bool, cancelled: bool, durationMs: int, pid: int}
 	 */
@@ -186,13 +187,13 @@ final class Wkhtmltopdf
 		$t0 = microtime(true);
 		$result = ['exitCode' => -1, 'stdout' => '', 'stderr' => '', 'timedOut' => false, 'cancelled' => false, 'durationMs' => 0, 'pid' => 0];
 		if (!function_exists('proc_open')) {
-			$result['stderr'] = 'proc_open indisponible';
+			$result['stderr'] = 'proc_open unavailable';
 			return $result;
 		}
 		$env = ['PATH' => '/usr/bin:/bin', 'LANG' => 'C.UTF-8', 'HOME' => $cwd, 'TMPDIR' => $cwd];
 		$proc = @proc_open($args, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $cwd, $env);
 		if (!is_resource($proc)) {
-			$result['stderr'] = 'lancement impossible';
+			$result['stderr'] = 'unable to start the process';
 			return $result;
 		}
 		fclose($pipes[0]);
@@ -250,7 +251,7 @@ final class Wkhtmltopdf
 		return $result;
 	}
 
-	/** SIGTERM, puis SIGKILL après 5 s. @param resource $proc */
+	/** SIGTERM, then SIGKILL after 5 s. @param resource $proc */
 	private static function terminate($proc): void
 	{
 		proc_terminate($proc, 15);

@@ -1,4 +1,6 @@
 // Fictional field catalogue and sample records (archaeology / container labelling).
+// The demo groups and records stay in French on purpose; only the “Other” group is real interface text.
+import { t, intlLocale } from '../lib/i18n.js'
 
 export const GROUPS = [
   {
@@ -49,14 +51,14 @@ export const GROUPS = [
     ],
   },
   {
-    id: 'au', label: 'Autres', icon: 'shapes',
+    id: 'au', label: t('Other'), icon: 'shapes',
     fields: [
-      { key: 'today', label: 'Date du jour', kind: 'date' },
-      { key: 'free', label: 'Texte libre', kind: 'free' },
-      { key: 'barcode', label: 'Code-barres', kind: 'barcode' },
-      { key: 'qr', label: 'QR code', kind: 'qr' },
-      { key: 'line', label: 'Ligne', kind: 'line' },
-      { key: 'rect', label: 'Rectangle', kind: 'rect' },
+      { key: 'today', label: t('Today’s date'), kind: 'date' },
+      { key: 'free', label: t('Free text'), kind: 'free' },
+      { key: 'barcode', label: t('Barcode'), kind: 'barcode' },
+      { key: 'qr', label: t('QR code'), kind: 'qr' },
+      { key: 'line', label: t('Line'), kind: 'line' },
+      { key: 'rect', label: t('Rectangle'), kind: 'rect' },
     ],
   },
 ]
@@ -109,14 +111,14 @@ export const RECORDS = [
   makeRecord({ oa: '199842', inrap: 'D138210', nom: 'Bois de la Chaussée', commune: 'Vannes', dept: '56', region: 'Bretagne', annee: '2026', resp: 'Erwan Kervella', type: 'Fouille préventive', code: 'BAM', num: 5, total: 16, ctType: 'BAC-600x400x220', matiere: 'Polypropylène', classe: 'Classe 1 — stable', poids: '18,9 kg', volume: '0,053 m³', inv: '199842-3120-005', ue: 'US 3120', cat: 'Terre cuite architecturale', datation: 'Antiquité tardive', nr: '96 restes', desc: 'Tegulae et imbrices, une estampille partielle.', centre: 'CRA Cesson-Sévigné', epi: 6, travee: 'E', tablette: 5 }),
 ]
 
-// Titre d'une fiche d'aperçu : titre de la fiche réelle (plugin), sinon champs de la démonstration
+// Title of a preview record: title of the real record (plugin), otherwise fields of the demo
 export const recordTitle = (r) => {
-  if (r && (r._title || r._id != null)) return r._title || `n° ${r._id}`
-  return r && r.ct_id ? `${r.ct_id} — ${r.mo_categorie}` : 'aucune fiche'
+  if (r && (r._title || r._id != null)) return r._title || t('no. {id}', { id: r._id })
+  return r && r.ct_id ? `${r.ct_id} — ${r.mo_categorie}` : t('no record')
 }
 
 export function todayFr() {
-  return new Date().toLocaleDateString('fr-FR')
+  return new Date().toLocaleDateString(intlLocale)
 }
 
 export function fieldLabel(key) {
@@ -126,6 +128,6 @@ export function fieldLabel(key) {
 // Sample value of a field for a given record (used by the palette and the renderer)
 export function sampleValue(key, record) {
   if (key === 'today') return todayFr()
-  if (key === 'free') return 'Texte saisi'
+  if (key === 'free') return t('Entered text')
   return record?.[key] ?? ''
 }

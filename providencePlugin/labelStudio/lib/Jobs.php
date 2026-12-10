@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -20,16 +20,16 @@ use LabelStudio\Print\SheetGrid;
 use LabelStudio\Print\Wkhtmltopdf;
 
 /**
- * File de travaux PDF propre au plugin (CONTRAT.md § i.8), table
- * labelstudio_jobs. Aucune écriture dans ca_task_queue (E3), aucun cron
- * requis.
+ * PDF job queue specific to the plugin (CONTRAT.md § i.8), table
+ * labelstudio_jobs. Nothing is written to ca_task_queue (E3), no cron
+ * required.
  *
- * La demande enregistrée (colonne request, JSON) contient : template
- * (instantané), sheet (planche effective), ids (dans l'ordre), inputs,
- * today, table, context, set_id, device. Les valeurs des fiches sont lues
- * pendant la phase data par un fournisseur de données : celui du lot L2
- * (RecordData, mêmes règles que Records) ; à défaut, la clé records de la
- * demande (essais, bin/render-fixture.php).
+ * The stored request (request column, JSON) holds: template
+ * (snapshot), sheet (effective sheet), ids (in order), inputs,
+ * today, table, context, set_id, device. Record values are read
+ * during the data phase by a data provider: the one of lot L2
+ * (RecordData, same rules as Records); failing that, the records key of the
+ * request (tests, bin/render-fixture.php).
  */
 final class Jobs
 {
@@ -39,8 +39,8 @@ final class Jobs
 	public const PREVIEW_RETENTION = 3600;
 
 	/**
-	 * Fournisseur de données : fn(int $tableNum, list<int> $ids, array $template, int $userId, array $request): list<array{id:int,type:?string,values:array<string,string>}>
-	 * À défaut, et si la demande porte des champs (fields), RecordData::forJob (lot L2).
+	 * Data provider: fn(int $tableNum, list<int> $ids, array $template, int $userId, array $request): list<array{id:int,type:?string,values:array<string,string>}>
+	 * Failing that, and if the request carries fields, RecordData::forJob (lot L2).
 	 * @var (callable(int, list<int>, array<string, mixed>): list<array<string, mixed>>)|null
 	 */
 	private static $dataProvider = null;
@@ -55,7 +55,7 @@ final class Jobs
 		return Schema::db();
 	}
 
-	/** Dossier d'un travail (0700), hors du répertoire du plugin. */
+	/** Directory of a job (0700), outside the plugin directory. */
 	public static function jobDir(string $jobKey): string
 	{
 		return Plugin::tempDir() . '/jobs/' . $jobKey;
@@ -67,8 +67,8 @@ final class Jobs
 	}
 
 	/**
-	 * Enregistre un travail en queued. Les contrôles (moteur, droits, modèle,
-	 * gabarits, quotas) sont faits avant, par l'appelant (POST Jobs).
+	 * Stores a job as queued. The checks (engine, rights, template,
+	 * display templates, quotas) are made beforehand, by the caller (POST Jobs).
 	 * @param array<string, mixed> $request
 	 */
 	public static function create(array $request, int $userId, ?int $templateId, string $templateName, int $tableNum, ?string $selKey, string $purpose): string
@@ -88,12 +88,12 @@ final class Jobs
 				$purpose === 'preview' ? min(1, $grid['pages']) : $grid['pages'], time()]
 		);
 		if (!$ok) {
-			throw new \RuntimeException('Enregistrement du travail impossible.');
+			throw new \RuntimeException('Unable to store the job.');
 		}
 		return $jobKey;
 	}
 
-	/** @return array<string, mixed>|null ligne brute */
+	/** @return array<string, mixed>|null raw row */
 	public static function row(string $jobKey): ?array
 	{
 		if (!preg_match('/^[0-9a-f]{32}$/', $jobKey)) {
@@ -127,7 +127,7 @@ final class Jobs
 		return ($res && $res->nextRow()) ? (int)$res->get('c') : 0;
 	}
 
-	/** Rang dans la file (1 = prochain), ou null. */
+	/** Position in the queue (1 = next), or null. */
 	public static function queuePosition(array $row): ?int
 	{
 		if (($row['status'] ?? '') !== 'queued') {
@@ -137,7 +137,7 @@ final class Jobs
 		return ($res && $res->nextRow()) ? (int)$res->get('c') + 1 : null;
 	}
 
-	/** Prise d'un travail (§ i.8, 2) : vrai si ce processus l'a obtenu. */
+	/** Claims a job (§ i.8, 2): true if this process got it. */
 	public static function claim(int $jobId): bool
 	{
 		if (self::runningCount() >= (int)Settings::get('maxConcurrentJobs')) {
@@ -152,7 +152,7 @@ final class Jobs
 		return $res && $res->nextRow() && (string)$res->get('status') === 'running' && (int)$res->get('worker_pid') === getmypid();
 	}
 
-	/** Traite les travaux en attente, dans l'ordre, tant que la limite le permet. */
+	/** Processes the queued jobs, in order, as long as the limit allows. */
 	public static function runQueue(int $max = 50): int
 	{
 		$n = 0;
@@ -172,8 +172,8 @@ final class Jobs
 	}
 
 	/**
-	 * Traite un travail déjà pris (status running).
-	 * Phase data (0 à 50 %) puis render (50 à 99 %), fichier final, journal.
+	 * Processes a job that has already been claimed (status running).
+	 * Data phase (0 to 50%) then render phase (50 to 99%), final file, event log.
 	 */
 	public static function process(int $jobId): void
 	{
@@ -193,20 +193,20 @@ final class Jobs
 			}
 			$request = json_decode((string)$row['request'], true);
 			if (!is_array($request) || !isset($request['template'], $request['sheet'])) {
-				self::fail($row, 'ENGINE_FAILED', 'Demande illisible.', $engine['version']);
+				self::fail($row, 'ENGINE_FAILED', I18n::t('jobs.error.request_unreadable'), $engine['version']);
 				return;
 			}
 			$template = (array)$request['template'];
 			$sheet = (array)$request['sheet'];
 			$preview = ($row['purpose'] === 'preview');
 
-			// phase data
+			// data phase
 			$memory = (string)Settings::get('jobMemoryLimit');
 			@ini_set('memory_limit', $memory);
 			$records = [];
 			$provider = self::$dataProvider;
 			if ($provider === null && isset($request['ids'], $request['fields'])) {
-				// lot L2 : mêmes règles que POST Records, avec les droits du demandeur
+				// lot L2: same rules as POST Records, with the rights of the requester
 				$provider = static fn (int $tableNum, array $ids, array $tpl, int $userId = 0, array $req = []): array => RecordData::forJob($tableNum, $ids, $userId, $req);
 			}
 			if ($provider !== null && isset($request['ids'])) {
@@ -227,10 +227,10 @@ final class Jobs
 				self::update($jobId, ['progress' => 50, 'heartbeat_on' => time()]);
 			}
 
-			// phase render
+			// render phase
 			self::update($jobId, ['phase' => 'render', 'engine_version' => $engine['version'], 'heartbeat_on' => time()]);
 			if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
-				throw new \RuntimeException('dossier du travail impossible à créer');
+				throw new \RuntimeException('unable to create the job directory');
 			}
 			$doc = Document::printDocument(
 				$template, $sheet, $records, (array)($request['inputs'] ?? []), (string)($request['today'] ?? date('d/m/Y')),
@@ -259,7 +259,7 @@ final class Jobs
 			}
 			$final = self::pdfPath($jobKey);
 			if (!@rename($r['pdf'], $final)) {
-				throw new \RuntimeException('déplacement du PDF impossible');
+				throw new \RuntimeException('unable to move the PDF');
 			}
 			@chmod($final, 0640);
 			$now = time();
@@ -270,7 +270,7 @@ final class Jobs
 				'heartbeat_on' => $now, 'expires_on' => $now + ($preview ? self::PREVIEW_RETENTION : 3600 * (int)Settings::get('pdfRetentionHours')),
 			]);
 			if (!$preview) {
-				EventLog::sys('print.server', sprintf('%s a imprimé %d étiquettes (%s, modèle « %s », %d pages)',
+				EventLog::sys('print.server', sprintf('%s printed %d labels (%s, template "%s", %d pages)',
 					self::userName((int)$row['user_id']), $r['labels'], self::tableName((int)$row['table_num']), $name, $r['pages']), [
 					'user_id' => (int)$row['user_id'], 'user' => self::userName((int)$row['user_id']),
 					'template_id' => $row['template_id'] !== null ? (int)$row['template_id'] : null, 'template' => $name,
@@ -283,7 +283,7 @@ final class Jobs
 				]);
 			}
 		} catch (\Throwable $e) {
-			self::fail($row, 'ENGINE_FAILED', 'Erreur pendant la génération du PDF.', null, $e->getMessage());
+			self::fail($row, 'ENGINE_FAILED', I18n::t('jobs.error.pdf_failed'), null, $e->getMessage());
 		} finally {
 			Engine::removeDir($dir);
 		}
@@ -312,7 +312,7 @@ final class Jobs
 				return (string)$u->get('user_name');
 			}
 		}
-		return 'utilisateur ' . $userId;
+		return 'user ' . $userId;
 	}
 
 	/** @param array<string, mixed> $row */
@@ -330,17 +330,17 @@ final class Jobs
 		if ($stderr) {
 			$data['stderr'] = substr($stderr, -Wkhtmltopdf::STDERR_TAIL);
 		}
-		EventLog::err('print.server.error', 'Échec d\'un travail PDF (' . $code . ')', $data);
+		EventLog::err('print.server.error', 'PDF job failed (' . $code . ')', $data);
 	}
 
 	/** @param array<string, mixed> $row */
 	private static function cancelled(array $row, int $labelsDone): void
 	{
 		self::update((int)$row['job_id'], ['status' => 'cancelled', 'finished_on' => time()]);
-		EventLog::sys('print.server.cancel', 'Travail PDF annulé', ['job' => $row['job_key'], 'labels_done' => $labelsDone]);
+		EventLog::sys('print.server.cancel', 'PDF job cancelled', ['job' => $row['job_key'], 'labels_done' => $labelsDone]);
 	}
 
-	/** Annulation par son créateur. */
+	/** Cancellation by its creator. */
 	public static function cancel(string $jobKey, int $userId): bool
 	{
 		$row = self::row($jobKey);
@@ -349,12 +349,12 @@ final class Jobs
 		}
 		self::update((int)$row['job_id'], ['status' => 'cancelled', 'finished_on' => time()]);
 		if ($row['status'] === 'queued') {
-			EventLog::sys('print.server.cancel', 'Travail PDF annulé', ['job' => $jobKey, 'labels_done' => 0]);
+			EventLog::sys('print.server.cancel', 'PDF job cancelled', ['job' => $jobKey, 'labels_done' => 0]);
 		}
 		return true;
 	}
 
-	/** Job d'openapi.yaml. @param array<string, mixed> $row @return array<string, mixed> */
+	/** Job of openapi.yaml. @param array<string, mixed> $row @return array<string, mixed> */
 	public static function toApi(array $row): array
 	{
 		$error = null;
@@ -384,14 +384,14 @@ final class Jobs
 	}
 
 	/**
-	 * Purges (§ c) et reprise des travaux bloqués (§ i.8, 6) : au début de
-	 * POST Jobs et POST Selection, et dans hookPeriodicTask.
+	 * Purges (§ c) and recovery of stalled jobs (§ i.8, 6): at the start of
+	 * POST Jobs and POST Selection, and in hookPeriodicTask.
 	 */
 	public static function housekeeping(): void
 	{
 		$db = self::db();
 		$now = time();
-		// fichiers expirés
+		// expired files
 		$res = $db->query("SELECT job_id, file_path FROM labelstudio_jobs WHERE status = 'done' AND expires_on IS NOT NULL AND expires_on < ?", [$now]);
 		while ($res && $res->nextRow()) {
 			$path = (string)$res->get('file_path');
@@ -403,7 +403,7 @@ final class Jobs
 		$retention = 3600 * (int)Settings::get('pdfRetentionHours');
 		$db->query("DELETE FROM labelstudio_jobs WHERE status IN ('expired','error','cancelled') AND created_on < ?", [$now - $retention]);
 		$db->query('DELETE FROM labelstudio_selections WHERE created_on < ?', [$now - 3600 * (int)Settings::get('selectionRetentionHours')]);
-		// travaux bloqués : running sans battement depuis 120 s
+		// stalled jobs: running without a heartbeat for 120 s
 		$res = $db->query("SELECT * FROM labelstudio_jobs WHERE status = 'running' AND heartbeat_on < ?", [$now - self::STALL_SECONDS]);
 		while ($res && $res->nextRow()) {
 			$row = $res->getRow();
@@ -415,7 +415,7 @@ final class Jobs
 			$request = json_decode((string)$row['request'], true);
 			$tries = (int)($request['_recoveries'] ?? 0) + 1;
 			if ($tries > self::MAX_RECOVERIES) {
-				self::fail($row, 'JOB_STALLED', 'Le travail est resté bloqué.', $row['engine_version'] !== null ? (string)$row['engine_version'] : null);
+				self::fail($row, 'JOB_STALLED', I18n::t('jobs.error.stalled'), $row['engine_version'] !== null ? (string)$row['engine_version'] : null);
 				continue;
 			}
 			$request['_recoveries'] = $tries;
@@ -427,8 +427,8 @@ final class Jobs
 	}
 
 	/**
-	 * Après la réponse 202 (§ i.8, 1) : libère le client, puis traite la file
-	 * dans le même processus.
+	 * After the 202 response (§ i.8, 1): releases the client, then processes the
+	 * queue in the same process.
 	 */
 	public static function continueInBackground(): void
 	{

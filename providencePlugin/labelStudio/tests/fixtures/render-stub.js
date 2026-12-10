@@ -1,19 +1,19 @@
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  *
- * Moteur de rendu minimal pour les essais du lot L1 (CONTRAT.md § i.5),
- * en attendant print/render.js (lot L4). Même point d'entrée run(doc) :
- * pages aux dimensions du papier, cadre de chaque étiquette et texte brut
- * des éléments, puis LSOK:<pages>:<étiquettes> et window.status.
- * ES5 seulement (QtWebKit de wkhtmltopdf).
+ * Minimal rendering engine for the tests of lot L1 (CONTRAT.md § i.5),
+ * until print/render.js (lot L4) is available. Same entry point run(doc):
+ * pages at the paper dimensions, frame of each label and raw text
+ * of the elements, then LSOK:<pages>:<labels> and window.status.
+ * ES5 only (QtWebKit of wkhtmltopdf).
  */
 var LabelStudioPrint = (function () {
   'use strict';

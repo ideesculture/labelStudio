@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,20 +15,20 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Valeurs des fiches par paquets de 1 000 au plus (CONTRAT.md § e.7), pour
- * POST Records et pour la phase data des travaux PDF.
+ * Record values in batches of at most 1,000 (CONTRAT.md § e.7), for
+ * POST Records and for the data phase of PDF jobs.
  *
- * Règles d'accès, appliquées à chaque paquet :
- *  - fiches : existantes, non supprimées, lisibles (caCanRead : restrictions
- *    de type et contrôle d'accès par fiche), sinon denied ou missing ;
- *  - champs : bundle lisible (getBundleAccessLevel), définition autorisée
- *    (§ e.6 : catalogue, modèle visible ou droit configure), sinon valeur
- *    vide et fieldErrors ;
- *  - fiches liées des champs du catalogue par défaut (fiches liées, parent,
- *    emplacement, éléments « autorité ») : évaluées par le plugin, qui ne
- *    garde que les fiches liées lisibles par l'utilisateur. Les gabarits
- *    libres (ajoutés par un titulaire du droit configure) sont évalués par
- *    caProcessTemplateForIDs, sans ce filtrage des fiches liées.
+ * Access rules, applied to every batch:
+ *  - records: existing, not deleted, readable (caCanRead: type restrictions
+ *    and item-level access control), otherwise denied or missing;
+ *  - fields: readable bundle (getBundleAccessLevel), authorised definition
+ *    (§ e.6: catalogue, visible template or configure right), otherwise empty
+ *    value and fieldErrors;
+ *  - related records of the default catalogue fields (related records, parent,
+ *    storage location, "authority" elements): evaluated by the plugin, which
+ *    only keeps the related records the user can read. Custom display
+ *    templates (added by a holder of the configure right) are evaluated by
+ *    caProcessTemplateForIDs, without this filtering of related records.
  */
 final class RecordData
 {
@@ -37,10 +37,10 @@ final class RecordData
 	public const DEFAULT_DELIMITER = '; ';
 
 	/**
-	 * Autorise les définitions de champs (§ e.6).
-	 * @param array<string, array<string, mixed>> $fields clé -> FieldDef
-	 * @param array<string, array<string, mixed>>|null $trusted définitions d'un modèle enregistré visible
-	 * @return array{0: array<string, array<string, mixed>>, 1: array<string, string>} [autorisés, fieldErrors]
+	 * Authorises field definitions (§ e.6).
+	 * @param array<string, array<string, mixed>> $fields key -> FieldDef
+	 * @param array<string, array<string, mixed>>|null $trusted definitions of a visible stored template
+	 * @return array{0: array<string, array<string, mixed>>, 1: array<string, string>} [authorised, fieldErrors]
 	 */
 	public static function authorize(\ca_users $user, string $table, array $fields, ?array $trusted = null): array
 	{
@@ -50,18 +50,18 @@ final class RecordData
 		foreach ($fields as $key => $def) {
 			$key = (string)$key;
 			if (!is_array($def) || FieldCatalog::signature($def) === null) {
-				$errors[$key] = 'Définition invalide.';
+				$errors[$key] = I18n::t('records.error.invalid_definition');
 				continue;
 			}
 			if (($def['kind'] ?? '') === 'bundle' && strpos((string)$def['bundle'], $table . '.') !== 0) {
-				$errors[$key] = 'Chemin d\'une autre table.';
+				$errors[$key] = I18n::t('records.error.other_table_path');
 				continue;
 			}
 			$allowed = $configure
 				|| FieldCatalog::isCatalogDefinition($table, $def)
 				|| ($trusted !== null && isset($trusted[$key]) && FieldCatalog::signature($trusted[$key]) === FieldCatalog::signature($def));
 			if (!$allowed) {
-				$errors[$key] = 'Gabarit non autorisé : absent du catalogue des champs.';
+				$errors[$key] = I18n::t('records.error.not_in_catalog');
 				continue;
 			}
 			if (($msg = FieldCatalog::freeTemplateRefusal($table, $def, $key)) !== null) {
@@ -70,7 +70,7 @@ final class RecordData
 				continue;
 			}
 			if (!FieldCatalog::userMayReadField($user, $table, ['key' => $key] + $def)) {
-				$errors[$key] = 'Champ non lisible avec vos droits.';
+				$errors[$key] = I18n::t('records.error.not_readable');
 				continue;
 			}
 			$ok[$key] = $def;
@@ -79,10 +79,10 @@ final class RecordData
 	}
 
 	/**
-	 * Valeurs d'un paquet de fiches, dans l'ordre demandé.
+	 * Values of a batch of records, in the requested order.
 	 * @param list<int> $ids
-	 * @param array<string, array<string, mixed>> $fields champs déjà autorisés
-	 * @param list<string>|null $restrictTypes codes de types admis (modèle restreint), null : tous
+	 * @param array<string, array<string, mixed>> $fields fields already authorised
+	 * @param list<string>|null $restrictTypes type codes allowed (restricted template), null: all
 	 * @return array{records: list<array<string, mixed>>, denied: list<int>, missing: list<int>, excluded: list<int>}
 	 */
 	public static function fetch(\ca_users $user, string $table, array $ids, array $fields, ?array $restrictTypes = null): array
@@ -124,10 +124,10 @@ final class RecordData
 	}
 
 	/**
-	 * Fournisseur de données de la file de travaux (Jobs, phase data) : les
-	 * droits sont ceux du demandeur, relus à chaque paquet ; les champs sont
-	 * ceux que POST Jobs a autorisés (clé fields de la demande) ; les fiches
-	 * d'un type hors de la restriction du modèle sont écartées.
+	 * Data provider of the job queue (Jobs, data phase): the rights are those
+	 * of the requester, read again for every batch; the fields are those that
+	 * POST Jobs authorised (fields key of the request); records whose type is
+	 * outside the restriction of the template are left out.
 	 * @param list<int> $ids
 	 * @param array<string, mixed> $request
 	 * @return list<array{id: int, type: string|null, values: array<string, string>}>
@@ -153,7 +153,7 @@ final class RecordData
 		return $out;
 	}
 
-	/** Libellé préféré et numéro, pour les listes. @param list<int> $ids @return array<int, string> */
+	/** Preferred label and identifier, for lists. @param list<int> $ids @return array<int, string> */
 	public static function titles(string $table, array $ids): array
 	{
 		$idno = FieldCatalog::idnoField($table);
@@ -166,9 +166,9 @@ final class RecordData
 	}
 
 	/**
-	 * @param list<int> $ids fiches lisibles
+	 * @param list<int> $ids readable records
 	 * @param array<string, array<string, mixed>> $fields
-	 * @return array<string, array<int, string>> clé -> id -> valeur
+	 * @return array<string, array<int, string>> key -> id -> value
 	 */
 	private static function evaluate(\ca_users $user, string $table, array $ids, array $fields): array
 	{
@@ -191,7 +191,7 @@ final class RecordData
 				continue;
 			}
 			if (($msg = FieldCatalog::freeTemplateRefusal($table, $def, $key)) !== null) {
-				// refus au rendu aussi (travaux créés avant un changement de réglage) : valeur vide
+				// refused at render time too (jobs created before a setting change): empty value
 				self::logAclRefusal($msg, $table, $key, $def);
 				foreach ($ids as $id) {
 					$out[$key][$id] = '';
@@ -207,21 +207,21 @@ final class RecordData
 		return $out;
 	}
 
-	/** @var array<string, true> refus déjà journalisés dans cette requête */
+	/** @var array<string, true> refusals already logged during this request */
 	private static array $loggedRefusals = [];
 
 	/**
-	 * Journal d'un refus dû au contrôle d'accès par fiche (une entrée par
-	 * table et champ et par requête). Les refus de Q-L2-1 ne sont pas journalisés.
+	 * Logs a refusal caused by item-level access control (one entry per
+	 * table and field and per request). Refusals of Q-L2-1 are not logged.
 	 * @param array<string, mixed> $def
 	 */
 	private static function logAclRefusal(string $msg, string $table, string $key, array $def): void
 	{
-		if (!str_starts_with($msg, FieldCatalog::ACL_REFUSAL_PREFIX) || isset(self::$loggedRefusals[$table . '/' . $key])) {
+		if (!str_starts_with($msg, FieldCatalog::aclRefusalPrefix()) || isset(self::$loggedRefusals[$table . '/' . $key])) {
 			return;
 		}
 		self::$loggedRefusals[$table . '/' . $key] = true;
-		EventLog::sys('acl.cross_table_refused', sprintf('Champ « %s » (%s) refusé : lecture d\'une autre table avec le contrôle d\'accès par fiche actif', $key, $table), [
+		EventLog::sys('acl.cross_table_refused', sprintf('Field "%s" (%s) refused: it reads another table while item-level access control is enabled', $key, $table), [
 			'table' => $table, 'key' => $key, 'tables' => FieldCatalog::foreignTables($table, (string)($def['template'] ?? '')),
 		]);
 	}
@@ -229,10 +229,10 @@ final class RecordData
 	/** @param list<int> $ids @return array<int, string> */
 	private static function processTemplate(string $tpl, string $table, array $ids, string $delimiter, bool $convert): array
 	{
-		// Une <unit relativeTo="<même table>"> (gabarits labelMaker) est évaluée par
-		// caProcessTemplateForIDs sur l'ensemble des fiches demandées : avec
-		// returnAsArray et indexWithIDs, le résultat revient vide ou fusionné.
-		// Évaluation fiche par fiche, comme getWithTemplate() dans labelMaker.
+		// A <unit relativeTo="<same table>"> (labelMaker display templates) is evaluated by
+		// caProcessTemplateForIDs over all the requested records: with
+		// returnAsArray and indexWithIDs, the result comes back empty or merged.
+		// Evaluated record by record, as getWithTemplate() does in labelMaker.
 		if (preg_match('/relativeTo\s*=\s*["\']' . preg_quote($table, '/') . '["\']/', $tpl)) {
 			$out = [];
 			foreach ($ids as $id) {
@@ -248,14 +248,14 @@ final class RecordData
 	}
 
 	/**
-	 * Évaluation contrôlée des champs qui lisent d'autres fiches. Rend null si
-	 * le champ n'en relève pas (évaluation ordinaire).
+	 * Access-checked evaluation of the fields that read other records. Returns
+	 * null if the field is not concerned (ordinary evaluation).
 	 * @param list<int> $ids
 	 * @return array<int, list<string>>|null
 	 */
 	private static function secureLists(\ca_users $user, string $table, string $key, array $def, array $ids): ?array
 	{
-		// éléments « autorité » (la valeur désigne une fiche d'une autre table)
+		// "authority" elements (the value points to a record of another table)
 		if ($def['kind'] === 'bundle') {
 			$parts = explode('.', (string)$def['bundle']);
 			if (count($parts) >= 2 && count($parts) <= 3) {
@@ -269,7 +269,7 @@ final class RecordData
 		}
 		$entry = FieldCatalog::defaultEntry($table, $key, $def);
 		if ($entry === null) {
-			return null; // gabarit libre (droit configure) : évaluation ordinaire
+			return null; // custom display template (configure right): ordinary evaluation
 		}
 		if (preg_match('/^t_(ca_[a-z_]+)_(preferred_labels|idno)$/', $key, $m)) {
 			$map = self::relatedIds($table, $m[1], $ids);
@@ -295,7 +295,7 @@ final class RecordData
 	}
 
 	/**
-	 * Fiches liées de $related pour chaque fiche, dans l'ordre des relations.
+	 * Related records of $related for each record, in relationship order.
 	 * @param list<int> $ids
 	 * @return array<int, list<int>>
 	 */
@@ -312,10 +312,10 @@ final class RecordData
 			[$colT, $colR] = $rel[$table][$related][0];
 			$rt = \Datamodel::getInstanceByTableName($related, true);
 			if ($colT !== $pk) {
-				// clé étrangère dans la table de la fiche (ex. ca_objects.lot_id)
+				// foreign key in the table of the record (e.g. ca_objects.lot_id)
 				$res = $db->query('SELECT ' . $pk . ' AS id, ' . $colT . ' AS r FROM ' . $table . ' WHERE ' . $pk . ' IN (' . $in . ') AND ' . $colT . ' IS NOT NULL');
 			} else {
-				// clé étrangère dans la table liée (ex. objets d'un lot)
+				// foreign key in the related table (e.g. objects of a lot)
 				$res = $db->query('SELECT ' . $colR . ' AS id, ' . $rt->primaryKey() . ' AS r FROM ' . $related . ' WHERE ' . $colR . ' IN (' . $in . ')'
 					. ($rt->hasField('deleted') ? ' AND deleted = 0' : '') . ' ORDER BY ' . $rt->primaryKey());
 			}
@@ -342,7 +342,7 @@ final class RecordData
 	}
 
 	/**
-	 * Libellés ou numéros des fiches liées lisibles par l'utilisateur.
+	 * Labels or identifiers of the related records the user can read.
 	 * @param array<int, list<int>> $map
 	 * @return array<int, list<string>>
 	 */
@@ -377,7 +377,7 @@ final class RecordData
 	}
 
 	/**
-	 * Valeurs d'un élément « autorité » : fiches désignées, filtrées par droits.
+	 * Values of an "authority" element: records pointed to, filtered by rights.
 	 * @param list<int> $ids
 	 * @return array<int, list<string>>
 	 */
@@ -400,8 +400,8 @@ final class RecordData
 	}
 
 	/**
-	 * Chemin des emplacements liés (racine exclue), sans les emplacements
-	 * illisibles (ni l'emplacement, ni ses ancêtres illisibles).
+	 * Path of the related storage locations (root excluded), without the
+	 * unreadable locations (neither the location itself nor its unreadable ancestors).
 	 * @param array<int, list<int>> $map
 	 * @return array<int, list<string>>
 	 */
@@ -417,7 +417,7 @@ final class RecordData
 			return [];
 		}
 		$db = Schema::db();
-		// ancêtres par remontée de parent_id (au plus 30 niveaux)
+		// ancestors, by walking up parent_id (at most 30 levels)
 		$parents = [];
 		$todo = array_keys($all);
 		for ($depth = 0; $todo && $depth < 30; $depth++) {
@@ -468,8 +468,8 @@ final class RecordData
 	}
 
 	/**
-	 * Texte brut : <br> en saut de ligne, balises retirées, entités décodées,
-	 * espaces superflus retirés, maxValues appliqué (§ e.7).
+	 * Plain text: <br> turned into a line break, tags removed, entities decoded,
+	 * superfluous whitespace removed, maxValues applied (§ e.7).
 	 */
 	public static function clean(string $v, ?string $delimiter, ?int $max): string
 	{

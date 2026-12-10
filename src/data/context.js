@@ -1,6 +1,6 @@
-// Contexte simulé pour la démonstration : l'écran d'impression est atteint depuis un ensemble ou une recherche.
-// Données entièrement fictives (data/catalog.js). Dans le plugin, le contexte vient de la sélection réelle
-// (lib/selection.js), et ce module est remplacé à la construction par data/context.greffon.js.
+// Simulated context for the demo: the print screen is reached from a set or from a search.
+// Entirely fictitious data (data/catalog.js), left in French. In the plugin, the context comes from the real
+// selection (lib/selection.js), and this module is replaced at build time by data/context.greffon.js.
 import { RECORDS } from './catalog.js'
 
 export const CONTEXTS = {

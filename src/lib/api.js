@@ -1,6 +1,7 @@
-// Client de l'API du plugin (CONTRAT.md § e, openapi.yaml). Actif seulement quand la page hôte du plugin
-// fournit window.LABELSTUDIO_BOOT ; sans elle, l'application tourne en démonstration (données simulées).
+// Client of the plugin API (CONTRAT.md § e, openapi.yaml). Active only when the plugin host page
+// provides window.LABELSTUDIO_BOOT; without it, the application runs as a demo (simulated data).
 import { postToParent } from './host'
+import { t } from './i18n'
 
 export const boot = typeof window !== 'undefined' ? window.LABELSTUDIO_BOOT || null : null
 export const apiMode = !!(boot && boot.apiBase)
@@ -20,11 +21,11 @@ function expired() {
     sessionExpired = true
     postToParent('session-expired')
   }
-  return new ApiError('SESSION_EXPIRED', 'Votre session CollectiveAccess a expiré : reconnectez-vous.', 401)
+  return new ApiError('SESSION_EXPIRED', t('Your CollectiveAccess session has expired: please log in again.'), 401)
 }
 
 async function call(method, action, { query = null, body = null } = {}) {
-  if (!apiMode) throw new ApiError('NOT_AVAILABLE', 'API du plugin indisponible (démonstration).')
+  if (!apiMode) throw new ApiError('NOT_AVAILABLE', t('Plugin API unavailable (demo).'))
   let url = boot.apiBase.replace(/\/$/, '') + '/' + action
   if (query) {
     const q = new URLSearchParams()
@@ -41,7 +42,7 @@ async function call(method, action, { query = null, body = null } = {}) {
   try {
     res = await fetch(url, { method, headers, credentials: 'same-origin', body: body === null ? undefined : JSON.stringify(body) })
   } catch (e) {
-    throw new ApiError('NETWORK', 'Le serveur ne répond pas.', 0)
+    throw new ApiError('NETWORK', t('The server is not responding.'), 0)
   }
   const type = res.headers.get('Content-Type') || ''
   if (!type.includes('application/json')) throw expired()
@@ -50,7 +51,7 @@ async function call(method, action, { query = null, body = null } = {}) {
   if (!json || json.ok !== true) {
     const e = (json && json.error) || {}
     if (e.code === 'SESSION_EXPIRED') throw expired()
-    throw new ApiError(e.code || 'INTERNAL', e.message || 'Erreur du serveur.', res.status, e.details || null)
+    throw new ApiError(e.code || 'INTERNAL', e.message || t('Server error.'), res.status, e.details || null)
   }
   return { data: json.data, meta: json.meta || null, status: res.status }
 }
@@ -60,7 +61,7 @@ export const api = {
   post: (action, body) => call('POST', action, { body: body || {} }),
 }
 
-/** Journalise une erreur du navigateur (sans bloquer). */
+/** Logs a browser error (without blocking). */
 export function logClientError(message, data = {}) {
   if (!apiMode) return
   api.post('Log', { event: 'client.error', data: { ...data, message: String(message).slice(0, 500) } }).catch(() => {})

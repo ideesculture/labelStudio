@@ -1,22 +1,22 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  *
- * Rendu PDF d'un modèle et d'un jeu de données fixe (CONTRAT.md § i.9),
- * par le vrai appel de wkhtmltopdf (mêmes options que les travaux).
+ * PDF rendering of a template and of a fixed data set (CONTRAT.md § i.9),
+ * through the real wkhtmltopdf call (same options as the jobs).
  *
- *   php bin/render-fixture.php <modèle.json> <données.json|nombre> <sortie.pdf> [wkhtmltopdf]
+ *   php bin/render-fixture.php <template.json> <data.json|number> <output.pdf> [wkhtmltopdf]
  *
- * données : tableau de {id, type, values} ; ou un nombre N de fiches générées
- * (valeur « <clé> N » pour chaque champ du modèle).
+ * data: array of {id, type, values}; or a number N of generated records
+ * (value "<key> N" for each field of the template).
  */
 declare(strict_types=1);
 
@@ -31,12 +31,12 @@ use LabelStudio\Print\SheetGrid;
 use LabelStudio\Print\Wkhtmltopdf;
 
 if ($argc < 4) {
-	fwrite(STDERR, "usage : php bin/render-fixture.php <modèle.json> <données.json|N> <sortie.pdf> [wkhtmltopdf]\n");
+	fwrite(STDERR, "usage: php bin/render-fixture.php <template.json> <data.json|N> <output.pdf> [wkhtmltopdf]\n");
 	exit(2);
 }
 $template = json_decode((string)file_get_contents($argv[1]), true);
 if (!is_array($template)) {
-	fwrite(STDERR, "modèle illisible\n");
+	fwrite(STDERR, "unreadable template\n");
 	exit(2);
 }
 if (ctype_digit($argv[2])) {
@@ -51,13 +51,13 @@ if (ctype_digit($argv[2])) {
 } else {
 	$records = json_decode((string)file_get_contents($argv[2]), true);
 	if (!is_array($records)) {
-		fwrite(STDERR, "données illisibles\n");
+		fwrite(STDERR, "unreadable data\n");
 		exit(2);
 	}
 }
 $binary = $argv[4] ?? '/usr/local/bin/wkhtmltopdf';
 if (!Engine::isValidCandidate($binary)) {
-	fwrite(STDERR, "wkhtmltopdf introuvable : $binary\n");
+	fwrite(STDERR, "wkhtmltopdf not found: $binary\n");
 	exit(2);
 }
 $sheet = $template['sheet'];
@@ -76,9 +76,9 @@ try {
 	if (!copy($r['pdf'], $argv[3])) {
 		exit(1);
 	}
-	printf("pages=%d (grille %d) etiquettes=%d (grille %d) papier=%sx%s mm duree=%d ms moteur=%s\n",
+	printf("pages=%d (grid %d) labels=%d (grid %d) paper=%sx%s mm duration=%d ms engine=%s\n",
 		$r['pages'], $grid['pages'], $r['labels'], $grid['labels'], $paper['w'], $paper['h'], $r['durationMs'],
-		Document::usesStub() ? 'bouchon' : 'render.js');
+		Document::usesStub() ? 'stub' : 'render.js');
 } finally {
 	Engine::removeDir($dir);
 }

@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onBeforeUnmount } from 'vue'
 import Icon from './Icon.vue'
+import { t } from '../lib/i18n'
 const props = defineProps({ title: String, wide: Boolean })
 const emit = defineEmits(['close'])
 const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); emit('close') } }
@@ -14,7 +15,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
       <div class="modal" :class="{ wide }" role="dialog" :aria-label="title">
         <header>
           <h2>{{ title }}</h2>
-          <button class="icon-btn" title="Fermer (Échap)" @click="emit('close')"><Icon name="x" /></button>
+          <button class="icon-btn" :title="t('Close (Esc)')" @click="emit('close')"><Icon name="x" /></button>
         </header>
         <div class="mbody scroll"><slot /></div>
         <footer v-if="$slots.footer"><slot name="footer" /></footer>

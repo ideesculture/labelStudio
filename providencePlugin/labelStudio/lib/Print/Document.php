@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -17,19 +17,19 @@ namespace LabelStudio\Print;
 use LabelStudio\Plugin;
 
 /**
- * Document d'impression HTML d'un PDF (CONTRAT.md § i.3).
+ * HTML print document of a PDF (CONTRAT.md § i.3).
  *
- * Le serveur ne met rien en page : il assemble les @font-face (file://),
- * print/print.css, print/vendor/qrcode.js, print/render.js (lot L4) et le
- * PrintDocument, puis appelle LabelStudioPrint.run(). Tant que render.js
- * n'est pas livré, tests/fixtures/render-stub.js le remplace.
+ * The server lays nothing out: it assembles the @font-face rules (file://),
+ * print/print.css, print/vendor/qrcode.js, print/render.js (lot L4) and the
+ * PrintDocument, then calls LabelStudioPrint.run(). As long as render.js
+ * is not shipped, tests/fixtures/render-stub.js replaces it.
  */
 final class Document
 {
-	/** Drapeaux d'insertion du JSON dans <script> (§ i.3). */
+	/** Flags used to embed the JSON in <script> (§ i.3). */
 	public const JSON_FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 
-	/** Fichier du moteur de rendu utilisé (render.js ou, à défaut, le bouchon des essais). */
+	/** File of the rendering engine in use (render.js or, failing that, the test stub). */
 	public static function rendererFile(): string
 	{
 		$render = Plugin::path('print/render.js');
@@ -41,16 +41,16 @@ final class Document
 		return !is_file(Plugin::path('print/render.js'));
 	}
 
-	/** Préfixe file:// des polices. */
+	/** file:// prefix of the fonts. */
 	public static function fontBaseFile(): string
 	{
 		return 'file://' . str_replace('%2F', '/', rawurlencode(Plugin::path('fonts/ttf'))) . '/';
 	}
 
 	/**
-	 * Construit le PrintDocument (mode pdf).
-	 * @param array<string, mixed> $template instantané du modèle (schemaVersion 2)
-	 * @param array<string, mixed> $sheet planche effective
+	 * Builds the PrintDocument (pdf mode).
+	 * @param array<string, mixed> $template snapshot of the template (schemaVersion 2)
+	 * @param array<string, mixed> $sheet effective sheet
 	 * @param list<array{id: int, type: ?string, values: array<string, string>}> $records
 	 * @param array<string, string> $inputs
 	 * @return array<string, mixed>
@@ -71,7 +71,7 @@ final class Document
 		];
 	}
 
-	/** @-font-face de fonts/fonts.json, en file:// (manifeste du lot L4). */
+	/** @-font-face rules of fonts/fonts.json, as file:// (manifest of lot L4). */
 	public static function fontFaceCss(): string
 	{
 		$manifest = Plugin::path('fonts/fonts.json');
@@ -115,21 +115,21 @@ final class Document
 		return is_file($file) ? (string)file_get_contents($file) : '';
 	}
 
-	/** Neutralise une éventuelle fermeture de balise dans un contenu de <style> ou <script>. */
+	/** Neutralises a possible closing tag inside the content of a <style> or <script>. */
 	private static function inline(string $code, string $tag): string
 	{
 		return str_ireplace('</' . $tag, '<\/' . $tag, $code);
 	}
 
 	/**
-	 * HTML complet du document d'impression.
+	 * Full HTML of the print document.
 	 * @param array<string, mixed> $doc PrintDocument
 	 */
 	public static function html(array $doc, string $title): string
 	{
 		$json = json_encode($doc, self::JSON_FLAGS | JSON_PRESERVE_ZERO_FRACTION);
 		if (!is_string($json)) {
-			throw new \RuntimeException('PrintDocument non sérialisable : ' . json_last_error_msg());
+			throw new \RuntimeException('PrintDocument cannot be serialised: ' . json_last_error_msg());
 		}
 		$scripts = self::readAsset('print/vendor/qrcode.js') . "\n" . (string)file_get_contents(self::rendererFile());
 		return "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>"
@@ -144,20 +144,20 @@ final class Document
 	}
 
 	/**
-	 * Document de l'essai de EngineCheck (§ i.1) : une étiquette de 30 × 20 mm,
-	 * un texte, un Code 128 et un QR. Si print/selftest.html est livré (L4), il
-	 * fournit le modèle par son attribut data-template ; sinon modèle intégré.
+	 * Document of the EngineCheck test (§ i.1): a 30 × 20 mm label,
+	 * a text, a Code 128 and a QR code. If print/selftest.html is shipped (L4), it
+	 * provides the template through its data-template attribute; otherwise built-in template.
 	 * @return array<string, mixed>
 	 */
 	public static function selftestDocument(): array
 	{
 		$template = [
-			'schemaVersion' => 2, 'name' => 'Essai', 'table' => 'ca_objects', 'types' => [],
+			'schemaVersion' => 2, 'name' => 'Self-test', 'table' => 'ca_objects', 'types' => [],
 			'label' => ['width' => 30, 'height' => 20, 'radius' => 0, 'bg' => '#ffffff', 'showCut' => false, 'safety' => 0, 'showSafety' => false],
 			'sheet' => ['paper' => 'custom', 'custom' => ['w' => 30, 'h' => 20], 'orientation' => 'landscape',
 				'margins' => ['top' => 0, 'right' => 0, 'bottom' => 0, 'left' => 0], 'gap' => ['h' => 0, 'v' => 0],
 				'force' => true, 'cols' => 1, 'rows' => 1, 'copies' => 1, 'fill' => 'successive', 'start' => 0, 'records' => null, 'allowPaperChange' => false],
-			'fields' => ['ca_objects.idno' => ['label' => 'Numéro', 'kind' => 'bundle', 'bundle' => 'ca_objects.idno']],
+			'fields' => ['ca_objects.idno' => ['label' => 'Identifier', 'kind' => 'bundle', 'bundle' => 'ca_objects.idno']],
 			'elements' => [
 				['id' => 'e1', 'type' => 'text', 'source' => 'ca_objects.idno', 'x' => 1, 'y' => 1, 'w' => 28, 'h' => 5, 'rotation' => 0,
 					'style' => ['font' => 'arial', 'size' => 8, 'weight' => 400, 'fit' => 'shrinkLine', 'align' => 'left', 'valign' => 'top']],

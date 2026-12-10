@@ -6,6 +6,7 @@ import { device } from './lib/device'
 import { apiMode } from './lib/api'
 import { postToParent } from './lib/host'
 import { initSelection, selection } from './lib/selection'
+import { t } from './lib/i18n'
 import TabletScreen from './components/TabletScreen.vue'
 import EditorScreen from './components/EditorScreen.vue'
 import PrintScreen from './components/PrintScreen.vue'
@@ -27,18 +28,18 @@ onMounted(async () => {
   }
   postToParent('ready', { route: route.name })
 })
-// Titre du document parent (facultatif, § g.5)
-const TITLES = { print: 'Imprimer des étiquettes', editor: "Éditeur d'étiquettes", config: 'Configuration de labelStudio', install: 'Installation de labelStudio' }
-watch(() => route.name, (n) => { document.title = TITLES[n] || 'Étiquettes'; postToParent('title', { title: document.title }) }, { immediate: true })
+// Title of the parent document (optional, § g.5)
+const TITLES = { print: t('Print labels'), editor: t('Label editor'), config: t('labelStudio configuration'), install: t('labelStudio installation') }
+watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); postToParent('title', { title: document.title }) }, { immediate: true })
 </script>
 
 <template>
   <div v-if="apiMode && status.schema === 'newer'" class="newer">
-    <Icon name="warning" :size="14" />Version du plugin antérieure à la base : modification des modèles désactivée
+    <Icon name="warning" :size="14" />{{ t('Plugin version older than the database: template editing disabled') }}
   </div>
   <InstallScreen v-if="route.name === 'install'" />
   <ConfigScreen v-else-if="route.name === 'config'" />
-  <div v-else-if="!ready" class="boot"><Icon name="clock" :size="18" />Préparation de la sélection…</div>
+  <div v-else-if="!ready" class="boot"><Icon name="clock" :size="18" />{{ t('Preparing the selection…') }}</div>
   <div v-else-if="selection.error && apiMode" class="boot err"><Icon name="warning" :size="18" />{{ selection.error.message }}</div>
   <TabletScreen v-else-if="device.tablet" />
   <PrintScreen v-else-if="route.name === 'print'" />

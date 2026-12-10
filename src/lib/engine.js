@@ -1,6 +1,6 @@
-// Accès au moteur de rendu commun du plugin (print/render.js, CONTRAT.md § i.3).
-// Le même fichier sert à l'aperçu de l'éditeur, à l'écran d'impression et au PDF de wkhtmltopdf :
-// il n'est pas réécrit ici, il est chargé tel quel (script global LabelStudioPrint).
+// Access to the plugin's shared rendering engine (print/render.js, CONTRAT.md § i.3).
+// The same file is used for the editor preview, the print screen and the wkhtmltopdf PDF:
+// it is not rewritten here, it is loaded as is (global script LabelStudioPrint).
 import { ref } from 'vue'
 import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
 import renderSource from '../../providencePlugin/labelStudio/print/render.js?raw'
@@ -14,31 +14,31 @@ function loadScript(code, id) {
   document.head.appendChild(s)
 }
 
-// La page hôte du plugin charge déjà print/qrcode.js et print/render.js (LsAssets) : on les garde.
-// Sinon (développement, démonstration), la copie incluse dans l'application est chargée.
+// The plugin host page already loads print/qrcode.js and print/render.js (LsAssets): they are kept.
+// Otherwise (development, demo), the copy bundled with the application is loaded.
 if (!window.LabelStudioPrint) {
   if (!window.qrcode) loadScript(qrSource, 'ls-qrcode')
   loadScript(renderSource, 'ls-render')
 }
 
-/** Objet global du moteur. */
+/** Global object of the engine. */
 export const LSP = window.LabelStudioPrint
 
-/** Vrai quand les polices du plugin sont chargées (le texte est mesuré avec elles). */
+/** True once the plugin fonts are loaded (text is measured with them). */
 export const fontsReady = ref(false)
-/** Incrémenté à chaque changement de polices : les rendus mis en cache sont à refaire. */
+/** Incremented on every font change: cached renderings must be redone. */
 export const fontsEpoch = ref(0)
 
 let fontBase = null
 
-/** Base des polices : celle du plugin (LABELSTUDIO_BOOT.assetsBase) ou celle de la maquette. */
+/** Font base URL: the plugin's (LABELSTUDIO_BOOT.assetsBase) or the mock-up's. */
 export function defaultFontBase() {
   const boot = window.LABELSTUDIO_BOOT
   if (boot && boot.fontsBase) return boot.fontsBase.replace(/\/?$/, '/')
   return import.meta.env.BASE_URL + 'fonts/ttf/'
 }
 
-/** Déclare toutes les polices livrées et attend leur chargement (5 s au plus). */
+/** Declares all the shipped fonts and waits for them to load (5 s at most). */
 export function initFonts(base = defaultFontBase()) {
   if (fontBase === base) return
   fontBase = base
@@ -50,26 +50,26 @@ export function initFonts(base = defaultFontBase()) {
     }
   }
   LSP.whenFontsReady(faces, (err) => {
-    if (err) console.warn('labelstudio : polices', err.code, err.message)
+    if (err) console.warn('labelstudio: fonts', err.code, err.message)
     LSP.clearCache()
     fontsReady.value = true
     fontsEpoch.value++
   }, 8000)
 }
 
-// Fiches retenues par la planche (sheet.records : indices, ou null pour toutes)
+// Records kept by the sheet (sheet.records: indices, or null for all of them)
 export function selectedRecordIds(sheet, records) {
   const all = records.map((_, i) => i)
   if (!Array.isArray(sheet.records)) return all
   return sheet.records.filter((i) => i >= 0 && i < records.length)
 }
 
-/** Grille d'une planche : LabelStudioPrint.layout (le gabarit d'étiquette est gardé dans layout.label). */
+/** Grid of a sheet: LabelStudioPrint.layout (the label format is kept in layout.label). */
 export function computeLayout(sheet, label) {
   return { ...LSP.layout({ label }, sheet), label }
 }
 
-/** Pages d'une planche : LabelStudioPrint.paginate ; cell.rec = rang dans records (toutes les fiches). */
+/** Pages of a sheet: LabelStudioPrint.paginate; cell.rec = rank in records (all the records). */
 export function paginate(layout, sheet, records, maxPages = 200) {
   const ids = selectedRecordIds(sheet, records)
   const pages = LSP.paginate({ template: { label: layout.label }, sheet, records: ids }, { maxPages })
@@ -77,7 +77,7 @@ export function paginate(layout, sheet, records, maxPages = 200) {
   return pages
 }
 
-/** Nombre de pages sans construire les cases. */
+/** Number of pages, without building the cells. */
 export function pageCount(template, sheet, records) {
   return LSP.pageCount({ template, sheet, records: selectedRecordIds(sheet, records) })
 }

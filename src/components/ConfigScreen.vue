@@ -1,13 +1,15 @@
 <script setup>
-// Écran #/configuration[/<table>] (droit configure, CONTRAT.md § b.3 et e.6) : champs proposés dans l'éditeur,
-// par table et par type (cases à cocher, libellé, rang), et réglages principaux.
-// Sans plugin (démonstration) et tant que le lot L2 n'a pas livré le catalogue, les données sont simulées.
-import { ref, computed, watch, onMounted } from 'vue'
+// Screen #/configuration[/<table>] (configure right, CONTRAT.md § b.3 and e.6): fields offered in the editor,
+// per table and per type (checkboxes, label, renamable groups, drag-and-drop order), and main settings.
+// A group exists on the server side only through its fields (group property of each field, rank): an empty group is not saved.
+// Without the plugin (demo) and as long as batch L2 has not delivered the catalogue, the data is simulated.
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { api, apiMode } from '../lib/api'
 import { route, go } from '../router'
 import { closeApp } from '../lib/host'
 import { GROUPS } from '../data/catalog'
 import { toast } from '../store'
+import { t } from '../lib/i18n'
 import Icon from './Icon.vue'
 
 const DEMO_TABLES = [
@@ -27,7 +29,21 @@ function demoFields() {
 const tables = ref([])
 const table = ref(route.templateId || 'ca_objects')
 const type = ref('')
-const fields = ref([])
+// Groups in display order: [{ id, name, fields }]; the order of the fields is that of the groups, then of the rows
+const groups = ref([])
+let groupSeq = 0
+const fields = computed(() => groups.value.flatMap((g) => g.fields))
+function buildGroups(list) {
+  const empty = groups.value.filter((g) => !g.fields.length)
+  const by = new Map()
+  for (const f of [...list].sort((a, b) => a.rank - b.rank)) {
+    const name = f.group || t('Record')
+    if (!by.has(name)) by.set(name, [])
+    by.get(name).push(f)
+  }
+  groups.value = [...by.entries()].map(([name, fs]) => ({ id: ++groupSeq, name, fields: fs }))
+  for (const g of empty) if (!by.has(g.name)) groups.value.push(g)
+}
 const loading = ref(false)
 const dirty = ref(false)
 const q = ref('')
@@ -40,10 +56,10 @@ async function loadTables() {
 async function loadFields() {
   loading.value = true
   try {
-    fields.value = apiMode
+    groups.value = []
+    buildGroups(apiMode
       ? (await api.get('Fields', { table: table.value, type: type.value || null, mode: 'config' })).data.fields
-      : demoFields()
-    fields.value.sort((a, b) => a.rank - b.rank)
+      : demoFields())
     dirty.value = false
   } catch (e) { toast(e.message, 'error') } finally { loading.value = false }
 }
@@ -57,38 +73,132 @@ watch([table, type], () => { loadFields(); if (route.templateId !== table.value)
 watch(table, () => { type.value = '' })
 
 const types = computed(() => tables.value.find((t) => t.table === table.value)?.types || [])
-const groups = computed(() => {
-  const n = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  const out = new Map()
-  for (const f of fields.value) {
-    if (q.value && !n(f.label + ' ' + f.key).includes(n(q.value))) continue
-    if (!out.has(f.group)) out.set(f.group, [])
-    out.get(f.group).push(f)
-  }
-  return [...out.entries()]
-})
+const norm = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const matches = (f) => !q.value || norm(f.label + ' ' + f.key).includes(norm(q.value))
+const shown = (g) => g.fields.filter(matches)
 const enabledCount = computed(() => fields.value.filter((f) => f.enabled).length)
 function setAll(list, on) { for (const f of list) f.enabled = on; dirty.value = true }
-function move(f, d) {
-  const i = fields.value.indexOf(f)
-  const j = i + d
-  if (j < 0 || j >= fields.value.length) return
-  fields.value.splice(i, 1); fields.value.splice(j, 0, f)
-  fields.value.forEach((x, k) => { x.rank = k })
+
+/* ---------- groups: add, rename, move, remove ---------- */
+
+function uniqueName(base) {
+  let name = base
+  for (let i = 2; groups.value.some((g) => g.name === name); i++) name = `${base} ${i}`
+  return name
+}
+function addGroup() {
+  const g = { id: ++groupSeq, name: uniqueName(t('New group')), fields: [] }
+  groups.value.push(g)
+  nextTick(() => { const el = document.querySelector(`[data-group="${g.id}"] .gname`); if (el) { el.focus(); el.select() } })
+}
+// Rename: an empty name is refused; the name of another group merges the two
+function renameGroup(g, value) {
+  const name = String(value).trim().slice(0, 100)
+  if (!name || name === g.name) return
+  const other = groups.value.find((x) => x !== g && x.name === name)
+  if (other) {
+    other.fields.push(...g.fields)
+    groups.value.splice(groups.value.indexOf(g), 1)
+    for (const f of other.fields) f.group = name
+  } else {
+    g.name = name
+    for (const f of g.fields) f.group = name
+  }
   dirty.value = true
+}
+function moveGroup(g, d) {
+  const i = groups.value.indexOf(g)
+  const j = i + d
+  if (j < 0 || j >= groups.value.length) return
+  groups.value.splice(i, 1)
+  groups.value.splice(j, 0, g)
+  dirty.value = true
+}
+function removeGroup(g) {
+  if (!g.fields.length) groups.value.splice(groups.value.indexOf(g), 1)
+}
+
+/* ---------- fields: drag and drop by the handle, or keyboard arrows on the handle ---------- */
+
+const drag = ref(null) // field being moved
+const over = ref(null) // target: { key, pos: 'before' | 'after' } or { group: id }
+function place(f, g, ref_ = null, pos = 'after') {
+  if (ref_ === f) return
+  const from = groups.value.find((x) => x.fields.includes(f))
+  if (from) from.fields.splice(from.fields.indexOf(f), 1)
+  const i = ref_ ? g.fields.indexOf(ref_) + (pos === 'after' ? 1 : 0) : g.fields.length
+  g.fields.splice(i, 0, f)
+  f.group = g.name
+  dirty.value = true
+}
+function onDragStart(e, f) {
+  drag.value = f
+  e.dataTransfer.effectAllowed = 'move'
+  e.dataTransfer.setData('text/plain', f.key)
+  const row = e.currentTarget.closest('.row')
+  if (row) e.dataTransfer.setDragImage(row, 12, 12)
+}
+function onDragEnd() { drag.value = null; over.value = null }
+function rowPos(e) {
+  const r = e.currentTarget.getBoundingClientRect()
+  return e.clientY < r.top + r.height / 2 ? 'before' : 'after'
+}
+function onRowOver(e, f) {
+  if (!drag.value) return
+  e.preventDefault()
+  e.stopPropagation()
+  over.value = { key: f.key, pos: rowPos(e) }
+}
+function onRowDrop(e, g, f) {
+  if (!drag.value) return
+  e.preventDefault()
+  e.stopPropagation()
+  place(drag.value, g, f, rowPos(e))
+  onDragEnd()
+}
+function onGroupOver(e, g) {
+  if (!drag.value) return
+  e.preventDefault()
+  over.value = { group: g.id }
+}
+function onGroupDrop(e, g) {
+  if (!drag.value) return
+  e.preventDefault()
+  place(drag.value, g)
+  onDragEnd()
+}
+// Keyboard: up or down arrow on the handle; at the end of a group, the field moves to the neighbouring group
+function step(f, d) {
+  const gi = groups.value.findIndex((x) => x.fields.includes(f))
+  const g = groups.value[gi]
+  const i = g.fields.indexOf(f)
+  const j = i + d
+  if (j >= 0 && j < g.fields.length) {
+    g.fields.splice(i, 1)
+    g.fields.splice(j, 0, f)
+    dirty.value = true
+  } else {
+    const to = groups.value[gi + d]
+    if (!to) return
+    g.fields.splice(i, 1)
+    if (d < 0) to.fields.push(f); else to.fields.unshift(f)
+    f.group = to.name
+    dirty.value = true
+  }
+  nextTick(() => { const el = document.querySelector(`[data-field="${CSS.escape(f.key)}"] .grip`); if (el) el.focus() })
 }
 async function save() {
   try {
     if (apiMode) {
-      const body = { table: table.value, type: type.value || null, fields: fields.value.map((f, k) => ({
-        key: f.key, enabled: f.enabled, rank: k, label: f.label, group: f.group,
+      const body = { table: table.value, type: type.value || null, fields: groups.value.flatMap((g) => g.fields.map((f) => ({ f, group: g.name }))).map(({ f, group }, k) => ({
+        key: f.key, enabled: f.enabled, rank: k, label: f.label, group,
         definition: f.source === 'custom' ? (f.kind === 'bundle' ? { kind: 'bundle', bundle: f.bundle } : { kind: 'template', template: f.template, options: f.options }) : null,
       })) }
-      fields.value = (await api.post('FieldsSave', body)).data.fields
+      buildGroups((await api.post('FieldsSave', body)).data.fields)
       await api.post('SettingsSave', { singlePageEngine: settings.value.singlePageEngine, openMode: settings.value.openMode })
     }
     dirty.value = false
-    toast(apiMode ? 'Configuration enregistrée' : 'Démonstration : rien n\'est enregistré')
+    toast(apiMode ? t('Configuration saved') : t('Demo: nothing is saved'))
   } catch (e) { toast(e.message, 'error') }
 }
 </script>
@@ -97,52 +207,69 @@ async function save() {
   <div class="config">
     <header class="bar">
       <span class="brand"><Icon name="label" :size="18" />labelStudio</span>
-      <span class="title">Configuration</span>
+      <span class="title">{{ t('Configuration') }}</span>
       <span class="spacer"></span>
-      <button class="link" @click="go('install')"><Icon name="shield" :size="14" />Installation</button>
-      <button class="link" @click="go('print')"><Icon name="print" :size="14" />Imprimer des étiquettes</button>
-      <button class="link" @click="closeApp()"><Icon name="close" :size="14" />Fermer</button>
+      <button class="link" @click="go('install')"><Icon name="shield" :size="14" />{{ t('Installation') }}</button>
+      <button class="link" @click="go('print')"><Icon name="print" :size="14" />{{ t('Print labels') }}</button>
+      <button class="link" @click="closeApp()"><Icon name="close" :size="14" />{{ t('Close') }}</button>
     </header>
     <main>
-      <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>Démonstration : catalogue simulé (le catalogue réel est calculé par le plugin).</span></p>
+      <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>{{ t('Demo: simulated catalogue (the real catalogue is computed by the plugin).') }}</span></p>
       <section>
-        <h1>Champs proposés dans l'éditeur</h1>
+        <h1>{{ t('Fields offered in the editor') }}</h1>
         <div class="filters">
-          <label>Table
+          <label>{{ t('Table') }}
             <select v-model="table" class="select"><option v-for="t in tables" :key="t.table" :value="t.table">{{ t.name }}</option></select>
           </label>
-          <label>Type
-            <select v-model="type" class="select"><option value="">Tous les types</option><option v-for="t in types" :key="t.code" :value="t.code">{{ t.name }}</option></select>
+          <label>{{ t('Type') }}
+            <select v-model="type" class="select"><option value="">{{ t('All types') }}</option><option v-for="t in types" :key="t.code" :value="t.code">{{ t.name }}</option></select>
           </label>
-          <input v-model="q" class="input search" type="search" placeholder="Rechercher un champ" />
-          <span class="count">{{ enabledCount }} / {{ fields.length }} champs proposés</span>
+          <input v-model="q" class="input search" type="search" :placeholder="t('Search for a field')" />
+          <span class="count">{{ t('{n} / {total} fields offered', { n: enabledCount, total: fields.length }) }}</span>
         </div>
-        <p class="hint">Les réglages d'un type complètent ceux de « Tous les types ». Un modèle enregistré garde sa copie des champs : il reste imprimable à l'identique.</p>
-        <div v-if="loading" class="hint">Chargement…</div>
-        <div v-for="[g, list] in groups" :key="g" class="group">
+        <p class="hint">{{ t('The settings of a type add to those of “All types”. A saved template keeps its own copy of the fields: it can still be printed identically.') }}</p>
+        <p class="hint">{{ t('The groups are those of the editor palette. To arrange a field, drag it by its handle, within its group or to another one; with the keyboard, use the up and down arrows on the handle. An empty group is not saved.') }}</p>
+        <div v-if="loading" class="hint">{{ t('Loading…') }}</div>
+        <div
+          v-for="(g, gi) in groups" v-show="!q || shown(g).length" :key="g.id" class="group" :data-group="g.id"
+          :class="{ target: over && over.group === g.id }" @dragover="onGroupOver($event, g)" @drop="onGroupDrop($event, g)"
+        >
           <div class="ghead">
-            <strong>{{ g }}</strong>
-            <button class="link small" @click="setAll(list, true)">Tout cocher</button>
-            <button class="link small" @click="setAll(list, false)">Tout décocher</button>
+            <input class="input gname" type="text" maxlength="100" :value="g.name" :title="t('Group name')" @change="renameGroup(g, $event.target.value); $event.target.value = g.name" @keydown.enter="$event.target.blur()" />
+            <span class="gcount">{{ g.fields.length }}</span>
+            <span class="spacer"></span>
+            <button class="link small" @click="setAll(shown(g), true)">{{ t('Check all') }}</button>
+            <button class="link small" @click="setAll(shown(g), false)">{{ t('Uncheck all') }}</button>
+            <button class="icon-btn sm" :title="t('Move group up')" :disabled="gi === 0" @click="moveGroup(g, -1)"><Icon name="chevronUp" :size="13" /></button>
+            <button class="icon-btn sm" :title="t('Move group down')" :disabled="gi === groups.length - 1" @click="moveGroup(g, 1)"><Icon name="chevronDown" :size="13" /></button>
+            <button v-if="!g.fields.length" class="icon-btn sm" :title="t('Remove this empty group')" @click="removeGroup(g)"><Icon name="close" :size="13" /></button>
           </div>
-          <div v-for="f in list" :key="f.key" class="row" :class="{ off: !f.enabled }">
-            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? 'Proposé dans l\'éditeur' : 'Masqué dans l\'éditeur'" @change="dirty = true" />
+          <div
+            v-for="f in shown(g)" :key="f.key" class="row" :data-field="f.key"
+            :class="{ off: !f.enabled, dragging: drag === f, before: over && over.key === f.key && over.pos === 'before', after: over && over.key === f.key && over.pos === 'after' }"
+            @dragover="onRowOver($event, f)" @drop="onRowDrop($event, g, f)"
+          >
+            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? t('Offered in the editor') : t('Hidden in the editor')" @change="dirty = true" />
             <input v-model="f.label" class="input lbl" type="text" maxlength="255" @input="dirty = true" />
             <code class="key" :title="f.kind === 'template' ? f.template : f.bundle">{{ f.key }}</code>
-            <span class="src">{{ f.source === 'custom' ? 'ajouté' : 'catalogue' }}</span>
-            <button class="icon-btn sm" title="Monter" @click="move(f, -1)"><Icon name="chevronUp" :size="13" /></button>
-            <button class="icon-btn sm" title="Descendre" @click="move(f, 1)"><Icon name="chevronDown" :size="13" /></button>
+            <span v-if="f.source === 'custom'" class="src">{{ t('added') }}</span>
+            <button
+              class="grip" type="button" draggable="true" :title="t('Drag to move (or up and down arrows)')" :aria-label="t('Move the field')"
+              @dragstart="onDragStart($event, f)" @dragend="onDragEnd" @keydown.up.prevent="step(f, -1)" @keydown.down.prevent="step(f, 1)"
+            ><Icon name="grip" :size="15" /></button>
           </div>
+          <p v-if="!g.fields.length" class="empty">{{ t('Empty group: drag fields here.') }}</p>
         </div>
+        <div class="addg"><button class="btn ghost small" @click="addGroup"><Icon name="plus" :size="13" />{{ t('Add a group') }}</button></div>
       </section>
       <section>
-        <h2>Réglages</h2>
-        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="server" @change="dirty = true" /> Toute impression produit un PDF sur le serveur (recommandé)</label>
-        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="browser" @change="dirty = true" /> Une planche seule s'imprime par le navigateur</label>
-        <label class="opt"><input v-model="settings.openMode" type="radio" value="iframe" @change="dirty = true" /> Ouvrir labelStudio par-dessus la page de CollectiveAccess</label>
-        <label class="opt"><input v-model="settings.openMode" type="radio" value="tab" @change="dirty = true" /> Ouvrir labelStudio dans un nouvel onglet</label>
+        <h2>{{ t('Settings') }}</h2>
+        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="server" @change="dirty = true" /> {{ t('Every print job produces a PDF on the server (recommended)') }}</label>
+        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="browser" @change="dirty = true" /> {{ t('A single sheet is printed by the browser') }}</label>
+        <label class="opt"><input v-model="settings.openMode" type="radio" value="iframe" @change="dirty = true" /> {{ t('Open labelStudio on top of the CollectiveAccess page') }}</label>
+        <label class="opt"><input v-model="settings.openMode" type="radio" value="tab" @change="dirty = true" /> {{ t('Open labelStudio in a new tab') }}</label>
       </section>
-      <div class="actions"><button class="btn primary" :disabled="!dirty" @click="save"><Icon name="save" :size="15" />Enregistrer</button></div>
+      <div class="actions"><button class="btn primary" :disabled="!dirty" @click="save"><Icon name="save" :size="15" />{{ t('Save') }}</button></div>
     </main>
   </div>
 </template>
@@ -163,13 +290,25 @@ h2 { font-size: 15px; margin: 0 0 10px; }
 .search { width: 220px; }
 .count { margin-left: auto; color: var(--text-2); }
 .hint { color: var(--text-2); }
-.group { margin-top: 14px; }
-.ghead { display: flex; gap: 12px; align-items: center; padding: 4px 0; border-bottom: 1px solid #eef0f3; }
-.row { display: flex; gap: 10px; align-items: center; padding: 3px 0; }
+.group { margin-top: 14px; border-radius: 6px; }
+.group.target { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.ghead { display: flex; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid #eef0f3; }
+.gname { font-weight: 600; width: 280px; max-width: 45%; border-color: transparent; background: transparent; }
+.gname:hover, .gname:focus { border-color: var(--border, #e3e6ea); background: #fff; }
+.gcount { color: var(--text-2); font-size: 11px; }
+.row { display: flex; gap: 10px; align-items: center; padding: 3px 0; border-top: 2px solid transparent; border-bottom: 2px solid transparent; }
+.row.before { border-top-color: var(--accent); }
+.row.after { border-bottom-color: var(--accent); }
+.row.dragging { opacity: .4; }
+.grip { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); cursor: grab; }
+.grip:hover, .grip:focus-visible { background: #eef0f3; color: inherit; }
+.grip:active { cursor: grabbing; }
+.empty { margin: 6px 0; padding: 10px; border: 1px dashed var(--border, #e3e6ea); border-radius: 6px; color: var(--text-2); text-align: center; }
+.addg { margin-top: 14px; }
 .row.off .lbl { color: var(--text-2); }
 .lbl { flex: 1; max-width: 360px; }
 .key { color: var(--text-2); font-size: 11px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.src { color: var(--text-2); font-size: 11px; width: 70px; }
+.src { color: var(--text-2); font-size: 11px; }
 .opt { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
 .actions { display: flex; justify-content: flex-end; }
 .note { display: flex; gap: 8px; align-items: center; }

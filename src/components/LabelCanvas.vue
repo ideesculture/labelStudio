@@ -9,6 +9,7 @@ import LabelRender from './LabelRender.vue'
 import Ruler from './Ruler.vue'
 import ViewFooter from './ViewFooter.vue'
 import Icon from './Icon.vue'
+import { t } from '../lib/i18n'
 
 const RULER = 20
 const PAD = 56
@@ -374,7 +375,7 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
 
 <template>
   <div class="canvas" :class="{ space: state.ui.spaceDown, panning }">
-    <div class="corner" title="Unités : millimètres">mm</div>
+    <div class="corner" :title="t('Units: millimetres')">mm</div>
     <div class="ruler-h">
       <Ruler orient="h" :origin="offX - scroll.x" :scale="k" :length="L.width"
         :sel="selBox ? [selBox.x, selBox.x + selBox.w] : null" :cursor="state.ui.cursor?.x ?? null" />
@@ -418,33 +419,33 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
         </div>
 
         <div v-if="!els.length" class="empty-hint" :style="{ top: offY + lh + 16 + 'px' }">
-          <Icon name="cursor" :size="14" /> Glissez un champ depuis la liste de gauche pour le placer sur l'étiquette
+          <Icon name="cursor" :size="14" /> {{ t('Drag a field from the list on the left to place it on the label') }}
         </div>
       </div>
     </div>
 
     <ViewFooter class="foot" :zoom="z" @zoom="zoomTo" @step="stepZoom" @fit="fit" @actual="zoomTo(1)">
-      <button class="icon-btn sm" :class="{ on: state.ui.grid.show }" title="Afficher la grille"
+      <button class="icon-btn sm" :class="{ on: state.ui.grid.show }" :title="t('Show the grid')"
         @click="state.ui.grid.show = !state.ui.grid.show"><Icon name="grid" :size="15" /></button>
-      <button class="icon-btn sm" :class="{ on: state.ui.grid.snap }" title="Magnétisme de la grille (Alt pendant le déplacement pour l'ignorer)"
+      <button class="icon-btn sm" :class="{ on: state.ui.grid.snap }" :title="t('Snap to grid (hold Alt while moving to ignore it)')"
         @click="state.ui.grid.snap = !state.ui.grid.snap"><Icon name="magnet" :size="15" /></button>
-      <select v-model.number="state.ui.grid.step" class="step" title="Pas de la grille">
+      <select v-model.number="state.ui.grid.step" class="step" :title="t('Grid step')">
         <option v-for="s in STEP_OPTIONS" :key="s" :value="s">{{ fmt(s, 1) }} mm</option>
       </select>
-      <button class="icon-btn sm" :class="{ on: state.ui.smartGuides }" title="Repères d'alignement"
+      <button class="icon-btn sm" :class="{ on: state.ui.smartGuides }" :title="t('Alignment guides')"
         @click="state.ui.smartGuides = !state.ui.smartGuides"><Icon name="guides" :size="15" /></button>
       <span class="sep"></span>
       <span class="coord">{{ cursorText }}</span>
       <template v-if="selBox">
         <span class="sep"></span>
         <span class="coord sel">
-          {{ selectedEls.length > 1 ? selectedEls.length + ' éléments · ' : '' }}{{ fmt(selBox.w, 1) }} × {{ fmt(selBox.h, 1) }} mm
+          {{ selectedEls.length > 1 ? t('{n} elements · {w} × {h} mm', { n: selectedEls.length, w: fmt(selBox.w, 1), h: fmt(selBox.h, 1) }) : `${fmt(selBox.w, 1)} × ${fmt(selBox.h, 1)} mm` }}
         </span>
       </template>
       <template v-if="outside.size">
         <span class="sep"></span>
-        <span class="warn-chip" title="Éléments qui dépassent la marge de sécurité">
-          <Icon name="warning" :size="13" /> {{ outside.size }} hors marge
+        <span class="warn-chip" :title="t('Elements extending beyond the safety margin')">
+          <Icon name="warning" :size="13" /> {{ t('{n} outside the margin', { n: outside.size }) }}
         </span>
       </template>
     </ViewFooter>

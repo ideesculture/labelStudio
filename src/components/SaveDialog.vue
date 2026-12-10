@@ -3,20 +3,21 @@ import { ref, computed } from 'vue'
 import { canWrite, WORDING, GROUP_DETAIL, SHARED_NAMES, MY_GROUPS, HAS_GROUP } from '../lib/library'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
+import { t } from '../lib/i18n'
 
-const props = defineProps({ name: { type: String, default: '' }, title: { type: String, default: 'Enregistrer le modèle' } })
+const props = defineProps({ name: { type: String, default: '' }, title: { type: String, default: t('Save template') } })
 const emit = defineEmits(['save', 'close'])
 
 const nm = ref(props.name)
 const scope = ref('personal')
-// Plusieurs groupes : le groupe destinataire se choisit ici
+// Several groups: the recipient group is chosen here
 const groupId = ref(MY_GROUPS[0]?.id ?? null)
 const DESTS = computed(() => [
-  { id: 'personal', icon: 'user', label: 'Mes modèles', hint: 'Visible par vous seul·e' },
+  { id: 'personal', icon: 'user', label: t('My templates'), hint: t('Visible only to you') },
   ...(canWrite('national') ? [
-    // sans groupe pour l'utilisateur, seul « toute la base » est proposé
-    ...(HAS_GROUP ? [{ id: 'region', icon: 'pin', label: `Partagé · ${WORDING.group}`, hint: GROUP_DETAIL }] : []),
-    { id: 'national', icon: 'globe', label: `Partagé · ${WORDING.all}`, hint: WORDING.allHint },
+    // when the user has no group, only "the whole database" is offered
+    ...(HAS_GROUP ? [{ id: 'region', icon: 'pin', label: t('Shared · {scope}', { scope: WORDING.group }), hint: GROUP_DETAIL }] : []),
+    { id: 'national', icon: 'globe', label: t('Shared · {scope}', { scope: WORDING.all }), hint: WORDING.allHint },
   ] : []),
 ])
 function submit() {
@@ -28,9 +29,9 @@ function submit() {
 <template>
   <Modal :title="title" @close="emit('close')">
     <div class="form">
-      <label class="fl">Nom du modèle</label>
+      <label class="fl">{{ t('Template name') }}</label>
       <input v-model="nm" class="input big" autofocus spellcheck="false" @keydown.enter="submit" />
-      <label class="fl">Enregistrer dans</label>
+      <label class="fl">{{ t('Save to') }}</label>
       <div class="dests">
         <label v-for="d in DESTS" :key="d.id" class="dest" :class="{ on: scope === d.id }">
           <input v-model="scope" type="radio" name="dest" :value="d.id" />
@@ -39,19 +40,19 @@ function submit() {
         </label>
       </div>
       <template v-if="scope === 'region' && MY_GROUPS.length > 1">
-        <label class="fl" for="ls-save-group">Groupe</label>
+        <label class="fl" for="ls-save-group">{{ t('Group') }}</label>
         <select id="ls-save-group" v-model="groupId" class="input">
           <option v-for="g in MY_GROUPS" :key="g.id" :value="g.id">{{ g.name }}{{ g.code ? ` (${g.code})` : '' }}</option>
         </select>
       </template>
       <p v-if="!canWrite('national')" class="hint">
         <Icon name="info" :size="12" style="display:inline;vertical-align:-2px" />
-        Les modèles partagés ({{ SHARED_NAMES }}) sont gérés par les administratrices.
+        {{ t('Shared templates ({names}) are managed by administrators.', { names: SHARED_NAMES }) }}
       </p>
     </div>
     <template #footer>
-      <button class="btn ghost" @click="emit('close')">Annuler</button>
-      <button class="btn primary" :disabled="!nm.trim()" @click="submit"><Icon name="save" :size="15" />Enregistrer</button>
+      <button class="btn ghost" @click="emit('close')">{{ t('Cancel') }}</button>
+      <button class="btn primary" :disabled="!nm.trim()" @click="submit"><Icon name="save" :size="15" />{{ t('Save') }}</button>
     </template>
   </Modal>
 </template>

@@ -1,31 +1,31 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 /*
- * Préparation des essais d'API L2 (tests/api-l2.php) sur une instance de
- * RECETTE (jamais en production) : rôles ls_*, groupes ls_region_a et
- * ls_region_b, comptes ls*, fiches, ensembles et ACL EXEMPLE. Idempotent.
+ * Preparation of the L2 API tests (tests/api-l2.php) on a
+ * STAGING instance (never in production): ls_* roles, groups ls_region_a and
+ * ls_region_b, ls* accounts, EXEMPLE records, sets and ACL. Idempotent.
  *
- *   sudo -u www-data LS_RECETTE=1 php tests/prepare-l2.php < fichier-du-mot-de-passe
+ *   sudo -u www-data LS_RECETTE=1 php tests/prepare-l2.php < password-file
  *
- * Le mot de passe commun des comptes de recette est lu sur l'entrée
- * standard et n'est jamais affiché. LS_SETUP : chemin du setup.php visé.
+ * The password shared by the staging accounts is read from standard
+ * input and is never displayed. LS_SETUP: path of the targeted setup.php.
  */
-if (getenv('LS_RECETTE') !== '1') { fwrite(STDERR, "Instance de recette seulement : LS_RECETTE=1 attendu.\n"); exit(2); }
+if (getenv('LS_RECETTE') !== '1') { fwrite(STDERR, "Staging instance only: LS_RECETTE=1 expected.\n"); exit(2); }
 require_once(getenv('LS_SETUP') ?: dirname(__DIR__, 4) . '/setup.php');
 require_once(__CA_LIB_DIR__.'/Auth/AuthenticationManager.php');
 $db = new Db();
-$GLOBALS['AUTH_CURRENT_USER_ID'] = 1; // admin : sans lui, load() écarte les fiches protégées par ACL et le script créerait des doublons
-$pw = trim(stream_get_contents(STDIN)); if (strlen($pw) < 12) { echo "mot de passe absent\n"; exit(1); }
+$GLOBALS['AUTH_CURRENT_USER_ID'] = 1; // admin: without it, load() leaves out the ACL-protected records and the script would create duplicates
+$pw = trim(stream_get_contents(STDIN)); if (strlen($pw) < 12) { echo "password missing\n"; exit(1); }
 function role($code, $name, $actions, $typeAccess) {
   $r = new ca_user_roles();
   if (!$r->load(['code'=>$code])) { $r->set(['code'=>$code,'name'=>$name,'description'=>'EXEMPLE essais labelstudio L2']); $r->insert(); }
@@ -61,7 +61,7 @@ foreach ($users as $un => [$role, $g]) {
   $db->query("UPDATE ca_users SET password=? WHERE user_name=?", [$h, $un]);
   $uids[$un] = (int)$u->getPrimaryKey();
 }
-// lsutilisateur : sans rôle, sans groupe ; seul son mot de passe est aligné sur le mot de passe commun
+// lsutilisateur: no role, no group; only its password is aligned with the shared password
 $db->query("UPDATE ca_users SET password=? WHERE user_name='lsutilisateur'", [AuthenticationManager::updatePassword('lsutilisateur', $pw)]);
 function relType($rel) { global $db; $r = $db->query("SELECT type_id FROM ca_relationship_types WHERE table_num=? AND parent_id IS NOT NULL ORDER BY type_id LIMIT 1", [Datamodel::getTableNum($rel)]); return $r->nextRow() ? (int)$r->get('type_id') : null; }
 function rec($table, $idno, $type, $label, $extra = []) {
@@ -88,19 +88,19 @@ for ($i = 1; $i <= 25; $i++) {
   if ($i <= 3 && $ent && !$o->get('ca_entities.entity_id')) $o->addRelationship('ca_entities', $ent->getPrimaryKey(), relType('ca_objects_x_entities'));
   if ($o->numErrors()) echo "ERR obj $n ",join(';',$o->getErrors()),"\n";
 }
-// ACL : 008 = monde 0, groupe A lecture ; 009 = monde 0 (seul l'admin)
+// ACL: 008 = world 0, group A read; 009 = world 0 (admin only)
 $tn = Datamodel::getTableNum('ca_objects');
 foreach ([8, 9] as $i) { $db->query("DELETE FROM ca_acl WHERE table_num=? AND row_id=?", [$tn, $ids[$i]]);
   $db->query("INSERT INTO ca_acl (group_id,user_id,table_num,row_id,access,notes) VALUES (NULL,NULL,?,?,0,'')", [$tn, $ids[$i]]); }
 $db->query("INSERT INTO ca_acl (group_id,user_id,table_num,row_id,access,notes) VALUES (?,NULL,?,?,1,'')", [$gA, $tn, $ids[8]]);
-// Fiches liées illisibles : collection 2 (monde 0) liée à 011 ; parent de 020 = 009 (monde 0)
+// Unreadable related records: collection 2 (world 0) related to 011; parent of 020 = 009 (world 0)
 $coll2 = rec('ca_collections', 'EXEMPLE.LS.COLL.2', 121, 'EXEMPLE collection restreinte');
 $tc = Datamodel::getTableNum('ca_collections');
 $db->query("DELETE FROM ca_acl WHERE table_num=? AND row_id=?", [$tc, $coll2->getPrimaryKey()]);
 $db->query("INSERT INTO ca_acl (group_id,user_id,table_num,row_id,access,notes) VALUES (NULL,NULL,?,?,0,'')", [$tc, $coll2->getPrimaryKey()]);
 $o11 = new ca_objects($ids[11]); if (!in_array((int)$coll2->getPrimaryKey(), array_map('intval', (array)$o11->get('ca_collections.collection_id', ['returnAsArray'=>true])), true)) { $o11->addRelationship('ca_collections', $coll2->getPrimaryKey(), relType('ca_objects_x_collections')); }
 $db->query("UPDATE ca_objects SET parent_id=? WHERE object_id=?", [$ids[9], $ids[20]]);
-// Ensemble EXEMPLE : 001-010 (dont 005-007 peintures, 008-009 ACL), propriétaire admin, lisible des deux groupes
+// EXEMPLE set: 001-010 (including paintings 005-007, ACL 008-009), owned by admin, readable by both groups
 $s = new ca_sets();
 if (!$s->load(['set_code'=>'EXEMPLE_LS_SET'])) { $s->set(['set_code'=>'EXEMPLE_LS_SET','table_num'=>$tn,'type_id'=>$db->query("SELECT item_id FROM ca_list_items i JOIN ca_lists l ON l.list_id=i.list_id WHERE l.list_code='set_types' AND i.parent_id IS NOT NULL LIMIT 1")->getAllFieldValues('item_id')[0],'user_id'=>1,'access'=>1,'status'=>0]); $s->insert(); $s->addLabel(['name'=>'EXEMPLE ensemble labelstudio'], $loc, null, true);
   foreach (range(1, 10) as $i) $s->addItem($ids[$i], null, 1); $s->addUserGroups([$gA=>1, $gB=>1]); }

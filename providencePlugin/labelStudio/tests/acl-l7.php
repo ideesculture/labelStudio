@@ -1,23 +1,23 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 /*
- * Essais du garde-fou ACL (lot L7, CONTRAT.md § e.6) : lecture d'autres
- * tables refusée quand le contrôle d'accès par fiche est actif. Lit la base
- * (catalogue, une fiche) et écrit dans le journal ; ne modifie ni modèle ni
- * réglage. Le contrôle d'accès est simulé (Access::$itemCheckingOverride),
- * app.conf n'est pas touché.
+ * Tests of the ACL safeguard (lot L7, CONTRAT.md § e.6): reading of other
+ * tables refused when item-level access control is enabled. Reads the database
+ * (catalogue, one record) and writes to the event log; changes neither template nor
+ * setting. Access control is simulated (Access::$itemCheckingOverride),
+ * app.conf is not touched.
  *
- *   sudo -u www-data php app/plugins/labelStudio/tests/acl-l7.php --utilisateur=<administrateur> --table=ca_objects --id=<fiche>
+ *   sudo -u www-data php app/plugins/labelStudio/tests/acl-l7.php --utilisateur=<administrator> --table=ca_objects --id=<record>
  */
 declare(strict_types=1);
 
@@ -27,7 +27,7 @@ if (PHP_SAPI !== 'cli') {
 $opts = getopt('', ['utilisateur:', 'table:', 'id:']);
 $setup = getenv('LS_SETUP') ?: dirname(__DIR__, 4) . '/setup.php';
 if (!is_file($setup)) {
-	fwrite(STDERR, "setup.php de Providence introuvable : $setup\n");
+	fwrite(STDERR, "Providence setup.php not found: $setup\n");
 	exit(2);
 }
 require_once $setup;
@@ -47,18 +47,18 @@ function check(string $name, bool $ok): void
 	if (!$ok) {
 		$fails++;
 	}
-	echo ($ok ? 'ok   ' : 'ÉCHEC') . ' ' . $name . "\n";
+	echo ($ok ? 'ok   ' : 'FAIL ') . ' ' . $name . "\n";
 }
 
 $table = (string)($opts['table'] ?? 'ca_objects');
 $id = (int)($opts['id'] ?? 0);
 $user = new ca_users();
 if (!$user->load(['user_name' => (string)($opts['utilisateur'] ?? '')]) || $id < 1) {
-	fwrite(STDERR, "--utilisateur=<compte> et --id=<fiche> attendus\n");
+	fwrite(STDERR, "--utilisateur=<account> and --id=<record> expected\n");
 	exit(2);
 }
 
-// un champ par défaut qui lit une autre table sans filtrage, et un champ filtré
+// a default field that reads another table without filtering, and a filtered field
 $cross = null;
 $filtered = null;
 $local = null;
@@ -76,53 +76,53 @@ foreach (FieldCatalog::defaults($table, null) as $f) {
 		$cross ??= [$f['key'], $def];
 	}
 }
-check("catalogue $table : un champ par défaut qui lit une autre table sans filtrage", $cross !== null);
-check("catalogue $table : un champ par défaut filtré (fiches liées)", $filtered !== null);
+check("catalogue $table: a default field that reads another table without filtering", $cross !== null);
+check("catalogue $table: a filtered default field (related records)", $filtered !== null);
 if ($cross === null || $filtered === null) {
-	echo "$count essais, $fails échec(s)\n";
+	echo "$count tests, $fails failure(s)\n";
 	exit(1);
 }
 [$ck, $cd] = $cross;
 [$fk, $fd] = $filtered;
-$free = ['label' => 'Essai', 'kind' => 'template', 'template' => $cd['template'] . ' '];
+$free = ['label' => 'Test', 'kind' => 'template', 'template' => $cd['template'] . ' '];
 
-// contrôle par fiche inactif : comportement de labelMaker (et de Q-L2-1)
+// item-level checking off: behaviour of labelMaker (and of Q-L2-1)
 Access::$itemCheckingOverride = false;
-check('ACL inactive : champ par défaut d\'une autre table permis', FieldCatalog::freeTemplateRefusal($table, $cd, $ck) === null);
-check('ACL inactive : gabarit libre d\'une autre table refusé (Q-L2-1)', FieldCatalog::freeTemplateRefusal($table, $free, 't_essai') !== null);
+check('ACL off: default field of another table allowed', FieldCatalog::freeTemplateRefusal($table, $cd, $ck) === null);
+check('ACL off: custom display template of another table refused (Q-L2-1)', FieldCatalog::freeTemplateRefusal($table, $free, 't_essai') !== null);
 
-// contrôle par fiche actif
+// item-level checking on
 Access::$itemCheckingOverride = true;
 $msg = FieldCatalog::freeTemplateRefusal($table, $cd, $ck);
-check("ACL active : champ par défaut $ck refusé", $msg !== null && str_starts_with($msg, FieldCatalog::ACL_REFUSAL_PREFIX));
-check("ACL active : même définition sous une clé t_lm_ refusée", FieldCatalog::freeTemplateRefusal($table, $cd, 't_lm_essai') !== null);
-check("ACL active : champ filtré $fk permis", FieldCatalog::freeTemplateRefusal($table, $fd, $fk) === null);
-check('ACL active : définition du champ filtré sous une autre clé refusée', FieldCatalog::freeTemplateRefusal($table, $fd, 't_lm_essai') !== null);
-check('ACL active : bundle de la table permis', FieldCatalog::freeTemplateRefusal($table, ['label' => 'N', 'kind' => 'bundle', 'bundle' => $table . '.idno'], $table . '.idno') === null);
+check("ACL on: default field $ck refused", $msg !== null && str_starts_with($msg, FieldCatalog::aclRefusalPrefix()));
+check("ACL on: same definition under a t_lm_ key refused", FieldCatalog::freeTemplateRefusal($table, $cd, 't_lm_essai') !== null);
+check("ACL on: filtered field $fk allowed", FieldCatalog::freeTemplateRefusal($table, $fd, $fk) === null);
+check('ACL on: definition of the filtered field under another key refused', FieldCatalog::freeTemplateRefusal($table, $fd, 't_lm_essai') !== null);
+check('ACL on: bundle of the table allowed', FieldCatalog::freeTemplateRefusal($table, ['label' => 'N', 'kind' => 'bundle', 'bundle' => $table . '.idno'], $table . '.idno') === null);
 if ($local !== null) {
-	check('ACL active : gabarit de la seule table du modèle permis', FieldCatalog::freeTemplateRefusal($table, $local[1], (string)$local[0]) === null);
+	check('ACL on: display template reading only the table of the template allowed', FieldCatalog::freeTemplateRefusal($table, $local[1], (string)$local[0]) === null);
 }
 $keys = array_column(FieldCatalog::forEditor($user, $table, null), 'key');
-check("ACL active : $ck absent de la palette de l'éditeur", !in_array($ck, $keys, true));
+check("ACL on: $ck absent from the palette of the editor", !in_array($ck, $keys, true));
 
-// refus explicite (authorize) et valeur vide au rendu, avec une entrée de journal
+// explicit refusal (authorize) and empty value at render time, with a log entry
 [$ok, $errors] = RecordData::authorize($user, $table, [$ck => $cd, $table . '.idno' => ['label' => 'N', 'kind' => 'bundle', 'bundle' => $table . '.idno']]);
-check('ACL active : authorize refuse le champ, avec le message', isset($errors[$ck]) && str_starts_with($errors[$ck], FieldCatalog::ACL_REFUSAL_PREFIX) && !isset($ok[$ck]));
-check('ACL active : authorize garde les autres champs', isset($ok[$table . '.idno']));
+check('ACL on: authorize refuses the field, with the message', isset($errors[$ck]) && str_starts_with($errors[$ck], FieldCatalog::aclRefusalPrefix()) && !isset($ok[$ck]));
+check('ACL on: authorize keeps the other fields', isset($ok[$table . '.idno']));
 $before = Schema::db()->query("SELECT COUNT(*) AS n FROM ca_eventlog WHERE source = 'labelstudio' AND message LIKE '[acl.cross_table_refused]%'");
 $n0 = ($before && $before->nextRow()) ? (int)$before->get('n') : -1;
 $res = RecordData::fetch($user, $table, [$id], [$ck . '_rendu' => $cd]);
 $v = $res['records'][0]['values'][$ck . '_rendu'] ?? null;
-check('ACL active : valeur vide au rendu (travail créé avant le changement)', $v === '');
+check('ACL on: empty value at render time (job created before the change)', $v === '');
 $after = Schema::db()->query("SELECT COUNT(*) AS n FROM ca_eventlog WHERE source = 'labelstudio' AND message LIKE '[acl.cross_table_refused]%'");
 $n1 = ($after && $after->nextRow()) ? (int)$after->get('n') : -1;
-check("ACL active : entrée de journal acl.cross_table_refused ($n0 -> $n1)", $n1 > $n0);
+check("ACL on: acl.cross_table_refused log entry ($n0 -> $n1)", $n1 > $n0);
 
-// retour à l'état réel
+// back to the real state
 Access::$itemCheckingOverride = false;
 $res = RecordData::fetch($user, $table, [$id], [$ck => $cd]);
-check('ACL inactive : le même champ est évalué', isset($res['records'][0]['values'][$ck]));
+check('ACL off: the same field is evaluated', isset($res['records'][0]['values'][$ck]));
 Access::$itemCheckingOverride = null;
 
-echo "$count essais, $fails échec(s)\n";
+echo "$count tests, $fails failure(s)\n";
 exit($fails ? 1 : 0);

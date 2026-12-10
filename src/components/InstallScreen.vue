@@ -1,10 +1,11 @@
 <script setup>
-// Écran #/installation (CONTRAT.md § b.3 et i.2) : état du schéma et migrations, moteur PDF.
-// En démonstration (sans plugin), les données affichées sont simulées.
+// Screen #/installation (CONTRAT.md § b.3 and i.2): schema state and migrations, PDF engine.
+// In the demo (without the plugin), the data shown is simulated.
 import { ref, computed } from 'vue'
 import { api, apiMode, boot } from '../lib/api'
 import { status, go } from '../router'
 import { closeApp } from '../lib/host'
+import { t, intlLocale } from '../lib/i18n'
 import Icon from './Icon.vue'
 
 const DEMO = {
@@ -36,7 +37,7 @@ async function migrate() {
   try {
     if (apiMode) await api.post('Migrate', { target: schema.value.latest })
     await refresh()
-    message.value = schema.value.state === 'ok' ? 'Tables installées et à jour.' : ''
+    message.value = schema.value.state === 'ok' ? t('Tables installed and up to date.') : ''
   } catch (e) { error.value = e.message } finally { busy.value = '' }
 }
 async function recheck() {
@@ -49,70 +50,71 @@ async function recheck() {
       status.engine = data.state
       await refresh()
     }
-    message.value = engine.value.state === 'ok' ? 'Le moteur PDF fonctionne.' : ''
+    message.value = engine.value.state === 'ok' ? t('The PDF engine works.') : ''
   } catch (e) { error.value = e.message } finally { busy.value = '' }
 }
 const usable = computed(() => !needsInstall.value && engine.value.state === 'ok')
-const STATE = { ok: 'en service', missing: 'introuvable', misconfigured: 'mal configuré', unsupported: 'version non prise en charge', failing: "en échec à l'essai" }
-const SOURCE = { setting: 'réglage wkhtmltopdfPath', providence: 'external_applications.conf de Providence', path: 'PATH du serveur' }
-const fmtDate = (d) => (d ? new Date(d).toLocaleString('fr-FR') : '')
+const STATE = { ok: t('in service'), missing: t('not found'), misconfigured: t('misconfigured'), unsupported: t('unsupported version'), failing: t('failing its test run') }
+const SOURCE = { setting: t('wkhtmltopdfPath setting'), providence: t('Providence external_applications.conf'), path: t('server PATH') }
+const fmtDate = (d) => (d ? new Date(d).toLocaleString(intlLocale) : '')
+const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt” build, on the web server. Install the wkhtmltox 0.12.6.1 package that matches your system, published at https://github.com/wkhtmltopdf/packaging/releases (for example {command}), then click “Check again”. The wkhtmltopdf package shipped by Debian and Ubuntu does not have the patched Qt and is not suitable. If the program is installed outside the PATH, give its path below.', { command: '<code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code>' })
 </script>
 
 <template>
   <div class="install">
     <header class="bar">
       <span class="brand"><Icon name="label" :size="18" />labelStudio</span>
-      <span class="title">Installation</span>
+      <span class="title">{{ t('Installation') }}</span>
       <span class="spacer"></span>
-      <button v-if="usable" class="link" @click="go('print')"><Icon name="print" :size="14" />Imprimer des étiquettes</button>
-      <button class="link" @click="closeApp()"><Icon name="close" :size="14" />Fermer</button>
+      <button v-if="usable" class="link" @click="go('print')"><Icon name="print" :size="14" />{{ t('Print labels') }}</button>
+      <button class="link" @click="closeApp()"><Icon name="close" :size="14" />{{ t('Close') }}</button>
     </header>
     <main>
-      <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>Démonstration : état simulé, aucune action n'est envoyée au serveur.</span></p>
+      <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>{{ t('Demo: simulated state, no action is sent to the server.') }}</span></p>
 
       <section v-if="!canConfigure">
         <h1>labelStudio</h1>
-        <p v-if="needsInstall">labelStudio n'est pas encore installé (ou est en cours de mise à jour). Contactez l'administrateur de CollectiveAccess.</p>
-        <p v-else-if="engine.state !== 'ok'">L'impression d'étiquettes n'est pas disponible sur ce serveur. Contactez l'administrateur de CollectiveAccess.</p>
+        <p v-if="needsInstall">{{ t('labelStudio is not installed yet (or is being updated). Contact the CollectiveAccess administrator.') }}</p>
+        <p v-else-if="engine.state !== 'ok'">{{ t('Label printing is not available on this server. Contact the CollectiveAccess administrator.') }}</p>
       </section>
 
       <template v-else>
         <section>
-          <h2>Tables de labelStudio</h2>
+          <h2>{{ t('labelStudio tables') }}</h2>
           <template v-if="needsInstall">
-            <h1>{{ schema.state === 'outdated' ? 'Mettre à jour labelStudio' : 'Installer labelStudio' }}</h1>
+            <h1>{{ schema.state === 'outdated' ? t('Update labelStudio') : t('Install labelStudio') }}</h1>
             <ul class="list">
-              <li v-for="m in schema.pending || []" :key="'m' + m.version">Migration {{ String(m.version).padStart(3, '0') }} · {{ m.name }}</li>
-              <li v-for="t in schema.missingTables || []" :key="'t' + t">Table à créer : {{ t }}</li>
+              <li v-for="m in schema.pending || []" :key="'m' + m.version">{{ t('Migration {n} · {name}', { n: String(m.version).padStart(3, '0'), name: m.name }) }}</li>
+              <li v-for="mt in schema.missingTables || []" :key="'t' + mt">{{ t('Table to create: {name}', { name: mt }) }}</li>
             </ul>
             <button class="btn primary" :disabled="!!busy" @click="migrate">
-              <Icon name="check" :size="15" />{{ busy === 'migrate' ? 'Installation en cours…' : schema.state === 'outdated' ? 'Mettre à jour' : 'Installer' }}
+              <Icon name="check" :size="15" />{{ busy === 'migrate' ? t('Installing…') : schema.state === 'outdated' ? t('Update') : t('Install') }}
             </button>
           </template>
           <template v-else>
-            <p>Version du schéma : <strong>{{ schema.version }}</strong><span v-if="schema.state === 'newer'"> (plus récente que le plugin {{ B.pluginVersion }} : modification des modèles désactivée)</span>.</p>
+            <p>{{ t('Schema version:') }} <strong>{{ schema.version }}</strong><span v-if="schema.state === 'newer'">{{ ' ' + t('(newer than plugin {version}: template editing disabled)', { version: B.pluginVersion }) }}</span>.</p>
             <table v-if="(schema.history || []).length" class="hist">
-              <tr><th>N°</th><th>Migration</th><th>Appliquée le</th><th>Par</th></tr>
+              <tr><th>{{ t('No.') }}</th><th>{{ t('Migration') }}</th><th>{{ t('Applied on') }}</th><th>{{ t('By') }}</th></tr>
               <tr v-for="h in schema.history" :key="h.version"><td>{{ String(h.version).padStart(3, '0') }}</td><td>{{ h.name }}</td><td>{{ fmtDate(h.appliedOn) }}</td><td>{{ h.appliedBy }}</td></tr>
             </table>
           </template>
         </section>
 
         <section>
-          <h2>Moteur PDF</h2>
+          <h2>{{ t('PDF engine') }}</h2>
           <dl class="kv">
-            <dt>État</dt><dd :class="engine.state === 'ok' ? 'ok' : 'ko'">{{ STATE[engine.state] || engine.state }}</dd>
-            <dt>Programme</dt><dd>{{ engine.path || '—' }}<span v-if="engine.source"> ({{ SOURCE[engine.source] }})</span></dd>
-            <dt>Version</dt><dd>{{ engine.version || '—' }}<span v-if="engine.patchedQt === true"> avec Qt patché</span><span v-else-if="engine.patchedQt === false"> sans Qt patché</span></dd>
-            <dt v-if="engine.reason">Raison</dt><dd v-if="engine.reason">{{ engine.reason }}</dd>
+            <dt>{{ t('State') }}</dt><dd :class="engine.state === 'ok' ? 'ok' : 'ko'">{{ STATE[engine.state] || engine.state }}</dd>
+            <dt>{{ t('Program') }}</dt><dd>{{ engine.path || '—' }}<span v-if="engine.source"> ({{ SOURCE[engine.source] }})</span></dd>
+            <dt>{{ t('Version') }}</dt><dd>{{ engine.version || '—' }}<span v-if="engine.patchedQt === true">{{ ' ' + t('with patched Qt') }}</span><span v-else-if="engine.patchedQt === false">{{ ' ' + t('without patched Qt') }}</span></dd>
+            <dt v-if="engine.reason">{{ t('Reason') }}</dt><dd v-if="engine.reason">{{ engine.reason }}</dd>
           </dl>
           <template v-if="engine.state !== 'ok'">
-            <p class="msg">labelStudio a besoin de wkhtmltopdf 0.12.6, version « with patched qt », sur le serveur web. Installez le paquet wkhtmltox 0.12.6.1 qui correspond à votre système, publié sur https://github.com/wkhtmltopdf/packaging/releases (par exemple <code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code>), puis cliquez sur « Vérifier de nouveau ». Le paquet wkhtmltopdf fourni par Debian et Ubuntu n'a pas le Qt patché et ne convient pas. Si le programme est installé hors du PATH, indiquez son chemin ci-dessous.</p>
-            <label class="field">Chemin de wkhtmltopdf (wkhtmltopdfPath)
+            <p class="msg" v-html="wkHelp"></p>
+            <label class="field">{{ t('Path to wkhtmltopdf (wkhtmltopdfPath)') }}
               <input v-model="path" class="input" type="text" placeholder="/usr/local/bin/wkhtmltopdf" maxlength="500" />
             </label>
           </template>
-          <button class="btn" :disabled="!!busy" @click="recheck"><Icon name="refresh" :size="15" />{{ busy === 'engine' ? 'Vérification…' : 'Vérifier de nouveau' }}</button>
+          <button class="btn" :disabled="!!busy" @click="recheck"><Icon name="refresh" :size="15" />{{ busy === 'engine' ? t('Checking…') : t('Check again') }}</button>
         </section>
         <p v-if="message" class="note ok"><Icon name="check" :size="15" /><span>{{ message }}</span></p>
         <p v-if="error" class="note warn"><Icon name="warning" :size="15" /><span>{{ error }}</span></p>

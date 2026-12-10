@@ -1,23 +1,24 @@
-// Sélection réelle de fiches (CONTRAT.md § g.4) : remplace data/context.js quand la page hôte du plugin
-// fournit LABELSTUDIO_BOOT. Au démarrage, la sélection est figée (POST Selection) puis l'adresse porte
-// sel= (un rechargement relit la même sélection). Les valeurs des champs dépendent du modèle choisi :
-// elles sont lues par paquets de limits.recordsPerRequest (POST Records), avec la progression.
+// Real selection of records (CONTRAT.md § g.4): replaces data/context.js when the plugin host page
+// provides LABELSTUDIO_BOOT. At start-up, the selection is frozen (POST Selection), then the URL carries
+// sel= (a reload reads the same selection again). Field values depend on the chosen template:
+// they are read in batches of limits.recordsPerRequest (POST Records), with progress reporting.
 import { reactive } from 'vue'
 import { api, apiMode, boot } from './api'
 import { getEntry } from './library'
 import { isFieldKey } from './template'
+import { t } from './i18n'
 
 const KIND = {
-  record: { kindLabel: 'Fiche', back: 'Retour à la fiche' },
-  ids: { kindLabel: 'Sélection', back: 'Retour aux résultats' },
-  set: { kindLabel: 'Ensemble', back: "Retour à l'ensemble" },
-  find: { kindLabel: 'Recherche', back: 'Retour aux résultats' },
+  record: { kindLabel: t('Record'), back: t('Back to the record') },
+  ids: { kindLabel: t('Selection'), back: t('Back to the results') },
+  set: { kindLabel: t('Set'), back: t('Back to the set') },
+  find: { kindLabel: t('Search'), back: t('Back to the results') },
 }
 
 export const selection = reactive({
-  ready: false, error: null, sel: null, kind: 'record', kindLabel: '', back: 'Fermer', title: '', table: null,
+  ready: false, error: null, sel: null, kind: 'record', kindLabel: '', back: t('Close'), title: '', table: null,
   ids: [], types: {}, count: 0, denied: 0, returnUrl: null,
-  // fiches du modèle en cours : {_id, _type, _title, ...valeurs}
+  // records for the current template: {_id, _type, _title, ...values}
   records: [], recordsKey: null, loading: false, progress: 0, fieldErrors: {}, missing: 0,
 })
 
@@ -28,7 +29,7 @@ function applySelection(d) {
   })
 }
 
-/** Fige ou relit la sélection de la page hôte. */
+/** Freezes or re-reads the selection of the host page. */
 export async function initSelection() {
   if (!apiMode) return
   const c = boot.context || {}
@@ -41,13 +42,13 @@ export async function initSelection() {
       if (c.ctx === 'set') req.setId = c.setId
       if (c.ctx === 'find') req.findType = c.findType
       applySelection((await api.post('Selection', req)).data)
-      // L'adresse porte désormais la sélection figée, plus le contexte
+      // The URL now carries the frozen selection, no longer the context
       const u = new URL(location.href)
       for (const k of ['ctx', 'id', 'set_id', 'find_type']) u.searchParams.delete(k)
       u.searchParams.set('sel', selection.sel)
       history.replaceState(history.state, '', u.toString())
     } else {
-      Object.assign(selection, { kind: 'none', kindLabel: '', title: '', table: c.table || null, back: 'Fermer' })
+      Object.assign(selection, { kind: 'none', kindLabel: '', title: '', table: c.table || null, back: t('Close') })
     }
   } catch (e) {
     selection.error = e
@@ -59,7 +60,7 @@ function flatten(rv) {
   return { ...rv.values, _id: rv.id, _type: rv.type, _title: rv.title }
 }
 
-// Corps de Records pour un modèle : templateId s'il est enregistré, sinon ses champs
+// Records request body for a template: templateId if it is saved, otherwise its fields
 function fieldsRequest(template) {
   const e = template && template.id ? getEntry(template.id) : null
   if (e && e.serverId) return { key: 's' + e.serverId + ':' + e.revision, body: { templateId: e.serverId } }
@@ -84,7 +85,7 @@ async function fetchValues(table, ids, body, onBatch) {
 }
 
 let pending = null
-/** Charge les valeurs de toutes les fiches de la sélection pour ce modèle (sans effet en démonstration). */
+/** Loads the values of all the records of the selection for this template (no effect in the demo). */
 export async function loadRecords(template) {
   if (!apiMode || !template || !selection.ids.length) return
   const { key, body } = fieldsRequest(template)
@@ -114,7 +115,7 @@ export async function loadRecords(template) {
   return p
 }
 
-// Première fiche de la sélection, pour les vignettes : une requête par modèle, gardée en mémoire
+// First record of the selection, for the thumbnails: one request per template, kept in memory
 const samples = reactive({})
 export function sampleFor(template) {
   if (!apiMode || !template || !selection.ids.length) return null

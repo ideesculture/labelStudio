@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 
@@ -25,12 +25,12 @@ use LabelStudio\Schema;
 use LabelStudio\Selection;
 
 /**
- * Page hôte de l'application Vue (CONTRAT.md § g.4) et ouverture par
- * formulaire (Open, lot L2/L3 : sélections).
+ * Host page of the Vue application (CONTRAT.md § g.4) and opening through
+ * a form (Open, batch L2/L3: selections).
  *
- * L'interface est en Vue (D6), sauf l'écran d'installation, rendu par la vue
- * classique de Providence views/installation_html.php (menu et en-tête
- * conservés). Sans ui/dist, les autres écrans affichent un écran de secours.
+ * The interface is written in Vue (D6), except for the installation screen,
+ * rendered by the classic Providence view views/installation_html.php (menu
+ * and header kept). Without ui/dist, the other screens show a fallback screen.
  */
 class LsHostController extends ActionController
 {
@@ -79,11 +79,13 @@ class LsHostController extends ActionController
 				'findType' => ($ft = (string)$this->request->getParameter('find_type', pString)) !== '' && preg_match('/^[a-z_]{1,50}$/', $ft) ? $ft : null,
 			],
 			'route' => $route,
-			// vocabulaire des portées partagées (conf/labelstudio.conf) ; objet vide : libellés par défaut
+			// UI language of the interface (Providence locale of the user)
+			'locale' => I18n::locale(),
+			// vocabulary of the shared scopes (conf/labelstudio.conf); empty object: default labels
 			'scopeLabels' => (object)Plugin::scopeLabels(),
 		];
-		// Installation (demandée, ou imposée par l'état des tables ou du moteur) : vue classique
-		// de Providence, avec menu et en-tête. Dans l'iframe (embed), la page reste autonome.
+		// Installation (requested, or imposed by the state of the tables or of the engine): classic
+		// Providence view, with menu and header. In the iframe (embed), the page stays standalone.
 		$schemaReady = in_array($boot['schema']['state'] ?? '', ['ok', 'newer'], true);
 		if (!$boot['embed'] && ($route === 'installation' || !$schemaReady)) {
 			$this->request->isDownload(false);
@@ -100,7 +102,7 @@ class LsHostController extends ActionController
 		$this->page(200, $html);
 	}
 
-	/** Open : sélection figée puis 303 (lot L2, sélections). */
+	/** Open: frozen selection, then 303 (batch L2, selections). */
 	public function Open(): void
 	{
 		$this->request->isDownload(true);
@@ -134,7 +136,7 @@ class LsHostController extends ActionController
 		}
 		$schema = Schema::state();
 		if (!in_array($schema['state'] ?? '', ['ok', 'newer'], true)) {
-			// tables absentes ou à mettre à jour : la page hôte présente l'installation
+			// tables missing or to be upgraded: the host page shows the installation
 			$this->redirect303($params + ['route' => 'installation']);
 			return;
 		}
@@ -157,7 +159,7 @@ class LsHostController extends ActionController
 		$this->redirect303(['sel' => (string)$sel['sel']] + $params + ['route' => 'imprimer']);
 	}
 
-	/** Redirection 303 vers la page hôte (§ openapi, LsHost/Open). @param array<string, string|int> $params */
+	/** 303 redirect to the host page (§ openapi, LsHost/Open). @param array<string, string|int> $params */
 	private function redirect303(array $params): void
 	{
 		$url = Plugin::hostUrl() . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
@@ -173,10 +175,10 @@ class LsHostController extends ActionController
 	}
 
 	/**
-	 * Adresse de retour par défaut : la page de Providence d'où vient
-	 * l'utilisateur (menu Gérer, par exemple), si elle est de la même origine
-	 * et n'est pas une page du plugin. Null sinon : l'application revient
-	 * alors à l'accueil de Providence.
+	 * Default return address: the Providence page the user comes from (the
+	 * Manage menu, for instance), if it has the same origin and is not a page
+	 * of the plugin. Null otherwise: the application then goes back to the
+	 * Providence home page.
 	 */
 	private static function refererPath(): ?string
 	{
@@ -209,7 +211,13 @@ class LsHostController extends ActionController
 		return htmlspecialchars($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 
-	/** JSON pour <script> : aucune valeur ne peut fermer la balise. */
+	/** Language code of the page (lang attribute), from the interface language. */
+	private static function lang(): string
+	{
+		return I18n::locale() === 'fr_FR' ? 'fr' : 'en';
+	}
+
+	/** JSON for <script>: no value can close the tag. */
 	private static function scriptJson(array $data): string
 	{
 		return (string)json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -217,12 +225,12 @@ class LsHostController extends ActionController
 
 	private function simplePage(string $message): string
 	{
-		return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<title>' . self::e(I18n::t('host.title')) . '</title></head><body style="font-family:sans-serif;margin:2em">'
 			. '<p id="labelstudio-message">' . self::e($message) . '</p></body></html>';
 	}
 
-	/** Page de l'application Vue, à partir du manifeste de Vite (§ a). */
+	/** Page of the Vue application, built from the Vite manifest (§ a). */
 	private function vuePage(array $boot, string $manifestFile): string
 	{
 		$manifest = json_decode((string)file_get_contents($manifestFile), true);
@@ -246,7 +254,7 @@ class LsHostController extends ActionController
 		$head .= '<link rel="stylesheet" href="' . self::e($print . '/print.css') . '">' . "\n";
 		$head .= '<script src="' . self::e($print . '/qrcode.js') . '"></script>' . "\n";
 		$head .= '<script src="' . self::e($print . '/render.js') . '"></script>' . "\n";
-		return '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<title>' . self::e(I18n::t('host.title')) . '</title>' . "\n" . $head
 			. '<script>window.LABELSTUDIO_BOOT = ' . self::scriptJson($boot) . ';</script>' . "\n"
@@ -255,8 +263,8 @@ class LsHostController extends ActionController
 	}
 
 	/**
-	 * Écran de secours sans interface compilée : état, installation des
-	 * tables (droit configure) ou message « pas encore installé ».
+	 * Fallback screen without the compiled interface: state, installation of
+	 * the tables (configure right) or "not installed yet" message.
 	 */
 	private function fallbackPage(array $boot): string
 	{
@@ -312,7 +320,7 @@ class LsHostController extends ActionController
   if (c) { c.onclick = function () { c.disabled = true; post('EngineCheck', {}); }; }
 }());
 JS;
-		return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<title>' . self::e(I18n::t('host.title')) . '</title>'
 			. '<script>window.LABELSTUDIO_BOOT = ' . self::scriptJson($boot) . ';</script>'
 			. '</head><body style="font-family:sans-serif;margin:2em">' . $body

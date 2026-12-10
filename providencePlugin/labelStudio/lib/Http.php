@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,16 +15,16 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Enveloppes JSON, erreurs, CSRF et lecture du corps (CONTRAT.md § e.1 à e.3, e.8).
+ * JSON envelopes, errors, CSRF and reading of the body (CONTRAT.md § e.1 to e.3, e.8).
  */
 final class Http
 {
 	public const MAX_BODY = 6 * 1024 * 1024;
 
-	/** Dernier corps JSON lu (texte brut), pour un second décodage en objets. */
+	/** Last JSON body read (raw text), for a second decoding into objects. */
 	public static ?string $lastRaw = null;
 
-	/** Code d'erreur -> statut HTTP (§ e.8). */
+	/** Error code -> HTTP status (§ e.8). */
 	public const STATUS = [
 		'BAD_REQUEST' => 400,
 		'VALIDATION_FAILED' => 422,
@@ -85,7 +85,7 @@ final class Http
 		return is_string($json) ? $json : '{"ok":false,"error":{"code":"INTERNAL_ERROR","message":"JSON"}}';
 	}
 
-	/** Origine du site (schéma, hôte, port). */
+	/** Origin of the site (scheme, host, port). */
 	public static function siteOrigin(): string
 	{
 		$https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
@@ -94,7 +94,7 @@ final class Http
 		return ($https ? 'https' : 'http') . '://' . $host;
 	}
 
-	/** Vrai si l'en-tête Origin est absent ou égal à l'origine du site. */
+	/** True if the Origin header is missing or equal to the origin of the site. */
 	public static function originAllowed(): bool
 	{
 		$origin = $_SERVER['HTTP_ORIGIN'] ?? null;
@@ -104,7 +104,7 @@ final class Http
 		return strcasecmp(rtrim((string)$origin, '/'), self::siteOrigin()) === 0;
 	}
 
-	/** Lit et décode le corps JSON. @return array<string, mixed>|null null si illisible */
+	/** Reads and decodes the JSON body. @return array<string, mixed>|null null if unreadable */
 	public static function readJsonBody(?string &$errorCode = null): ?array
 	{
 		$length = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
@@ -130,8 +130,8 @@ final class Http
 	}
 
 	/**
-	 * Propriété du dernier corps JSON, décodée en objets (stdClass) : les
-	 * objets vides restent des objets, comme l'exige la validation des modèles.
+	 * Property of the last JSON body, decoded into objects (stdClass): empty
+	 * objects stay objects, as required by the validation of templates.
 	 */
 	public static function rawBodyProperty(string $name): mixed
 	{
@@ -142,7 +142,7 @@ final class Http
 		return ($obj instanceof \stdClass && property_exists($obj, $name)) ? $obj->{$name} : null;
 	}
 
-	/** Chemin de retour de même origine (commence par / mais pas //), sinon null. */
+	/** Same-origin return path (starts with / but not //), otherwise null. */
 	public static function safeReturnPath(?string $value): ?string
 	{
 		if ($value === null || $value === '') {

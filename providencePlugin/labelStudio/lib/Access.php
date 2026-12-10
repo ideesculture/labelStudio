@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,8 +15,8 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Droits (CONTRAT.md § f) : print pour tout utilisateur connecté (D1),
- * puis trois actions de rôle refusées par défaut.
+ * Rights (CONTRAT.md § f): print for any logged-in user (D1), then three
+ * role actions denied by default.
  */
 final class Access
 {
@@ -24,14 +24,14 @@ final class Access
 	public const ACTION_SHARED = 'can_manage_shared_labelstudio_templates';
 	public const ACTION_CONFIGURE = 'can_configure_labelstudio';
 
-	/** Correspondance droit de l'API -> action de rôle. */
+	/** Mapping API right -> role action. */
 	public const RIGHT_ACTIONS = [
 		'editTemplates' => self::ACTION_EDIT,
 		'manageShared' => self::ACTION_SHARED,
 		'configure' => self::ACTION_CONFIGURE,
 	];
 
-	/** Liste des actions de rôle (getRoleActionList). @return array<string, array{label: string, description: string}> */
+	/** List of the role actions (getRoleActionList). @return array<string, array{label: string, description: string}> */
 	public static function roleActionList(): array
 	{
 		return [
@@ -42,9 +42,9 @@ final class Access
 	}
 
 	/**
-	 * Parade du cache des actions de rôle (§ f.2) : si l'entrée
-	 * role_action_list de CompositeCache ne connaît pas les actions du
-	 * plugin, on la supprime pour qu'elle soit recalculée.
+	 * Workaround for the cache of role actions (§ f.2): if the
+	 * role_action_list entry of CompositeCache does not know the actions of
+	 * the plugin, it is deleted so that it gets rebuilt.
 	 */
 	public static function purgeStaleRoleActionCache(): void
 	{
@@ -56,7 +56,7 @@ final class Access
 			if (is_array($list) && !isset($list[self::ACTION_CONFIGURE])) {
 				\CompositeCache::delete('role_action_list', 'ApplicationPluginManager');
 				if (class_exists('\ca_user_roles')) {
-					// liste déjà chargée dans la requête : à recalculer
+					// list already loaded in this request: to be rebuilt
 					$prop = new \ReflectionProperty('\ca_user_roles', 's_action_list');
 					if ($prop->isStatic()) {
 						$prop->setAccessible(true);
@@ -65,7 +65,7 @@ final class Access
 				}
 			}
 		} catch (\Throwable $e) {
-			// sans effet : le cache sera recalculé à son expiration
+			// harmless: the cache will be rebuilt when it expires
 		}
 	}
 
@@ -99,7 +99,7 @@ final class Access
 		return $user->canDoAction($action) === true;
 	}
 
-	/** Rights d'openapi.yaml. @return array<string, bool> */
+	/** Rights of openapi.yaml. @return array<string, bool> */
 	public static function rights(?\ca_users $user): array
 	{
 		return [
@@ -111,7 +111,7 @@ final class Access
 		];
 	}
 
-	/** User d'openapi.yaml. @return array<string, mixed> */
+	/** User of openapi.yaml. @return array<string, mixed> */
 	public static function userInfo(?\ca_users $user): array
 	{
 		if (!$user || !$user->getPrimaryKey()) {
@@ -137,11 +137,11 @@ final class Access
 		];
 	}
 
-	// ------------------------------------------------------------------ accès aux fiches (lot L2)
+	// ------------------------------------------------------------------ access to records (batch L2)
 
 	/**
-	 * Vrai si le contrôle d'accès par fiche (ACL, app.conf
-	 * perform_item_level_access_checking) est actif. Réglable pour les essais.
+	 * True if item-level access control (ACL, app.conf
+	 * perform_item_level_access_checking) is enabled. Can be overridden for tests.
 	 */
 	public static function itemCheckingEnabled(): bool
 	{
@@ -151,20 +151,20 @@ final class Access
 		return (bool)\Configuration::load()->get('perform_item_level_access_checking');
 	}
 
-	/** Essais seulement : force la valeur de itemCheckingEnabled() (null : app.conf). */
+	/** Tests only: forces the value of itemCheckingEnabled() (null: app.conf). */
 	public static ?bool $itemCheckingOverride = null;
 
-	/** Vrai si le contrôle d'accès par type est actif (app.conf). */
+	/** True if type-level access control is enabled (app.conf). */
 	public static function typeCheckingEnabled(): bool
 	{
 		return (bool)\Configuration::load()->get('perform_type_access_checking');
 	}
 
 	/**
-	 * Identifiants de types de la table lisibles par l'utilisateur, ou null
-	 * s'il n'y a aucune restriction (ni contrôle par type, ni
-	 * <table>_restrict_to_types). Équivalent de caGetTypeRestrictionsForUser,
-	 * sans dépendre de la requête globale (file de travaux, ligne de commande).
+	 * Identifiers of the types of the table that the user can read, or null
+	 * if there is no restriction (neither type-level control nor
+	 * <table>_restrict_to_types). Equivalent of caGetTypeRestrictionsForUser,
+	 * without depending on the global request (job queue, command line).
 	 * @return list<int>|null
 	 */
 	public static function readableTypeIds(\ca_users $user, string $table): ?array
@@ -195,9 +195,9 @@ final class Access
 	}
 
 	/**
-	 * Fiches lisibles parmi $ids, dans l'ordre reçu : fiches existantes, non
-	 * supprimées, autorisées par caCanRead (restrictions de type et contrôle
-	 * d'accès par fiche). Rend [lisibles, refusées, absentes].
+	 * Readable records among $ids, in the order received: existing records,
+	 * not deleted, allowed by caCanRead (type restrictions and item-level
+	 * access control). Returns [readable, denied, missing].
 	 * @param list<int> $ids
 	 * @return array{0: list<int>, 1: list<int>, 2: list<int>}
 	 */
@@ -229,8 +229,8 @@ final class Access
 			foreach ((array)$ok as $id) {
 				$readable[(int)$id] = true;
 			}
-			// garde-fou : sans contrôle actif, caCanRead rend toutes les fiches ;
-			// la restriction de types par configuration est appliquée en plus
+			// safeguard: with no control enabled, caCanRead returns every record;
+			// the type restriction set in the configuration is applied on top
 			$typeIds = self::readableTypeIds($user, $table);
 			if ($typeIds !== null && $t->hasField('type_id')) {
 				$byType = FieldCatalog::typeIdsOf($table, array_keys($readable));
@@ -246,7 +246,7 @@ final class Access
 		return [$allowed, $denied, $missing];
 	}
 
-	/** Vrai si l'utilisateur peut lire le bundle (table.bundle ou code d'élément). */
+	/** True if the user can read the bundle (table.bundle or element code). */
 	public static function bundleReadable(\ca_users $user, string $table, string $bundle): bool
 	{
 		$level = $user->getBundleAccessLevel($table, $bundle);
@@ -257,10 +257,10 @@ final class Access
 	}
 
 	/**
-	 * Exécute $fn avec $AUTH_CURRENT_USER_ID égal à l'utilisateur donné :
-	 * Providence s'en sert pour filtrer les résultats par contrôle d'accès
-	 * par fiche (caMakeSearchResult). Indispensable dans la file de travaux,
-	 * où un même processus peut traiter les travaux de plusieurs utilisateurs.
+	 * Runs $fn with $AUTH_CURRENT_USER_ID set to the given user: Providence
+	 * uses it to filter results by item-level access control
+	 * (caMakeSearchResult). Required in the job queue, where a single process
+	 * may handle the jobs of several users.
 	 */
 	public static function withActingUser(\ca_users $user, callable $fn): mixed
 	{
@@ -278,7 +278,7 @@ final class Access
 		}
 	}
 
-	/** Identifiants des groupes dont l'utilisateur est membre. @return list<int> */
+	/** Identifiers of the groups the user is a member of. @return list<int> */
 	public static function groupIds(\ca_users $user): array
 	{
 		$list = $user->getUserGroups();

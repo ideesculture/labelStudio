@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,26 +15,26 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Catalogue des champs par table et par type (CONTRAT.md § e.6).
+ * Field catalogue per table and per type (CONTRAT.md § e.6).
  *
- * Catalogue par défaut, sans aucune configuration (E5) :
- *  1. intrinsèques : numéro, libellé préféré (nom affiché des entités), type ;
- *  2. éléments de métadonnées applicables à la table et au type ; pour un
- *     conteneur, le conteneur entier et chacun de ses sous-éléments ;
- *  3. fiches liées d'un niveau (tables de § g.1) : libellé et numéro ;
- *  4. parent, si la table est hiérarchique ;
- *  5. objets : emplacement lié avec sa hiérarchie (t_emplacement).
+ * Default catalogue, without any configuration (E5):
+ *  1. intrinsics: identifier, preferred label (display name for entities), type;
+ *  2. metadata elements that apply to the table and to the type; for a
+ *     container, the whole container and each of its sub-elements;
+ *  3. related records, one level deep (tables of § g.1): label and identifier;
+ *  4. parent, if the table is hierarchical;
+ *  5. objects: related storage location with its hierarchy (t_emplacement).
  *
- * Puis la configuration (labelstudio_fields) : réglages « tous les types »
- * (type_code vide), puis réglages du type ; désactivation, libellé, rubrique,
- * rang, champs ajoutés.
+ * Then the configuration (labelstudio_fields): "all types" settings
+ * (empty type_code), then the settings of the type; disabling, label, group,
+ * rank, added fields.
  */
 final class FieldCatalog
 {
-	/** Types de données sans valeur textuelle imprimable (fichiers, médias, plans). */
+	/** Data types without a printable text value (files, media, floor plans). */
 	private const SKIPPED_DATATYPES = [7, 15, 16, 17, 18, 19, 21, 31, 34];
 
-	/** Types de données « autorité » : la valeur désigne une fiche d'une autre table. */
+	/** "Authority" data types: the value points to a record of another table. */
 	public const AUTHORITY_DATATYPES = [
 		22 => 'ca_entities', 23 => 'ca_places', 24 => 'ca_occurrences', 25 => 'ca_collections',
 		26 => 'ca_storage_locations', 27 => 'ca_loans', 28 => 'ca_movements', 29 => 'ca_objects', 30 => 'ca_object_lots',
@@ -50,9 +50,9 @@ final class FieldCatalog
 		self::$cache = [];
 	}
 
-	// ------------------------------------------------------------------ tables et types
+	// ------------------------------------------------------------------ tables and types
 
-	/** Tables actives : retenues, non désactivées par Providence, présentes dans le réglage tables. @return list<string> */
+	/** Active tables: supported, not disabled by Providence, present in the tables setting. @return list<string> */
 	public static function activeTables(): array
 	{
 		$config = \Configuration::load();
@@ -78,14 +78,14 @@ final class FieldCatalog
 		return in_array($table, self::activeTables(), true);
 	}
 
-	/** Tables retenues (§ g.1) existantes dans Providence, actives ou non. */
+	/** Supported tables (§ g.1) that exist in Providence, active or not. */
 	public static function isKnownTable(string $table): bool
 	{
 		return in_array($table, Plugin::TABLES, true) && \Datamodel::tableExists($table);
 	}
 
 	/**
-	 * Types de la table (éléments de la liste des types, sauf la racine).
+	 * Types of the table (items of the type list, except the root).
 	 * @return list<array{item_id: int, idno: string, parent_id: int|null, name: string, rank: int}>
 	 */
 	public static function typeRows(string $table): array
@@ -123,7 +123,7 @@ final class FieldCatalog
 		return self::$cache[$key] = $rows;
 	}
 
-	/** @param list<int> $itemIds @return array<int, string> libellé de l'élément de liste dans la langue de l'interface */
+	/** @param list<int> $itemIds @return array<int, string> label of the list item in the interface language */
 	private static function listItemNames(array $itemIds): array
 	{
 		if (!$itemIds) {
@@ -201,7 +201,7 @@ final class FieldCatalog
 	}
 
 	/**
-	 * TableInfo d'openapi.yaml pour les tables actives, avec les seuls types lisibles.
+	 * TableInfo of openapi.yaml for the active tables, with the readable types only.
 	 * @return list<array<string, mixed>>
 	 */
 	public static function tablesFor(\ca_users $user): array
@@ -231,9 +231,9 @@ final class FieldCatalog
 		return $out;
 	}
 
-	// ------------------------------------------------------------------ catalogue par défaut
+	// ------------------------------------------------------------------ default catalogue
 
-	/** Champ numéro de la table (idno, idno_stub pour les lots). */
+	/** Identifier field of the table (idno, idno_stub for lots). */
 	public static function idnoField(string $table): ?string
 	{
 		$t = \Datamodel::getInstanceByTableName($table, true);
@@ -241,7 +241,7 @@ final class FieldCatalog
 		return $f ? (string)$f : null;
 	}
 
-	/** Chemin du libellé préféré imprimable (nom affiché des entités). */
+	/** Path of the printable preferred label (display name for entities). */
 	public static function labelBundle(string $table): string
 	{
 		return $table === 'ca_entities' ? 'ca_entities.preferred_labels.displayname' : $table . '.preferred_labels';
@@ -253,7 +253,7 @@ final class FieldCatalog
 		return $t && $t->getProperty('HIERARCHY_PARENT_ID_FLD') && $t->getProperty('HIERARCHY_TYPE');
 	}
 
-	/** Gabarits des fiches liées (§ e.6, 3). */
+	/** Display templates of related records (§ e.6, 3). */
 	public static function relatedTemplate(string $related, string $what): string
 	{
 		$path = $what === 'idno' ? $related . '.' . (self::idnoField($related) ?? 'idno') : $related . '.preferred_labels';
@@ -262,7 +262,7 @@ final class FieldCatalog
 
 	public const EMPLACEMENT_TEMPLATE = '<unit relativeTo="ca_storage_locations">^ca_storage_locations.hierarchy.preferred_labels.name%delimiter=_›_</unit>';
 
-	/** Tables retenues reliées directement à $table (clé étrangère ou table de relation). @return list<string> */
+	/** Supported tables directly related to $table (foreign key or relationship table). @return list<string> */
 	public static function relatedTables(string $table): array
 	{
 		$out = [];
@@ -280,7 +280,7 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Éléments de métadonnées racines applicables (type null : tous les types).
+	 * Root metadata elements that apply (null type: all types).
 	 * @return list<array<string, mixed>>
 	 */
 	private static function rootElements(string $table, ?int $typeId): array
@@ -313,7 +313,7 @@ final class FieldCatalog
 		return self::$cache[$key] = $rows;
 	}
 
-	/** Informations sur un élément de métadonnées par code (null si inconnu). @return array{element_id: int, datatype: int, root_code: string}|null */
+	/** Information about a metadata element by code (null if unknown). @return array{element_id: int, datatype: int, root_code: string}|null */
 	public static function elementInfo(string $code): ?array
 	{
 		$key = 'el/' . $code;
@@ -334,8 +334,8 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Catalogue par défaut d'une table pour un type (null : tous les types).
-	 * @return list<array<string, mixed>> CatalogField sans enabled ni source
+	 * Default catalogue of a table for a type (null: all types).
+	 * @return list<array<string, mixed>> CatalogField without enabled or source
 	 */
 	public static function defaults(string $table, ?int $typeId): array
 	{
@@ -344,26 +344,26 @@ final class FieldCatalog
 			return self::$cache[$key];
 		}
 		$t = \Datamodel::getInstanceByTableName($table, true);
-		$gRecord = 'Fiche';
+		$gRecord = I18n::t('catalog.group.record');
 		$fields = [];
 		$add = static function (array $f) use (&$fields): void {
 			if (!isset($fields[$f['key']])) {
 				$f['label'] = self::plainText((string)$f['label'], (string)$f['key']);
-				$f['group'] = self::plainText((string)$f['group'], 'Fiche');
+				$f['group'] = self::plainText((string)$f['group'], I18n::t('catalog.group.record'));
 				$f['rank'] = count($fields);
 				$fields[$f['key']] = $f;
 			}
 		};
-		// 1. intrinsèques
+		// 1. intrinsics
 		if ($idno = self::idnoField($table)) {
-			$add(['key' => $table . '.' . $idno, 'label' => 'Numéro', 'group' => $gRecord, 'kind' => 'bundle', 'bundle' => $table . '.' . $idno]);
+			$add(['key' => $table . '.' . $idno, 'label' => I18n::t('catalog.label.idno'), 'group' => $gRecord, 'kind' => 'bundle', 'bundle' => $table . '.' . $idno]);
 		}
 		$lb = self::labelBundle($table);
-		$add(['key' => $lb, 'label' => $table === 'ca_entities' ? 'Nom' : 'Libellé', 'group' => $gRecord, 'kind' => 'bundle', 'bundle' => $lb]);
+		$add(['key' => $lb, 'label' => $table === 'ca_entities' ? I18n::t('catalog.label.name') : I18n::t('catalog.label.title'), 'group' => $gRecord, 'kind' => 'bundle', 'bundle' => $lb]);
 		if ($t->hasField('type_id')) {
-			$add(['key' => $table . '.type_id', 'label' => 'Type', 'group' => $gRecord, 'kind' => 'bundle', 'bundle' => $table . '.type_id']);
+			$add(['key' => $table . '.type_id', 'label' => I18n::t('catalog.label.type'), 'group' => $gRecord, 'kind' => 'bundle', 'bundle' => $table . '.type_id']);
 		}
-		// 2. métadonnées
+		// 2. metadata
 		foreach (self::rootElements($table, $typeId) as $el) {
 			$dt = (int)$el['datatype'];
 			$code = (string)$el['element_code'];
@@ -387,7 +387,7 @@ final class FieldCatalog
 				if (!$printable) {
 					continue;
 				}
-				// conteneur entier : pas s'il contient une autorité (fiche liée non contrôlée)
+				// whole container: not if it holds an authority (related record that is not access-checked)
 				if (!$hasAuthority) {
 					$add(['key' => $table . '.' . $code, 'label' => $label, 'group' => $label, 'kind' => 'bundle', 'bundle' => $table . '.' . $code]);
 				}
@@ -400,29 +400,29 @@ final class FieldCatalog
 				}
 				continue;
 			}
-			$add(['key' => $table . '.' . $code, 'label' => $label, 'group' => 'Métadonnées', 'kind' => 'bundle', 'bundle' => $table . '.' . $code]);
+			$add(['key' => $table . '.' . $code, 'label' => $label, 'group' => I18n::t('catalog.group.metadata'), 'kind' => 'bundle', 'bundle' => $table . '.' . $code]);
 		}
-		// 3. fiches liées
+		// 3. related records
 		foreach (self::relatedTables($table) as $r) {
 			$rt = \Datamodel::getInstanceByTableName($r, true);
-			$group = 'Liées : ' . (string)$rt->getProperty('NAME_PLURAL');
-			$add(['key' => 't_' . $r . '_preferred_labels', 'label' => ucfirst((string)$rt->getProperty('NAME_SINGULAR')) . ' (libellé)', 'group' => $group, 'kind' => 'template', 'template' => self::relatedTemplate($r, 'labels')]);
+			$group = I18n::t('catalog.group.related', ['table' => (string)$rt->getProperty('NAME_PLURAL')]);
+			$add(['key' => 't_' . $r . '_preferred_labels', 'label' => I18n::t('catalog.label.related_title', ['name' => ucfirst((string)$rt->getProperty('NAME_SINGULAR'))]), 'group' => $group, 'kind' => 'template', 'template' => self::relatedTemplate($r, 'labels')]);
 			if (self::idnoField($r)) {
-				$add(['key' => 't_' . $r . '_idno', 'label' => ucfirst((string)$rt->getProperty('NAME_SINGULAR')) . ' (numéro)', 'group' => $group, 'kind' => 'template', 'template' => self::relatedTemplate($r, 'idno')]);
+				$add(['key' => 't_' . $r . '_idno', 'label' => I18n::t('catalog.label.related_idno', ['name' => ucfirst((string)$rt->getProperty('NAME_SINGULAR'))]), 'group' => $group, 'kind' => 'template', 'template' => self::relatedTemplate($r, 'idno')]);
 			}
 		}
-		// 4. hiérarchie
+		// 4. hierarchy
 		if (self::isHierarchical($table)) {
-			$add(['key' => 't_parent_preferred_labels', 'label' => 'Parent (libellé)', 'group' => 'Hiérarchie', 'kind' => 'template', 'template' => '^' . $table . '.parent.preferred_labels']);
+			$add(['key' => 't_parent_preferred_labels', 'label' => I18n::t('catalog.label.parent_title'), 'group' => I18n::t('catalog.group.hierarchy'), 'kind' => 'template', 'template' => '^' . $table . '.parent.preferred_labels']);
 			if ($idno) {
-				$add(['key' => 't_parent_idno', 'label' => 'Parent (numéro)', 'group' => 'Hiérarchie', 'kind' => 'template', 'template' => '^' . $table . '.parent.' . $idno]);
+				$add(['key' => 't_parent_idno', 'label' => I18n::t('catalog.label.parent_idno'), 'group' => I18n::t('catalog.group.hierarchy'), 'kind' => 'template', 'template' => '^' . $table . '.parent.' . $idno]);
 			}
 		}
-		// 5. emplacement des objets
+		// 5. storage location of objects
 		if ($table === 'ca_objects' && in_array('ca_storage_locations', self::relatedTables($table), true)) {
-			$add(['key' => 't_emplacement', 'label' => 'Emplacement (chemin complet)', 'group' => 'Emplacement', 'kind' => 'template', 'template' => self::EMPLACEMENT_TEMPLATE]);
+			$add(['key' => 't_emplacement', 'label' => I18n::t('catalog.label.location_path'), 'group' => I18n::t('catalog.group.location'), 'kind' => 'template', 'template' => self::EMPLACEMENT_TEMPLATE]);
 		}
-		// 6. paramétrage labelMaker de l'instance (Q-L2-2) : champs repris et marqués « lm »
+		// 6. labelMaker configuration of the instance (Q-L2-2): fields taken over and marked 'lm'
 		$lmRank = 0;
 		$sigToKey = [];
 		foreach ($fields as $k => $f) {
@@ -437,7 +437,7 @@ final class FieldCatalog
 					$parts = explode('.', $k);
 					$known = count($parts) === 2 && ($t->hasField($parts[1]) || self::elementInfo($parts[1]) !== null);
 					if (!$known || !preg_match('/^ca_[a-z_]+(\.[A-Za-z0-9_]+){1,4}$/', $k) || isset($fields[$k])) {
-						continue; // élément absent de cette base : ignoré
+						continue; // element absent from this database: skipped
 					}
 					$add(['key' => $k, 'label' => $lf['label'] !== '' ? $lf['label'] : $parts[1], 'group' => 'labelMaker', 'kind' => 'bundle', 'bundle' => $k]);
 				} else {
@@ -462,7 +462,7 @@ final class FieldCatalog
 
 	// ------------------------------------------------------------------ configuration
 
-	/** @return list<array<string, mixed>> lignes de labelstudio_fields pour (table, type_code) */
+	/** @return list<array<string, mixed>> rows of labelstudio_fields for (table, type_code) */
 	private static function configRows(string $table, string $typeCode): array
 	{
 		$res = Schema::db()->query(
@@ -476,7 +476,7 @@ final class FieldCatalog
 		return $rows;
 	}
 
-	/** @return list<array<string, mixed>> toutes les lignes de la table (tous types) */
+	/** @return list<array<string, mixed>> all the rows of the table (all types) */
 	private static function allConfigRows(string $table): array
 	{
 		$key = 'cfgall/' . $table;
@@ -491,7 +491,7 @@ final class FieldCatalog
 		return self::$cache[$key] = $rows;
 	}
 
-	/** Définition FieldDef d'une entrée de catalogue. @return array<string, mixed> */
+	/** FieldDef definition of a catalogue entry. @return array<string, mixed> */
 	public static function definitionOf(array $f): array
 	{
 		$def = ['label' => (string)$f['label'], 'group' => (string)$f['group'], 'kind' => (string)$f['kind']];
@@ -507,8 +507,8 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Fusion : catalogue par défaut du type, réglages « tous les types », puis
-	 * réglages du type. Rend toutes les entrées (activées ou non).
+	 * Merge: default catalogue of the type, "all types" settings, then the
+	 * settings of the type. Returns every entry (enabled or not).
 	 * @return list<array<string, mixed>> CatalogField
 	 */
 	public static function merged(string $table, ?string $typeCode): array
@@ -516,7 +516,7 @@ final class FieldCatalog
 		$typeId = self::typeIdForCode($table, $typeCode);
 		$fields = [];
 		$defaults = self::defaults($table, $typeId);
-		// Q-L2-2 : avec un labelMaker sur l'instance, seuls ses champs sont activés par défaut, dans son ordre
+		// Q-L2-2: with a labelMaker on the instance, only its fields are enabled by default, in its order
 		$fromLabelMaker = (bool)array_filter($defaults, static fn (array $f): bool => isset($f['lm']));
 		foreach ($defaults as $f) {
 			$f['enabled'] = !$fromLabelMaker || isset($f['lm']);
@@ -542,7 +542,7 @@ final class FieldCatalog
 					}
 					$f = [
 						'key' => $k, 'label' => (string)($row['label'] ?? $def['label'] ?? $k),
-						'group' => (string)($row['group_label'] ?? $def['group'] ?? 'Champs ajoutés'),
+						'group' => (string)($row['group_label'] ?? $def['group'] ?? I18n::t('catalog.group.custom')),
 						'kind' => (string)$def['kind'], 'source' => 'custom',
 					];
 					if ($def['kind'] === 'bundle') {
@@ -555,7 +555,7 @@ final class FieldCatalog
 					}
 					$fields[$k] = $f;
 				} elseif (!isset($fields[$k])) {
-					continue; // réglage d'un champ qui n'existe plus pour ce type
+					continue; // setting of a field that no longer exists for this type
 				}
 				$fields[$k]['enabled'] = (bool)(int)$row['enabled'];
 				if ($row['label'] !== null && $row['label'] !== '') {
@@ -570,19 +570,19 @@ final class FieldCatalog
 		}
 		$list = array_values($fields);
 		foreach ($list as $i => $f) {
-			// libellés enregistrés dans la configuration ou repris d'un champ ajouté
+			// labels stored in the configuration or taken from an added field
 			$list[$i]['label'] = self::plainText((string)$f['label'], (string)$f['key']);
-			$list[$i]['group'] = self::plainText((string)$f['group'], 'Fiche');
+			$list[$i]['group'] = self::plainText((string)$f['group'], I18n::t('catalog.group.record'));
 		}
 		usort($list, static fn (array $a, array $b): int => [$a['rank'], $a['key']] <=> [$b['rank'], $b['key']]);
 		return $list;
 	}
 
 	/**
-	 * Libellé en texte brut. Dans Providence, les libellés d'éléments de
-	 * métadonnées portent parfois du HTML (mise en couleur, astérisque des
-	 * champs obligatoires) : balises retirées, entités décodées, espaces
-	 * réduits. $fallback sert si rien ne reste.
+	 * Plain-text label. In Providence, the labels of metadata elements sometimes
+	 * carry HTML (colouring, asterisk of mandatory fields): tags removed,
+	 * entities decoded, whitespace collapsed. $fallback is used if nothing
+	 * is left.
 	 */
 	public static function plainText(string $text, string $fallback = ''): string
 	{
@@ -595,8 +595,8 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Catalogue de l'éditeur : champs activés, moins ceux dont l'utilisateur
-	 * ne peut pas lire le bundle (§ e.6).
+	 * Catalogue of the editor: enabled fields, minus those whose bundle the
+	 * user cannot read (§ e.6).
 	 * @return list<array<string, mixed>>
 	 */
 	public static function forEditor(\ca_users $user, string $table, ?string $typeCode): array
@@ -609,7 +609,7 @@ final class FieldCatalog
 			if (!self::userMayReadField($user, $table, $f)) {
 				continue;
 			}
-			// contrôle d'accès par fiche actif : les champs refusés au rendu ne sont pas proposés
+			// item-level access control enabled: fields refused at render time are not offered
 			if (Access::itemCheckingEnabled() && self::freeTemplateRefusal($table, self::definitionOf($f), (string)$f['key']) !== null) {
 				continue;
 			}
@@ -619,7 +619,7 @@ final class FieldCatalog
 		return $out;
 	}
 
-	/** Bundle de contrôle d'accès d'un champ (null : pas de contrôle de bundle). */
+	/** Access-control bundle of a field (null: no bundle check). */
 	public static function accessBundle(string $table, array $f): ?string
 	{
 		if (($f['kind'] ?? '') === 'bundle') {
@@ -653,8 +653,8 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Vrai si la définition est identique (même chaîne) à une entrée du
-	 * catalogue de la table, tous types confondus, configuration comprise.
+	 * True if the definition is identical (same string) to an entry of the
+	 * catalogue of the table, all types together, configuration included.
 	 */
 	public static function isCatalogDefinition(string $table, array $def): bool
 	{
@@ -684,7 +684,7 @@ final class FieldCatalog
 		return isset(self::$cache[$key][$sig]);
 	}
 
-	/** Définition identique à un champ du catalogue PAR DÉFAUT (sans les champs ajoutés par la configuration). */
+	/** Definition identical to a field of the DEFAULT catalogue (without the fields added by the configuration). */
 	public static function isDefaultDefinition(string $table, array $def): bool
 	{
 		$sig = self::signature($def);
@@ -705,9 +705,9 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Tables autres que $table lues par un gabarit : <unit relativeTo="X">,
-	 * code="X…" (ifcount, ifdef…) et balises ^X.… dont X est une table de
-	 * Providence. @return list<string>
+	 * Tables other than $table read by a display template: <unit relativeTo="X">,
+	 * code="X…" (ifcount, ifdef…) and ^X.… tags where X is a Providence
+	 * table. @return list<string>
 	 */
 	public static function foreignTables(string $table, string $template): array
 	{
@@ -732,9 +732,9 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Champs par défaut que RecordData évalue en filtrant les fiches liées par
-	 * droits et ACL (describeRelated, locationPaths) : ils restent permis quand
-	 * le contrôle d'accès par fiche est actif.
+	 * Default fields that RecordData evaluates while filtering related records by
+	 * rights and ACL (describeRelated, locationPaths): they stay allowed when
+	 * item-level access control is enabled.
 	 */
 	public static function isAclFilteredDefault(string $table, ?string $key, array $def): bool
 	{
@@ -745,15 +745,15 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Lecture d'autres tables par un gabarit. Renvoie le message de refus, ou null.
+	 * Reading of other tables by a display template. Returns the refusal message, or null.
 	 *
-	 * - Gabarits libres (Q-L2-1, décision de GM du 09/12) : un gabarit absent du
-	 *   catalogue par défaut ne peut lire que la table du modèle, sauf réglage
-	 *   allowCrossTableTemplates.
-	 * - Contrôle d'accès par fiche actif (décision de GM du 09/12, lot L7) :
-	 *   aucun gabarit ne lit une autre table, catalogue par défaut et réglage
-	 *   compris, car caProcessTemplateForIDs ne filtre pas les fiches liées par
-	 *   ACL. Seuls restent les champs par défaut filtrés (isAclFilteredDefault).
+	 * - Custom display templates (Q-L2-1, decision of GM, 09/12): a template absent
+	 *   from the default catalogue may only read the table of the label template,
+	 *   unless the allowCrossTableTemplates setting is on.
+	 * - Item-level access control enabled (decision of GM, 09/12, lot L7):
+	 *   no display template reads another table, default catalogue and setting
+	 *   included, because caProcessTemplateForIDs does not filter related records by
+	 *   ACL. Only the filtered default fields remain (isAclFilteredDefault).
 	 * @param array<string, mixed> $def
 	 */
 	public static function freeTemplateRefusal(string $table, array $def, ?string $key = null): ?string
@@ -769,18 +769,26 @@ final class FieldCatalog
 			if (self::isAclFilteredDefault($table, $key, $def)) {
 				return null;
 			}
-			return self::ACL_REFUSAL_PREFIX . ' : ce champ lit une autre table (' . implode(', ', $foreign)
-				. ') sans filtrer les fiches liées par ACL, et le contrôle d\'accès par fiche est actif (perform_item_level_access_checking).';
+			return I18n::t('catalog.refusal.acl', ['prefix' => self::aclRefusalPrefix(), 'tables' => implode(', ', $foreign)]);
 		}
 		if (Settings::get('allowCrossTableTemplates') === true || self::isDefaultDefinition($table, $def)) {
 			return null;
 		}
-		return 'Gabarit libre refusé : il lit une autre table (' . implode(', ', $foreign) . ') ; seule la table du modèle (' . $table
-			. ') est permise. Un administrateur peut lever cette interdiction (réglage allowCrossTableTemplates).';
+		return I18n::t('catalog.refusal.free_template', ['tables' => implode(', ', $foreign), 'table' => $table]);
 	}
 
-	/** Début du message de refus lié au contrôle d'accès par fiche. */
+	/**
+	 * Start of the refusal message tied to item-level access control, in its
+	 * original French wording. Value kept unchanged; the message actually returned
+	 * follows the interface language and starts with aclRefusalPrefix().
+	 */
 	public const ACL_REFUSAL_PREFIX = 'Lecture d\'une autre table refusée';
+
+	/** Start of the refusal message tied to item-level access control, in the interface language. */
+	public static function aclRefusalPrefix(): string
+	{
+		return I18n::t('catalog.refusal.acl_prefix');
+	}
 
 	public static function signature(array $def): ?string
 	{
@@ -795,9 +803,9 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Entrée du catalogue par défaut (tous types) dont la clé et la
-	 * définition correspondent exactement, sinon null. Sert à choisir
-	 * l'évaluation contrôlée des fiches liées (RecordData).
+	 * Entry of the default catalogue (all types) whose key and definition
+	 * match exactly, otherwise null. Used to choose the access-checked
+	 * evaluation of related records (RecordData).
 	 * @return array<string, mixed>|null
 	 */
 	public static function defaultEntry(string $table, string $key, array $def): ?array
@@ -811,22 +819,22 @@ final class FieldCatalog
 		return null;
 	}
 
-	// ------------------------------------------------------------------ enregistrement
+	// ------------------------------------------------------------------ saving
 
 	/**
-	 * Valide et remplace la configuration de (table, type).
+	 * Validates and replaces the configuration of (table, type).
 	 * @param list<array<string, mixed>> $fields
-	 * @return list<array{path: string, message: string}> erreurs (vide si enregistré)
+	 * @return list<array{path: string, message: string}> errors (empty if saved)
 	 */
 	public static function save(string $table, ?string $typeCode, array $fields, int $userId): array
 	{
 		$errors = [];
 		$typeCode = ($typeCode === null) ? '' : $typeCode;
 		if ($typeCode !== '' && self::typeIdForCode($table, $typeCode) === null) {
-			return [['path' => '/type', 'message' => 'Type inconnu pour cette table.']];
+			return [['path' => '/type', 'message' => I18n::t('catalog.error.unknown_type')]];
 		}
 		if (count($fields) > self::MAX_FIELDS_SAVE) {
-			return [['path' => '/fields', 'message' => 'Au plus 500 champs.']];
+			return [['path' => '/fields', 'message' => I18n::t('catalog.error.too_many_fields', ['max' => self::MAX_FIELDS_SAVE])]];
 		}
 		$defaults = [];
 		foreach (self::defaults($table, self::typeIdForCode($table, $typeCode)) as $f) {
@@ -837,57 +845,57 @@ final class FieldCatalog
 		foreach ($fields as $i => $f) {
 			$p = '/fields/' . $i;
 			if (!is_array($f)) {
-				$errors[] = ['path' => $p, 'message' => 'Objet attendu.'];
+				$errors[] = ['path' => $p, 'message' => I18n::t('catalog.error.object_expected')];
 				continue;
 			}
 			$extra = array_diff(array_keys($f), ['key', 'enabled', 'rank', 'label', 'group', 'definition']);
 			if ($extra) {
-				$errors[] = ['path' => $p, 'message' => 'Propriétés inconnues : ' . implode(', ', $extra) . '.'];
+				$errors[] = ['path' => $p, 'message' => I18n::t('catalog.error.unknown_properties', ['names' => implode(', ', $extra)])];
 				continue;
 			}
 			$key = $f['key'] ?? null;
 			if (!is_string($key) || !preg_match('/^(ca_[a-z_]+(\.[A-Za-z0-9_]+){1,4}|t_[a-z0-9_]{1,80})$/', $key) || in_array($key, ['free', 'today', 'input'], true)) {
-				$errors[] = ['path' => $p . '/key', 'message' => 'Clé de champ invalide.'];
+				$errors[] = ['path' => $p . '/key', 'message' => I18n::t('catalog.error.invalid_key')];
 				continue;
 			}
 			if (isset($seen[$key])) {
-				$errors[] = ['path' => $p . '/key', 'message' => 'Clé en double.'];
+				$errors[] = ['path' => $p . '/key', 'message' => I18n::t('catalog.error.duplicate_key')];
 				continue;
 			}
 			$seen[$key] = true;
 			if (!is_bool($f['enabled'] ?? null)) {
-				$errors[] = ['path' => $p . '/enabled', 'message' => 'Booléen attendu.'];
+				$errors[] = ['path' => $p . '/enabled', 'message' => I18n::t('catalog.error.boolean_expected')];
 			}
 			if (!is_int($f['rank'] ?? null) || $f['rank'] < 0 || $f['rank'] > 65535) {
-				$errors[] = ['path' => $p . '/rank', 'message' => 'Entier positif attendu.'];
+				$errors[] = ['path' => $p . '/rank', 'message' => I18n::t('catalog.error.positive_integer_expected')];
 			}
 			foreach (['label' => 255, 'group' => 100] as $prop => $max) {
 				if (isset($f[$prop]) && (!is_string($f[$prop]) || mb_strlen($f[$prop]) > $max)) {
-					$errors[] = ['path' => $p . '/' . $prop, 'message' => 'Texte de ' . $max . ' caractères au plus attendu.'];
+					$errors[] = ['path' => $p . '/' . $prop, 'message' => I18n::t('catalog.error.text_too_long', ['max' => $max])];
 				}
 			}
 			$def = $f['definition'] ?? null;
 			$isCustom = !isset($defaults[$key]);
 			if (!$isCustom && $def !== null) {
-				$errors[] = ['path' => $p . '/definition', 'message' => 'Un champ du catalogue par défaut ne prend pas de définition.'];
+				$errors[] = ['path' => $p . '/definition', 'message' => I18n::t('catalog.error.default_no_definition')];
 				continue;
 			}
 			if ($isCustom) {
 				if (!is_array($def)) {
-					$errors[] = ['path' => $p . '/definition', 'message' => 'Définition obligatoire pour un champ ajouté.'];
+					$errors[] = ['path' => $p . '/definition', 'message' => I18n::t('catalog.error.definition_required')];
 					continue;
 				}
 				foreach (TemplateValidator::validateFieldDef($def, $p . '/definition') as $e) {
 					$errors[] = $e;
 				}
 				if (($def['kind'] ?? '') === 'bundle' && ($def['bundle'] ?? '') !== $key) {
-					$errors[] = ['path' => $p . '/key', 'message' => 'La clé d\'un champ bundle est son chemin.'];
+					$errors[] = ['path' => $p . '/key', 'message' => I18n::t('catalog.error.bundle_key')];
 				}
 				if (($def['kind'] ?? '') === 'bundle' && strpos((string)($def['bundle'] ?? ''), $table . '.') !== 0) {
-					$errors[] = ['path' => $p . '/definition/bundle', 'message' => 'Le chemin doit commencer par ' . $table . '.'];
+					$errors[] = ['path' => $p . '/definition/bundle', 'message' => I18n::t('catalog.error.bundle_path_prefix', ['table' => $table])];
 				}
 				if (($def['kind'] ?? '') === 'template' && strpos($key, 't_') !== 0) {
-					$errors[] = ['path' => $p . '/key', 'message' => 'La clé d\'un gabarit commence par t_.'];
+					$errors[] = ['path' => $p . '/key', 'message' => I18n::t('catalog.error.template_key')];
 				}
 				if (($msg = self::freeTemplateRefusal($table, $def, $key)) !== null) {
 					$errors[] = ['path' => $p . '/definition/template', 'message' => $msg];

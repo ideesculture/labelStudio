@@ -1,11 +1,11 @@
 <script>
-// Les étiquettes identiques (planches, copies, vignettes) partagent un rendu : le nœud est cloné
+// Identical labels (sheets, copies, thumbnails) share one rendering: the node is cloned
 const cache = new Map()
 </script>
 
 <script setup>
-// Étiquette rendue par le moteur commun (LabelStudioPrint.renderLabel) : le nœud est construit hors de la
-// réactivité de Vue puis monté dans la boîte. Les poignées de l'éditeur sont posées au-dessus (LabelCanvas).
+// Label rendered by the shared engine (LabelStudioPrint.renderLabel): the node is built outside Vue's
+// reactivity, then mounted in the box. The editor handles are laid on top (LabelCanvas).
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { LSP, fontsEpoch, initFonts } from '../lib/engine'
 import { fieldLabel, todayFr } from '../data/catalog.js'
@@ -19,7 +19,7 @@ const props = defineProps({
   cut: { type: Boolean, default: false },
   // Image library of the rendered template; when omitted, the editor template is used
   images: { type: Array, default: null },
-  // Libellés des champs du modèle (mode « champs »)
+  // Labels of the template fields ("fields" mode)
   fields: { type: Object, default: null },
 })
 
@@ -61,7 +61,7 @@ function paint() {
   const n = nodeFor(key.value)
   host.value.replaceChildren(n)
 }
-// Premier rendu immédiat ; ensuite au plus un rendu toutes les 100 ms (déplacements dans l'éditeur)
+// First render is immediate; afterwards at most one render every 100 ms (moves in the editor)
 function schedule() {
   if (timer) return
   const wait = Math.max(0, 100 - (Date.now() - last))

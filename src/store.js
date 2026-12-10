@@ -7,6 +7,7 @@ import { selection } from './lib/selection.js'
 import { catalog, loadCatalog, fieldDefinition } from './lib/catalog.js'
 import { round, clamp } from './lib/units.js'
 import { library, loadLibrary, getEntry, saveToLibrary, canWrite } from './lib/library.js'
+import { t } from './lib/i18n.js'
 
 const LS_TPL = 'labelstudio.template.v1'
 const LS_UI = 'labelstudio.ui.v1'
@@ -17,7 +18,7 @@ function loadTemplate() {
     const raw = localStorage.getItem(LS_TPL)
     if (raw) return normalizeTemplate(JSON.parse(raw))
   } catch (e) {
-    console.warn('Modèle local illisible, modèle par défaut chargé', e)
+    console.warn('Unreadable local template, default template loaded', e)
   }
   pristineDefault = true
   // Plugin: only the background band until the field catalogue is known (see below)
@@ -25,9 +26,9 @@ function loadTemplate() {
 }
 
 /**
- * Modèle par défaut. Démonstration : champs fictifs. Plugin : champs du catalogue de la table, présents
- * dans toute instance ou presque (numéro, libellé, personnes liées, emplacement) ; un champ absent du
- * catalogue est simplement omis, pour qu'aucun champ inconnu ne figure dans un nouveau modèle.
+ * Default template. Demo: fictitious fields. Plugin: fields from the table's catalogue, found in
+ * nearly every instance (number, label, related people, location); a field missing from the
+ * catalogue is simply left out, so that no unknown field appears in a new template.
  */
 export async function defaultTemplate(table) {
   if (!apiMode) return createDefaultTemplate()
@@ -75,16 +76,16 @@ export const state = reactive({
   },
 })
 
-// Fiches d'aperçu de l'éditeur : contextes simulés (démonstration) ; avec le plugin, les 20 premières
-// fiches de la sélection ou, sans sélection, les 10 premières fiches lisibles de la table du modèle,
-// lues avec les champs du modèle en cours
+// Preview records of the editor: simulated contexts (demo); with the plugin, the first 20 records
+// of the selection or, without a selection, the first 10 readable records of the template's table,
+// read with the fields of the current template
 const EDITOR_RECORDS = 20
 const EDITOR_SAMPLE = 10
 export const records = reactive(apiMode ? [{}] : [...CONTEXTS.set.records, ...CONTEXTS.search.records])
 if (apiMode) {
   let seq = 0
   watch(() => JSON.stringify([selection.ready, state.template.fields, state.template.table, selection.table, selection.ids.slice(0, EDITOR_RECORDS)]), async () => {
-    // la sélection de la page hôte doit être connue : sinon l'échantillon de la table serait lu pour rien
+    // the host page's selection must be known first: otherwise the table sample would be read for nothing
     if (!selection.ready) return
     const n = ++seq
     const ids = selection.ids.slice(0, EDITOR_RECORDS)
@@ -97,21 +98,21 @@ if (apiMode) {
       const list = data.records.map((r) => ({ ...r.values, _id: r.id, _type: r.type, _title: r.title }))
       records.splice(0, records.length, ...(list.length ? list : [{}]))
     } catch {
-      // aperçu sans valeurs
+      // preview without values
       if (n === seq) records.splice(0, records.length, ...(ids.length ? ids.map((id) => ({ _id: id })) : [{}]))
     }
     if (state.ui.record >= records.length) state.ui.record = 0
   }, { immediate: true })
-  watch(() => state.template.table || selection.table, (t) => loadCatalog(t, state.template.types?.[0] || null), { immediate: true })
-  // Aucun modèle local : dès que le catalogue est connu, le modèle par défaut reçoit ses champs,
-  // sauf si l'utilisateur a déjà modifié ou ouvert autre chose
+  watch(() => state.template.table || selection.table, (tbl) => loadCatalog(tbl, state.template.types?.[0] || null), { immediate: true })
+  // No local template: as soon as the catalogue is known, the default template gets its fields,
+  // unless the user has already edited or opened something else
   if (pristineDefault) {
     const initial = JSON.stringify(state.template)
     const stop = watch(() => catalog.fields.length, async (n) => {
       if (!n) return
       stop()
-      const t = await defaultTemplate(catalog.table)
-      if (JSON.stringify(state.template) === initial) openTemplate(t, { asNew: true })
+      const tpl = await defaultTemplate(catalog.table)
+      if (JSON.stringify(state.template) === initial) openTemplate(tpl, { asNew: true })
     })
   }
 }
@@ -234,11 +235,11 @@ export function addField(key, cx, cy) {
   const L = state.template.label
   const el = elementFromField(key)
   if (apiMode) {
-    // Codes : numéro de la fiche par défaut ; champ du catalogue : sa définition est copiée dans le modèle (D4)
+    // Codes: record number by default; catalogue field: its definition is copied into the template (D4)
     const table = state.template.table || selection.table || 'ca_objects'
     if ((el.type === 'barcode' || el.type === 'qr') && !isFieldKey(el.source)) el.source = table + '.idno'
     if (isFieldKey(el.source) && !state.template.fields[el.source]) {
-      const def = fieldDefinition(el.source) || (el.source === table + '.idno' ? { label: 'Numéro', group: 'Fiche', kind: 'bundle', bundle: el.source } : null)
+      const def = fieldDefinition(el.source) || (el.source === table + '.idno' ? { label: t('Number'), group: t('Record'), kind: 'bundle', bundle: el.source } : null)
       if (def) state.template.fields[el.source] = def
     }
   }
@@ -401,13 +402,13 @@ export function moveElement(from, to) {
 
 export function toast(msg, kind = 'info') {
   state.ui.toast = { msg, kind, t: Date.now() }
-  const t = state.ui.toast.t
-  setTimeout(() => { if (state.ui.toast?.t === t) state.ui.toast = null }, 3200)
+  const stamp = state.ui.toast.t
+  setTimeout(() => { if (state.ui.toast?.t === stamp) state.ui.toast = null }, 3200)
 }
 
 export async function newTemplate(table = null) {
-  const t = await defaultTemplate(table || state.template.table || selection.table || 'ca_objects')
-  openTemplate(t, { asNew: true })
+  const tpl = await defaultTemplate(table || state.template.table || selection.table || 'ca_objects')
+  openTemplate(tpl, { asNew: true })
 }
 
 export function exportTemplate() {
@@ -418,10 +419,10 @@ export function exportTemplate() {
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()
   a.href = URL.createObjectURL(blob)
-  a.download = `etiquette-${slug || 'modele'}.json`
+  a.download = slug ? t('label-{slug}.json', { slug }) : t('label-template.json')
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  toast('Modèle exporté')
+  toast(t('Template exported'))
 }
 
 export function importTemplate(json) {
@@ -429,7 +430,7 @@ export function importTemplate(json) {
   tpl.id = null
   tpl.scope = 'file'
   openTemplate(tpl, { asNew: true })
-  toast(`Modèle « ${tpl.name} » chargé depuis le fichier`)
+  toast(t('Template “{name}” loaded from the file', { name: tpl.name }))
 }
 
 export function setLabelSize(w, h) {
@@ -438,22 +439,22 @@ export function setLabelSize(w, h) {
   L.height = round(h)
 }
 
-// Planche d'essai de l'éditeur : modèle en cours (non enregistré), fiches d'exemple.
-// PDF par le serveur (Q13) ; impression par le navigateur en démonstration.
+// Test sheet of the editor: current template (not saved), sample records.
+// PDF made by the server (Q13); printed by the browser in the demo.
 export async function printSheet() {
   if (state.ui.printing) return
   checkpoint()
   state.ui.printing = true
   try {
-    const t = JSON.parse(JSON.stringify(state.template))
+    const tpl = JSON.parse(JSON.stringify(state.template))
     const res = await printLabels({
-      template: t, templateId: null, sheet: t.sheet, records, table: t.table || 'ca_objects', sel: null,
+      template: tpl, templateId: null, sheet: tpl.sheet, records, table: tpl.table || 'ca_objects', sel: null,
       context: 'editor', device: 'desktop', download: false,
     })
-    if (res.engine === 'server') toast(`Planche d'essai prête : ${res.labels} étiquette(s), ${res.pages} page(s)`)
+    if (res.engine === 'server') toast(t('Test sheet ready: {labels} label(s), {pages} page(s)', { labels: res.labels, pages: res.pages }))
   } catch (err) {
     console.error(err)
-    toast(err.message || "L'impression de la planche d'essai a échoué", 'error')
+    toast(err.message || t('Printing the test sheet failed'), 'error')
   } finally {
     state.ui.printing = false
   }
@@ -493,7 +494,7 @@ export async function saveCurrent() {
   const e = await saveToLibrary(state.template, state.template.scope)
   savedCanon.value = canon(e.template)
   persist(JSON.stringify(state.template))
-  toast(`Modèle « ${state.template.name} » enregistré`)
+  toast(t('Template “{name}” saved', { name: state.template.name }))
   return true
 }
 
@@ -505,7 +506,7 @@ export async function saveAs(name, scope, groupId = null) {
   state.template.scope = scope
   savedCanon.value = canon(e.template)
   checkpoint()
-  toast(`Modèle « ${name} » enregistré`)
+  toast(t('Template “{name}” saved', { name }))
 }
 
 export { library }

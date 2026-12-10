@@ -7,6 +7,6 @@ export const round = (v, d = 2) => {
   const f = 10 ** d
   return Math.round(v * f) / f
 }
-// French decimal formatting (comma separator)
+// Decimal formatting with a comma separator (French convention; NumField parses the same format)
 export const fmt = (v, d = 2) => (v == null || Number.isNaN(v) ? '' : String(round(v, d)).replace('.', ','))
 export const fmtMm = (v, d = 1) => `${fmt(v, d)} mm`

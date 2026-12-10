@@ -1,6 +1,8 @@
-// Construction du plugin (lot L5) : remplace data/context.js, dont les fiches de démonstration ne doivent
-// pas être livrées. Dans le plugin, le contexte vient toujours de la sélection réelle (lib/selection.js).
+// Plugin build (lot L5): replaces data/context.js, whose demo records must not
+// be shipped. In the plugin, the context always comes from the real selection (lib/selection.js).
+import { t } from '../lib/i18n.js'
+
 export const CONTEXTS = {
-  set: { kind: 'set', kindLabel: 'Ensemble', title: '', back: 'Retour à l\'ensemble', records: [] },
-  search: { kind: 'search', kindLabel: 'Recherche', title: '', back: 'Retour aux résultats', records: [] },
+  set: { kind: 'set', kindLabel: t('Set'), title: '', back: t('Back to the set'), records: [] },
+  search: { kind: 'search', kindLabel: t('Search'), title: '', back: t('Back to the results'), records: [] },
 }

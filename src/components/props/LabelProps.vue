@@ -7,6 +7,7 @@ import NumField from '../NumField.vue'
 import ColorField from '../ColorField.vue'
 import Check from '../Check.vue'
 import Section from '../Section.vue'
+import { t, tn } from '../../lib/i18n'
 
 const L = computed(() => state.template.label)
 const preset = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.w - L.value.width) < 0.01 && Math.abs(p.h - L.value.height) < 0.01)?.id || '')
@@ -27,45 +28,45 @@ const outside = computed(() => {
 
 <template>
   <div>
-    <Section title="Modèle">
+    <Section :title="t('Template')">
       <div class="prow">
-        <span class="lbl">Nom</span>
+        <span class="lbl">{{ t('Name') }}</span>
         <input v-model="state.template.name" class="input" spellcheck="false" />
       </div>
     </Section>
 
-    <Section title="Format de l'étiquette">
+    <Section :title="t('Label size')">
       <div class="prow">
-        <span class="lbl">Prédéfini</span>
+        <span class="lbl">{{ t('Preset') }}</span>
         <select class="select" :value="preset" @change="applyPreset($event.target.value)">
-          <option value="" disabled>{{ rotated ? rotated.label + ' (pivoté)' : 'Personnalisé' }}</option>
+          <option value="" disabled>{{ rotated ? t('{name} (rotated)', { name: rotated.label }) : t('Custom size') }}</option>
           <option v-for="p in LABEL_PRESETS" :key="p.id" :value="p.id">{{ p.label }}</option>
         </select>
       </div>
       <div class="size-row">
-        <NumField :model-value="L.width" label="L" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" title="Largeur"
+        <NumField :model-value="L.width" :label="t('W')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Width')"
           @update:model-value="L.width = $event" />
-        <button class="icon-btn" title="Permuter largeur et hauteur" @click="swap"><Icon name="swap" :size="15" /></button>
-        <NumField :model-value="L.height" label="H" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" title="Hauteur"
+        <button class="icon-btn" :title="t('Swap width and height')" @click="swap"><Icon name="swap" :size="15" /></button>
+        <NumField :model-value="L.height" :label="t('H')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Height')"
           @update:model-value="L.height = $event" />
       </div>
-      <p class="hint">De {{ LABEL_MIN }} à {{ LABEL_MAX }} mm (pleine page A3).</p>
+      <p class="hint">{{ t('From {min} to {max} mm (full A3 page).', { min: LABEL_MIN, max: LABEL_MAX }) }}</p>
     </Section>
 
-    <Section title="Apparence">
-      <div class="prow"><span class="lbl">Fond</span><ColorField v-model="L.bg" /></div>
-      <div class="prow"><span class="lbl">Coins arrondis</span><NumField v-model="L.radius" unit="mm" :step="0.5" :min="0" :max="50" /></div>
-      <Check v-model="L.showCut">Afficher la bordure de coupe</Check>
+    <Section :title="t('Appearance')">
+      <div class="prow"><span class="lbl">{{ t('Background') }}</span><ColorField v-model="L.bg" /></div>
+      <div class="prow"><span class="lbl">{{ t('Rounded corners') }}</span><NumField v-model="L.radius" unit="mm" :step="0.5" :min="0" :max="50" /></div>
+      <Check v-model="L.showCut">{{ t('Show the cut border') }}</Check>
     </Section>
 
-    <Section title="Marge de sécurité">
-      <div class="prow"><span class="lbl">Marge</span><NumField v-model="L.safety" unit="mm" :step="0.5" :min="0" :max="50" /></div>
-      <Check v-model="L.showSafety">Afficher la marge (pointillés)</Check>
+    <Section :title="t('Safety margin')">
+      <div class="prow"><span class="lbl">{{ t('Margin') }}</span><NumField v-model="L.safety" unit="mm" :step="0.5" :min="0" :max="50" /></div>
+      <Check v-model="L.showSafety">{{ t('Show the margin (dotted line)') }}</Check>
       <div v-if="outside" class="note warn">
         <Icon name="warning" :size="14" />
-        <span>{{ outside }} élément{{ outside > 1 ? 's dépassent' : ' dépasse' }} la marge de sécurité ; le massicotage risque de {{ outside > 1 ? 'les' : 'le' }} rogner.</span>
+        <span>{{ tn('{n} element extends beyond the safety margin; trimming may crop it.', '{n} elements extend beyond the safety margin; trimming may crop them.', outside) }}</span>
       </div>
-      <p v-else class="hint">Zone intérieure où le contenu est à l'abri des tolérances de découpe.</p>
+      <p v-else class="hint">{{ t('Inner area where content is safe from cutting tolerances.') }}</p>
     </Section>
   </div>
 </template>

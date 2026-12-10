@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -17,10 +17,10 @@ namespace LabelStudio;
 use LabelStudio\Print\Engine;
 
 /**
- * Lanceur (CONTRAT.md § g.3) : HTML des boutons de l'inspecteur et du bloc
- * des résultats, script commun (une fois par page, sans jQuery) qui ouvre
- * l'application dans une iframe plein écran ou dans un onglet, et protocole
- * postMessage v1 côté page Providence (§ g.5).
+ * Launcher (CONTRAT.md § g.3): HTML of the inspector buttons and of the
+ * results block, shared script (once per page, without jQuery) that opens
+ * the application in a full-screen iframe or in a tab, and postMessage v1
+ * protocol on the Providence page side (§ g.5).
  */
 final class Launcher
 {
@@ -30,10 +30,10 @@ final class Launcher
 	private static ?array $activeTables = null;
 
 	/**
-	 * Les accroches peuvent-elles ajouter quelque chose pour cet utilisateur ?
-	 * Plugin actif, utilisateur connecté, tables installées et à jour, moteur
-	 * utilisable (§ i.2, D12 ; décision du 09/12/2026 pour les tables).
-	 * L'impression est ouverte à tout utilisateur connecté (D1).
+	 * May the hooks add anything for this user?
+	 * Plugin enabled, user logged in, tables installed and up to date, engine
+	 * usable (§ i.2, D12; decision of 2026-12-09 for the tables).
+	 * Printing is open to any logged-in user (D1).
 	 */
 	public static function allowed($request): bool
 	{
@@ -44,9 +44,9 @@ final class Launcher
 	}
 
 	/**
-	 * Le plugin est-il prêt à imprimer pour tous : tables à jour (schéma ok)
-	 * et moteur utilisable ? Sinon rien n'est ajouté aux pages, et seuls les
-	 * titulaires du droit configure voient « Installer labelStudio » dans Gérer.
+	 * Is the plugin ready to print for everyone: tables up to date (schema ok)
+	 * and engine usable? Otherwise nothing is added to the pages, and only the
+	 * holders of the configure right see "Install labelStudio" in Manage.
 	 */
 	public static function ready(): bool
 	{
@@ -60,7 +60,7 @@ final class Launcher
 		return Engine::launchersAllowed();
 	}
 
-	/** Tables actives (§ g.1), même règle que l'API (FieldCatalog). */
+	/** Active tables (§ g.1), same rule as the API (FieldCatalog). */
 	public static function isActiveTable(string $table): bool
 	{
 		if (self::$activeTables === null) {
@@ -69,7 +69,7 @@ final class Launcher
 		return isset(self::$activeTables[$table]);
 	}
 
-	/** Bouton sous l'inspecteur d'une fiche (ctx=record) ou d'un ensemble (ctx=set). */
+	/** Button below the inspector of a record (ctx=record) or of a set (ctx=set). */
 	public static function inspectorButton(string $ctx, string $table, int $id, ?string $returnUrl): string
 	{
 		$params = ['ctx' => $ctx, 'table' => $table];
@@ -90,7 +90,7 @@ final class Launcher
 			. '</div>' . self::script();
 	}
 
-	/** Bloc « Étiquettes » de la colonne de gauche des résultats (ctx=find, ou ids pour les fiches cochées). */
+	/** "Labels" block of the left column of the results (ctx=find, or ids for the checked records). */
 	public static function resultsBlock(string $table, int $count, ?string $findType, ?string $returnUrl, string $csrfToken = ''): string
 	{
 		$params = ['ctx' => 'find', 'table' => $table];
@@ -101,7 +101,7 @@ final class Launcher
 		}
 		$html = self::styles() . '<div class="labelstudio-results" id="labelstudio-results" data-table="' . self::e($table) . '" data-count="' . $count . '">';
 		if ($count > 0) {
-			// même logo que sous l'inspecteur ; le libellé complet (avec le nombre de résultats) reste en info-bulle
+			// same logo as below the inspector; the full label (with the number of results) stays as a tooltip
 			$all = I18n::t('launcher.print_all', ['count' => $count]);
 			$html .= '<div class="labelstudio-all">'
 				. self::link($params, $opts, $returnUrl, $all, 'labelstudio-logo', self::logo($all))
@@ -115,13 +115,13 @@ final class Launcher
 		return $html . '</div>' . self::script();
 	}
 
-	/** Logo du plugin, centré, sans bordure ni fond ; le libellé reste en info-bulle et en texte de remplacement. */
+	/** Plugin logo, centred, without border or background; the label stays as a tooltip and as alternative text. */
 	private static function logo(string $label): string
 	{
 		return '<img src="' . self::e(Plugin::assetsBase('image') . '/logo-labelstudio.png') . '" alt="' . self::e($label) . '">';
 	}
 
-	/** Chemin de la page courante, comme adresse de retour (même origine, commence par /). */
+	/** Path of the current page, used as the return address (same origin, starts with /). */
 	public static function currentPath(): ?string
 	{
 		$uri = (string)($_SERVER['REQUEST_URI'] ?? '');
@@ -129,8 +129,8 @@ final class Launcher
 	}
 
 	/**
-	 * Lien réel vers la page hôte : un clic simple ouvre l'iframe (si
-	 * openMode = iframe), Ctrl, Cmd ou le clic du milieu ouvrent un onglet.
+	 * Real link to the host page: a plain click opens the iframe (if
+	 * openMode = iframe), Ctrl, Cmd or a middle click open a tab.
 	 * @param array<string, string|int> $params @param array<string, mixed> $opts
 	 */
 	private static function link(array $params, array $opts, ?string $returnUrl, string $label, string $class, ?string $html = null): string
@@ -175,7 +175,7 @@ final class Launcher
 			. '</style>';
 	}
 
-	/** Script commun, inséré une seule fois par page. */
+	/** Shared script, inserted only once per page. */
 	public static function script(): string
 	{
 		if (self::$scriptDone) {
@@ -195,7 +195,7 @@ final class Launcher
 		return '<script>window.LABELSTUDIO_LAUNCHER_CONF = ' . $json . ';' . self::JS . '</script>';
 	}
 
-	/** ES5, sans jQuery ; le protocole est celui de § g.5. */
+	/** ES5, without jQuery; the protocol is the one of § g.5. */
 	private const JS = <<<'JS'
 (function () {
   if (window.LabelStudioLauncher) { return; }
@@ -250,8 +250,8 @@ final class Launcher
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'labelstudio-close';
-    btn.textContent = (C.texts && C.texts.close) || 'Fermer';
-    btn.onclick = function () { closeOverlay(false); }; // secours, retiré à « ready »
+    btn.textContent = (C.texts && C.texts.close) || 'Close';
+    btn.onclick = function () { closeOverlay(false); }; // fallback, removed on "ready"
     frame = document.createElement('iframe');
     frame.name = FRAME;
     frame.title = 'labelstudio';
@@ -314,7 +314,7 @@ final class Launcher
   }
 
   function checkedIds() {
-    // même sélecteur que Providence (« Ajouter à un ensemble ») ; la page peut contenir plusieurs #caFindResultsForm
+    // same selector as Providence ("Add to set"); the page may contain several #caFindResultsForm
     var boxes = document.querySelectorAll('#caFindResultsForm input.addItemToSetControl:checked'), ids = [];
     for (var i = 0; i < boxes.length; i++) {
       var v = parseInt(boxes[i].value, 10);
@@ -344,7 +344,7 @@ final class Launcher
     var t = ev.target;
     while (t && t !== document && !(t.className && (/\blabelstudio-launch(-ids)?\b/).test(String(t.className)))) { t = t.parentNode; }
     if (!t || t === document) {
-      // « tout cocher » de Providence : relire les cases après son traitement
+      // Providence "check all": read the checkboxes again once it has run
       setTimeout(refreshChecked, 0);
       return;
     }

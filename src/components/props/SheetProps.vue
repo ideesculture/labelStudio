@@ -10,6 +10,7 @@ import NumField from '../NumField.vue'
 import Segmented from '../Segmented.vue'
 import Check from '../Check.vue'
 import Section from '../Section.vue'
+import { t, tn } from '../../lib/i18n'
 
 const S = computed(() => state.template.sheet)
 const L = computed(() => state.template.label)
@@ -18,14 +19,14 @@ const pages = computed(() => paginate(layout.value, S.value, records))
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const ids = computed(() => selectedRecordIds(S.value, records))
 
-const PAPER_OPTS = [...PAPERS.map((p) => ({ value: p.id, label: p.id })), { value: 'custom', label: 'Perso.' }]
+const PAPER_OPTS = [...PAPERS.map((p) => ({ value: p.id, label: p.id })), { value: 'custom', label: t('Custom') }]
 const ORIENT = [
-  { value: 'portrait', label: 'Portrait', icon: 'portrait' },
-  { value: 'landscape', label: 'Paysage', icon: 'landscape' },
+  { value: 'portrait', label: t('Portrait'), icon: 'portrait' },
+  { value: 'landscape', label: t('Landscape'), icon: 'landscape' },
 ]
 const FILL = [
-  { value: 'successive', label: 'À la suite', title: 'Enregistrements successifs, chacun répété selon le nombre de copies' },
-  { value: 'page', label: 'Une planche par enreg.', title: 'Chaque enregistrement remplit une planche entière' },
+  { value: 'successive', label: t('In sequence'), title: t('Records one after another, each repeated by the number of copies') },
+  { value: 'page', label: t('One sheet per record'), title: t('Each record fills a whole sheet') },
 ]
 
 function setForce(v) {
@@ -47,86 +48,90 @@ function toggleRec(i) {
   S.value.records = arr.length === records.length ? null : arr
 }
 function setAll(on) { S.value.records = on ? null : [] }
+
+const overflowText = computed(() => {
+  if (layout.value.outsidePaper) return t('Some labels fall outside the paper (in red in the preview).')
+  if (layout.value.overflowX && layout.value.overflowY) return t('The grid overflows the margins in width and in height.')
+  return layout.value.overflowX ? t('The grid overflows the margins in width.') : t('The grid overflows the margins in height.')
+})
+const footprint = computed(() => {
+  const vars = { w: fmt(layout.value.usedW, 1), h: fmt(layout.value.usedH, 1), aw: fmt(layout.value.availW, 1), ah: fmt(layout.value.availH, 1) }
+  return S.value.force ? t('Footprint {w} × {h} mm of {aw} × {ah} mm usable', vars)
+    : t('Footprint {w} × {h} mm of {aw} × {ah} mm usable · computed automatically', vars)
+})
+const totalsHtml = computed(() => t('{labels} on {sheets}', {
+  labels: tn('<strong>{n}</strong> label', '<strong>{n}</strong> labels', total.value),
+  sheets: tn('<strong>{n}</strong> sheet', '<strong>{n}</strong> sheets', pages.value.length),
+}))
 </script>
 
 <template>
   <div>
-    <Section title="Papier">
+    <Section :title="t('Paper')">
       <Segmented v-model="S.paper" :options="PAPER_OPTS" stretch />
       <div v-if="S.paper === 'custom'" class="g2">
-        <NumField v-model="S.custom.w" label="L" unit="mm" :step="1" :min="20" :max="1000" title="Largeur du papier" />
-        <NumField v-model="S.custom.h" label="H" unit="mm" :step="1" :min="20" :max="1000" title="Hauteur du papier" />
+        <NumField v-model="S.custom.w" :label="t('W')" unit="mm" :step="1" :min="20" :max="1000" :title="t('Paper width')" />
+        <NumField v-model="S.custom.h" :label="t('H')" unit="mm" :step="1" :min="20" :max="1000" :title="t('Paper height')" />
       </div>
       <Segmented v-model="S.orientation" :options="ORIENT" stretch />
-      <Check v-model="S.allowPaperChange" title="L'écran « Imprimer des étiquettes » proposera alors A5, A4 ou A3">Laisser choisir le papier à l'impression</Check>
+      <Check v-model="S.allowPaperChange" :title="t('The “Print labels” screen will then offer A5, A4 or A3')">{{ t('Allow choosing the paper when printing') }}</Check>
     </Section>
 
-    <Section title="Marges de la planche">
+    <Section :title="t('Sheet margins')">
       <div class="g2">
-        <NumField v-model="S.margins.top" label="Haut" unit="mm" :step="0.5" :min="0" />
-        <NumField v-model="S.margins.bottom" label="Bas" unit="mm" :step="0.5" :min="0" />
-        <NumField v-model="S.margins.left" label="Gauche" unit="mm" :step="0.5" :min="0" />
-        <NumField v-model="S.margins.right" label="Droite" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="S.margins.top" :label="t('Top')" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="S.margins.bottom" :label="t('Bottom')" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="S.margins.left" :label="t('Left')" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="S.margins.right" :label="t('Right')" unit="mm" :step="0.5" :min="0" />
       </div>
-      <button class="btn ghost small" title="Répartir les marges pour centrer la grille d'étiquettes" @click="centerOnPage">
-        <Icon name="center" :size="14" /> Centrer la grille sur la page
+      <button class="btn ghost small" :title="t('Even out the margins to centre the grid of labels')" @click="centerOnPage">
+        <Icon name="center" :size="14" /> {{ t('Centre the grid on the page') }}
       </button>
     </Section>
 
-    <Section title="Espacements">
+    <Section :title="t('Spacing')">
       <div class="g2">
-        <NumField v-model="S.gap.h" label="Horiz." unit="mm" :step="0.5" :min="0" title="Espace entre colonnes" />
-        <NumField v-model="S.gap.v" label="Vert." unit="mm" :step="0.5" :min="0" title="Espace entre lignes" />
+        <NumField v-model="S.gap.h" :label="t('Horiz.')" unit="mm" :step="0.5" :min="0" :title="t('Space between columns')" />
+        <NumField v-model="S.gap.v" :label="t('Vert.')" unit="mm" :step="0.5" :min="0" :title="t('Space between rows')" />
       </div>
     </Section>
 
-    <Section title="Grille">
-      <Check :model-value="S.force" @update:model-value="setForce">Forcer le nombre de colonnes et de lignes</Check>
+    <Section :title="t('Grid')">
+      <Check :model-value="S.force" @update:model-value="setForce">{{ t('Force the number of columns and rows') }}</Check>
       <div class="g2">
-        <NumField :model-value="S.force ? S.cols : layout.autoCols" label="Col." :step="1" :min="1" :max="50" :decimals="0"
+        <NumField :model-value="S.force ? S.cols : layout.autoCols" :label="t('Cols')" :step="1" :min="1" :max="50" :decimals="0"
           :disabled="!S.force" @update:model-value="S.cols = $event" />
-        <NumField :model-value="S.force ? S.rows : layout.autoRows" label="Lignes" :step="1" :min="1" :max="100" :decimals="0"
+        <NumField :model-value="S.force ? S.rows : layout.autoRows" :label="t('Rows')" :step="1" :min="1" :max="100" :decimals="0"
           :disabled="!S.force" @update:model-value="S.rows = $event" />
       </div>
       <div class="summary">
-        <div class="big">{{ layout.cols }} × {{ layout.rows }} <span>= {{ layout.perPage }} étiquettes par planche</span></div>
-        <div class="hint">
-          Emprise {{ fmt(layout.usedW, 1) }} × {{ fmt(layout.usedH, 1) }} mm
-          sur {{ fmt(layout.availW, 1) }} × {{ fmt(layout.availH, 1) }} mm utiles
-          <template v-if="!S.force"> · calcul automatique</template>
-        </div>
+        <div class="big">{{ layout.cols }} × {{ layout.rows }} <span>{{ t('= {n} labels per sheet', { n: layout.perPage }) }}</span></div>
+        <div class="hint">{{ footprint }}</div>
       </div>
       <div v-if="layout.overflowX || layout.overflowY || layout.outsidePaper" class="note warn">
         <Icon name="warning" :size="14" />
-        <span>
-          <template v-if="layout.outsidePaper">Des étiquettes sortent du papier (en rouge dans l'aperçu).</template>
-          <template v-else>La grille déborde des marges{{ layout.overflowX ? ' en largeur' : '' }}{{ layout.overflowX && layout.overflowY ? ' et' : '' }}{{ layout.overflowY ? ' en hauteur' : '' }}.</template>
-          Réduisez la grille, les marges ou l'espacement.
-        </span>
+        <span>{{ overflowText }} {{ t('Reduce the grid, the margins or the spacing.') }}</span>
       </div>
       <div v-else-if="!layout.perPage" class="note warn">
-        <Icon name="warning" :size="14" /><span>Aucune étiquette ne tient dans la zone utile.</span>
+        <Icon name="warning" :size="14" /><span>{{ t('No label fits in the usable area.') }}</span>
       </div>
     </Section>
 
-    <Section title="Remplissage">
+    <Section :title="t('Fill order')">
       <Segmented v-model="S.fill" :options="FILL" stretch />
       <div class="g2">
-        <NumField v-model="S.copies" label="Copies" :step="1" :min="1" :max="999" :decimals="0"
-          :disabled="S.fill === 'page'" title="Nombre d'étiquettes par enregistrement" />
-        <NumField :model-value="S.start + 1" label="1re case" :step="1" :min="1" :max="Math.max(1, layout.perPage)" :decimals="0"
-          title="Première case libre sur une planche entamée" @update:model-value="S.start = $event - 1" />
+        <NumField v-model="S.copies" :label="t('Copies')" :step="1" :min="1" :max="999" :decimals="0"
+          :disabled="S.fill === 'page'" :title="t('Number of labels per record')" />
+        <NumField :model-value="S.start + 1" :label="t('1st cell')" :step="1" :min="1" :max="Math.max(1, layout.perPage)" :decimals="0"
+          :title="t('First free cell on a partly used sheet')" @update:model-value="S.start = $event - 1" />
       </div>
-      <p class="hint">
-        Planche entamée : indiquez la première case libre, ou cliquez sur une case dans l'aperçu de la planche 1.
-        Les cases précédentes sont laissées vierges.
-      </p>
+      <p class="hint">{{ t('Partly used sheet: enter the first free cell, or click a cell in the preview of sheet 1. The cells before it are left blank.') }}</p>
     </Section>
 
-    <Section :title="`Enregistrements (${ids.length}/${records.length})`">
+    <Section :title="t('Records ({n}/{total})', { n: ids.length, total: records.length })">
       <div class="row">
-        <button class="btn ghost small" @click="setAll(true)">Tous</button>
-        <button class="btn ghost small" @click="setAll(false)">Aucun</button>
+        <button class="btn ghost small" @click="setAll(true)">{{ t('Select all') }}</button>
+        <button class="btn ghost small" @click="setAll(false)">{{ t('Select none') }}</button>
       </div>
       <ul class="recs">
         <li v-for="(r, i) in records" :key="i">
@@ -143,9 +148,9 @@ function setAll(on) { S.value.records = on ? null : [] }
     </Section>
 
     <div class="print-box">
-      <div class="totals"><strong>{{ total }}</strong> étiquette{{ total > 1 ? 's' : '' }} sur <strong>{{ pages.length }}</strong> planche{{ pages.length > 1 ? 's' : '' }}</div>
-      <button class="btn primary" :disabled="!total" @click="printSheet"><Icon name="print" :size="15" /> Imprimer la planche</button>
-      <p class="hint">Dans la boîte d'impression : échelle 100 %, sans marges ni en-têtes.</p>
+      <div class="totals" v-html="totalsHtml"></div>
+      <button class="btn primary" :disabled="!total" @click="printSheet"><Icon name="print" :size="15" /> {{ t('Print the sheet') }}</button>
+      <p class="hint">{{ t('In the print dialog: 100% scale, no margins or headers.') }}</p>
     </div>
   </div>
 </template>
@@ -166,5 +171,5 @@ function setAll(on) { S.value.records = on ? null : [] }
 .print-box { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .print-box .btn { justify-content: center; height: 32px; }
 .totals { color: var(--text-2); }
-.totals strong { color: var(--text); }
+.totals :deep(strong) { color: var(--text); }
 </style>

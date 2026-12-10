@@ -10,23 +10,24 @@ import DemoMenu from './DemoMenu.vue'
 import { recordTitle } from '../data/catalog'
 import Icon from './Icon.vue'
 import Segmented from './Segmented.vue'
+import { t } from '../lib/i18n'
 
 const menu = ref(null)
-// Retour à Providence (plugin) : même libellé que l'écran d'impression quand l'éditeur vient d'une fiche,
-// d'un ensemble ou d'une recherche ; « Retour » depuis le menu Gérer
-const recHint = computed(() => (!apiMode ? "Enregistrement d'exemple utilisé pour l'aperçu"
-  : selection.ids.length ? "Fiche de la sélection utilisée pour l'aperçu (les 20 premières)" : "Fiche de la base utilisée pour l'aperçu (les 10 premières)"))
-const backLabel = computed(() => (selection.ready && selection.back && selection.back !== 'Fermer' ? selection.back : 'Retour'))
-// Pas de confirmation : le modèle en cours est gardé par le navigateur et rouvert au retour dans l'éditeur
+// Back to Providence (plugin): same label as the print screen when the editor was opened from a record,
+// a set or a search; "Back" from the Manage menu
+const recHint = computed(() => (!apiMode ? t('Sample record used for the preview')
+  : selection.ids.length ? t('Record from the selection used for the preview (the first 20)') : t('Record from the database used for the preview (the first 10)')))
+const backLabel = computed(() => (selection.ready && selection.back && selection.back !== t('Close') ? selection.back : t('Back')))
+// No confirmation: the current template is kept by the browser and reopened when returning to the editor
 function goBack() { closeApp() }
 defineExpose({ onKey: (e) => menu.value?.onKey(e) })
 const VIEWS = [
-  { value: 'label', label: 'Étiquette', icon: 'label', title: 'Édition de l\'étiquette' },
-  { value: 'sheet', label: 'Planche', icon: 'sheet', title: 'Aperçu de la planche complète' },
+  { value: 'label', label: t('Label'), icon: 'label', title: t('Edit the label') },
+  { value: 'sheet', label: t('Sheet'), icon: 'sheet', title: t('Preview of the full sheet') },
 ]
 const MODES = [
-  { value: 'filled', label: 'Aperçu rempli', icon: 'eye', title: 'Afficher les valeurs d\'exemple' },
-  { value: 'fields', label: 'Champs', icon: 'braces', title: 'Afficher les noms des champs' },
+  { value: 'filled', label: t('Filled preview'), icon: 'eye', title: t('Show sample values') },
+  { value: 'fields', label: t('Fields'), icon: 'braces', title: t('Show field names') },
 ]
 
 function setView(v) {
@@ -52,8 +53,8 @@ function rec(d) {
       <span class="bname">labelStudio</span>
     </div>
     <nav class="screens">
-      <button class="scr on" title="Éditeur de modèles">Éditeur</button>
-      <button class="scr" title="Imprimer des étiquettes à partir d'une sélection" @click="go('print')">Imprimer des étiquettes</button>
+      <button class="scr on" :title="t('Template editor')">{{ t('Editor') }}</button>
+      <button class="scr" :title="t('Print labels from a selection')" @click="go('print')">{{ t('Print labels') }}</button>
     </nav>
     <span class="sep"></span>
     <TemplateMenu ref="menu" />
@@ -63,21 +64,21 @@ function rec(d) {
     <Segmented v-model="state.ui.mode" :options="MODES" />
 
     <div class="recnav" :title="recHint">
-      <button class="icon-btn sm" title="Enregistrement précédent" @click="rec(-1)"><Icon name="chevronLeft" :size="14" /></button>
+      <button class="icon-btn sm" :title="t('Previous record')" @click="rec(-1)"><Icon name="chevronLeft" :size="14" /></button>
       <select v-model.number="state.ui.record" class="recsel">
-        <option v-for="(r, i) in records" :key="i" :value="i">{{ apiMode ? 'Fiche' : 'Exemple' }} {{ i + 1 }}/{{ records.length }} · {{ recordTitle(r) }}</option>
+        <option v-for="(r, i) in records" :key="i" :value="i">{{ apiMode ? t('Record {i}/{n} · {title}', { i: i + 1, n: records.length, title: recordTitle(r) }) : t('Sample {i}/{n} · {title}', { i: i + 1, n: records.length, title: recordTitle(r) }) }}</option>
       </select>
-      <button class="icon-btn sm" title="Enregistrement suivant" @click="rec(1)"><Icon name="chevronRight" :size="14" /></button>
+      <button class="icon-btn sm" :title="t('Next record')" @click="rec(1)"><Icon name="chevronRight" :size="14" /></button>
     </div>
 
     <span class="sep"></span>
-    <button class="icon-btn" :disabled="!history.canUndo" title="Annuler (Ctrl Z)" @click="undo"><Icon name="undo" /></button>
-    <button class="icon-btn" :disabled="!history.canRedo" title="Rétablir (Maj Ctrl Z)" @click="redo"><Icon name="redo" /></button>
+    <button class="icon-btn" :disabled="!history.canUndo" :title="t('Undo (Ctrl Z)')" @click="undo"><Icon name="undo" /></button>
+    <button class="icon-btn" :disabled="!history.canRedo" :title="t('Redo (Shift Ctrl Z)')" @click="redo"><Icon name="redo" /></button>
 
     <span class="spacer"></span>
     <DemoMenu />
-    <button class="btn" title="Imprimer une planche d'essai avec les fiches d'exemple (Ctrl P)" @click="printSheet"><Icon name="print" :size="15" />Planche d'essai</button>
-    <button class="icon-btn" :class="{ on: state.ui.panelOpen }" title="Afficher / masquer les propriétés"
+    <button class="btn" :title="t('Print a test sheet with the sample records (Ctrl P)')" @click="printSheet"><Icon name="print" :size="15" />{{ t('Test sheet') }}</button>
+    <button class="icon-btn" :class="{ on: state.ui.panelOpen }" :title="t('Show / hide properties')"
       @click="state.ui.panelOpen = !state.ui.panelOpen"><Icon name="panel" /></button>
   </header>
 </template>

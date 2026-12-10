@@ -10,6 +10,7 @@ import { printLabels } from '../lib/printing'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
 import { toast } from '../store'
+import { t, tn } from '../lib/i18n'
 import Icon from './Icon.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
@@ -17,12 +18,15 @@ import SheetPages from './SheetPages.vue'
 const ctx = computed(() => context())
 const allRecs = computed(() => ctx.value.records)
 const LS_LAST = 'labelstudio.print.last'
-const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
+const nLabels = (n) => tn('{n} label', '{n} labels', n)
+const nPages = (n) => tn('{n} page', '{n} pages', n)
+const nSheets = (n) => tn('{n} sheet', '{n} sheets', n)
+const nRecords = (n) => (ctx.value.kind === 'set' ? tn('{n} record', '{n} records', n) : tn('{n} result', '{n} results', n))
 
 const TABS = [
-  { id: 'shared', icon: 'users', label: 'Partagés' },
-  { id: 'personal', icon: 'user', label: 'Mes modèles' },
-  { id: 'file', icon: 'fileUp', label: 'Fichier' },
+  { id: 'shared', icon: 'users', label: t('Shared') },
+  { id: 'personal', icon: 'user', label: t('My templates') },
+  { id: 'file', icon: 'fileUp', label: t('File') },
 ]
 const tab = ref('shared')
 
@@ -32,7 +36,7 @@ const fileTpl = ref(null) // template loaded from a file, kept in memory
 const useFile = ref(false)
 const tpl = computed(() => (useFile.value ? fileTpl.value : getEntry(selectedId.value)?.template) || null)
 const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value)?.scope))
-// Valeurs des fiches pour le modèle choisi (plugin) ; restriction de types du modèle (D3)
+// Record values for the chosen template (plugin); type restriction of the template (D3)
 watch(tpl, (t) => { if (t) loadRecords(t) }, { immediate: true })
 const recs = computed(() => {
   const types = tpl.value?.types
@@ -64,7 +68,7 @@ function initialChoice() {
 onMounted(() => { if (library.ready) initialChoice() })
 watch(() => library.ready, (r) => { if (r && !selectedId.value) initialChoice() })
 
-const info = (t) => `${fmt(t.label.width, 1)} × ${fmt(t.label.height, 1)} mm · ${computeLayout(t.sheet, t.label).perPage} par planche ${t.sheet.paper}`
+const info = (tp) => t('{w} × {h} mm · {n} per {paper} sheet', { w: fmt(tp.label.width, 1), h: fmt(tp.label.height, 1), n: computeLayout(tp.sheet, tp.label).perPage, paper: tp.sheet.paper })
 
 /* ---------- File ---------- */
 const fileInput = ref(null)
@@ -83,11 +87,11 @@ async function onFile(e) {
 }
 function useFileTpl() { useFile.value = true }
 async function saveFileToMine() {
-  const t = JSON.parse(JSON.stringify(fileTpl.value))
-  t.id = null
-  t.name = uniqueName(t.name)
-  const e = await saveToLibrary(t, 'personal')
-  toast(`« ${t.name} » enregistré dans Mes modèles`)
+  const copy = JSON.parse(JSON.stringify(fileTpl.value))
+  copy.id = null
+  copy.name = uniqueName(copy.name)
+  const e = await saveToLibrary(copy, 'personal')
+  toast(t('“{name}” saved to My templates', { name: copy.name }))
   fileTpl.value = null
   tab.value = 'personal'
   choose(e.id)
@@ -123,17 +127,17 @@ async function makePdf() {
   if (!total.value || busy.value) return
   busy.value = true
   try {
-    // PDF produit par wkhtmltopdf sur le serveur (Q13), ouvert dans un nouvel onglet
+    // PDF produced by wkhtmltopdf on the server (Q13), opened in a new tab
     const entry = useFile.value ? null : getEntry(selectedId.value)
     const res = await printLabels({
       template: tpl.value, templateId: entry?.serverId ?? null, revision: entry?.revision ?? null,
       sheet: sheet.value, records: recs.value, table: ctx.value.table, sel: ctx.value.sel ?? null,
       context: useFile.value ? 'file' : ctx.value.kind, device: 'tablet', download: false,
     })
-    if (res.engine === 'server') toast(`PDF prêt : ${plural(res.labels, 'étiquette')}, ${plural(res.pages, 'page')}`)
+    if (res.engine === 'server') toast(t('PDF ready: {labels}, {pages}', { labels: nLabels(res.labels), pages: nPages(res.pages) }))
   } catch (err) {
     console.error(err)
-    toast(err.message || 'La génération du PDF a échoué', 'error')
+    toast(err.message || t('PDF generation failed'), 'error')
   } finally {
     busy.value = false
   }
@@ -146,13 +150,13 @@ async function makePdf() {
       <button class="back" type="button"><Icon name="arrowLeft" :size="20" /><span>{{ ctx.back }}</span></button>
       <span class="kind"><Icon :name="ctx.kind === 'set' ? 'layers' : 'search'" :size="14" />{{ ctx.kindLabel }}</span>
       <span class="ctitle">{{ ctx.title }}</span>
-      <span class="ccount">{{ plural(apiMode && !tpl ? selection.count : recs.length, ctx.kind === 'set' ? 'fiche' : 'résultat') }}</span>
+      <span class="ccount">{{ nRecords(apiMode && !tpl ? selection.count : recs.length) }}</span>
     </header>
 
     <div class="body">
       <!-- Left (landscape) / top (portrait): choice and settings -->
       <section class="choose">
-        <h1>Étiquettes à générer</h1>
+        <h1>{{ t('Labels to generate') }}</h1>
         <div class="tabs" role="tablist">
           <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
             <Icon :name="t.icon" :size="20" />{{ t.label }}
@@ -170,14 +174,14 @@ async function makePdf() {
               </span>
               <span class="radio" aria-hidden="true"><Icon v-if="!useFile && e.id === selectedId" name="check" :size="18" :stroke="2.5" /></span>
             </button>
-            <p v-if="!g.items.length" class="empty">Aucun modèle{{ g.id === 'personal' ? ' personnel sur cette tablette' : '' }}.</p>
+            <p v-if="!g.items.length" class="empty">{{ g.id === 'personal' ? t('No personal template on this tablet.') : t('No template.') }}</p>
           </template>
         </div>
 
         <div v-else class="file">
           <button type="button" class="pick-file" @click="fileInput.click()">
             <Icon name="fileUp" :size="24" />
-            <span><strong>Choisir un fichier de modèle</strong><small>Fichier .json exporté depuis l'éditeur sur ordinateur</small></span>
+            <span><strong>{{ t('Choose a template file') }}</strong><small>{{ t('.json file exported from the editor on a computer') }}</small></span>
           </button>
           <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onFile" />
           <div v-if="fileError" class="err"><Icon name="warning" :size="18" />{{ fileError }}</div>
@@ -186,39 +190,39 @@ async function makePdf() {
             <span class="mtxt"><span class="mname">{{ fileTpl.name }}</span><span class="msub">{{ info(fileTpl) }}</span></span>
           </div>
           <div v-if="fileTpl" class="fbtns">
-            <button type="button" class="tbtn primary" @click="useFileTpl"><Icon name="check" :size="18" />Utiliser</button>
-            <button type="button" class="tbtn" @click="saveFileToMine"><Icon name="save" :size="18" />Enregistrer dans Mes modèles</button>
+            <button type="button" class="tbtn primary" @click="useFileTpl"><Icon name="check" :size="18" />{{ t('Use') }}</button>
+            <button type="button" class="tbtn" @click="saveFileToMine"><Icon name="save" :size="18" />{{ t('Save to My templates') }}</button>
           </div>
         </div>
 
         <div v-if="tpl" class="settings">
           <div class="set">
-            <span class="slabel">Copies par fiche</span>
+            <span class="slabel">{{ t('Copies per record') }}</span>
             <div class="stepper">
-              <button type="button" :disabled="copies <= 1" aria-label="Moins" @click="copies--"><Icon name="minus" :size="22" /></button>
+              <button type="button" :disabled="copies <= 1" :aria-label="t('Fewer copies')" @click="copies--"><Icon name="minus" :size="22" /></button>
               <output>{{ copies }}</output>
-              <button type="button" :disabled="copies >= 99" aria-label="Plus" @click="copies++"><Icon name="plus" :size="22" /></button>
+              <button type="button" :disabled="copies >= 99" :aria-label="t('More copies')" @click="copies++"><Icon name="plus" :size="22" /></button>
             </div>
           </div>
           <div v-if="paperOpts.length > 1" class="set">
-            <span class="slabel">Papier</span>
+            <span class="slabel">{{ t('Paper') }}</span>
             <div class="seg">
               <button v-for="p in paperOpts" :key="p.id" type="button" :class="{ on: sheet.paper === p.id }" @click="paper = p.id">{{ p.id }}</button>
             </div>
           </div>
           <button type="button" class="toggle" :class="{ on: started }" role="switch" :aria-checked="started" @click="started = !started">
-            <span class="slabel">Planche déjà entamée</span>
+            <span class="slabel">{{ t('Sheet already partly used') }}</span>
             <span class="track"><span class="knob"></span></span>
           </button>
           <div v-if="started" class="set">
-            <span class="slabel">Première case libre</span>
+            <span class="slabel">{{ t('First free cell') }}</span>
             <div class="stepper">
-              <button type="button" :disabled="start <= 0" aria-label="Case précédente" @click="start = clampStart(start - 1)"><Icon name="minus" :size="22" /></button>
+              <button type="button" :disabled="start <= 0" :aria-label="t('Previous cell')" @click="start = clampStart(start - 1)"><Icon name="minus" :size="22" /></button>
               <output>{{ start + 1 }}</output>
-              <button type="button" :disabled="start >= layout.perPage - 1" aria-label="Case suivante" @click="start = clampStart(start + 1)"><Icon name="plus" :size="22" /></button>
+              <button type="button" :disabled="start >= layout.perPage - 1" :aria-label="t('Next cell')" @click="start = clampStart(start + 1)"><Icon name="plus" :size="22" /></button>
             </div>
           </div>
-          <p v-if="started" class="hint">Vous pouvez aussi toucher la case dans l'aperçu.</p>
+          <p v-if="started" class="hint">{{ t('You can also tap the cell in the preview.') }}</p>
         </div>
       </section>
 
@@ -228,14 +232,14 @@ async function makePdf() {
           <div class="pinfo"><strong>{{ tpl.name }}</strong><span class="badge" :class="'b-' + scope">{{ SCOPES[scope]?.badge }}</span></div>
           <SheetPages :template="tpl" :sheet="sheet" :records="recs" :max-pages="3" :reserve="260" :pickable="started" @start="start = $event" />
         </template>
-        <p v-else class="empty big">Choisissez un modèle.</p>
+        <p v-else class="empty big">{{ t('Choose a template.') }}</p>
       </section>
     </div>
 
     <footer class="action">
-      <span class="summary" v-if="tpl"><strong>{{ plural(total, 'étiquette') }}</strong> · {{ plural(pages.length, 'planche') }} {{ sheet.paper }}</span>
+      <span class="summary" v-if="tpl"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(pages.length) }} {{ sheet.paper }}</span>
       <button type="button" class="generate" :disabled="!tpl || !total || busy" @click="makePdf">
-        <Icon name="download" :size="24" />{{ busy ? 'Génération en cours…' : 'Générer le PDF' }}
+        <Icon name="download" :size="24" />{{ busy ? t('Generating…') : t('Generate the PDF') }}
       </button>
     </footer>
   </div>

@@ -5,11 +5,12 @@ import Icon from './Icon.vue'
 import ElementProps from './props/ElementProps.vue'
 import LabelProps from './props/LabelProps.vue'
 import SheetProps from './props/SheetProps.vue'
+import { t } from '../lib/i18n'
 
 const TABS = [
-  { id: 'element', label: 'Élément', icon: 'cursor' },
-  { id: 'label', label: 'Étiquette', icon: 'label' },
-  { id: 'sheet', label: 'Planche', icon: 'sheet' },
+  { id: 'element', label: t('Element'), icon: 'cursor' },
+  { id: 'label', label: t('Label'), icon: 'label' },
+  { id: 'sheet', label: t('Sheet'), icon: 'sheet' },
 ]
 const n = computed(() => state.ui.selected.length)
 </script>
@@ -23,7 +24,7 @@ const n = computed(() => state.ui.selected.length)
         <span>{{ t.label }}</span>
         <span v-if="t.id === 'element' && n" class="badge">{{ n }}</span>
       </button>
-      <button class="icon-btn sm close" title="Replier le panneau" @click="state.ui.panelOpen = false"><Icon name="chevronRight" :size="14" /></button>
+      <button class="icon-btn sm close" :title="t('Collapse the panel')" @click="state.ui.panelOpen = false"><Icon name="chevronRight" :size="14" /></button>
     </nav>
     <div class="body scroll">
       <ElementProps v-if="state.ui.panelTab === 'element'" />

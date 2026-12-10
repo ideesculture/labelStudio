@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,19 +15,19 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Enrobage des widgets de la colonne de gauche (CONTRAT.md § g.2).
+ * Wrapping of the widgets of the left column (CONTRAT.md § g.2).
  *
- * AppNavigation::getHTMLWidgets() ne rend que le premier widget dont le
- * domaine correspond à la page. Pour la page de résultats courante
- * (find/Search<T>, Search<T>Advanced, Search<T>Builder, Browse<T> d'une
- * table active), le plugin remplace le handler de ce premier widget par
- * LsWidget/Block, qui rend le widget d'origine puis ajoute le bloc
- * « Étiquettes ». Sans widget pour la page, il en ajoute un, avec son seul
- * bloc. Le handler d'origine est gardé pour la durée de la requête.
+ * AppNavigation::getHTMLWidgets() only renders the first widget whose
+ * domain matches the page. For the current results page (find/Search<T>,
+ * Search<T>Advanced, Search<T>Builder, Browse<T> of an active table), the
+ * plugin replaces the handler of that first widget with LsWidget/Block,
+ * which renders the original widget and then adds the "Labels" block.
+ * Without a widget for the page, it adds one, with its own block only.
+ * The original handler is kept for the duration of the request.
  */
 final class WidgetWrapper
 {
-	/** Suffixe des contrôleurs find/Search<suffixe>… et find/Browse<suffixe> par table. */
+	/** Suffix of the find/Search<suffix>… and find/Browse<suffix> controllers, per table. */
 	public const FIND_SUFFIXES = [
 		'ca_objects' => 'Objects',
 		'ca_object_lots' => 'ObjectLots',
@@ -42,16 +42,16 @@ final class WidgetWrapper
 
 	public const HANDLER = ['module' => 'labelStudio', 'controller' => 'LsWidget', 'action' => 'Block', 'isplugin' => 1];
 
-	/** @var array<string, array<string, mixed>|null> handler d'origine par clé de widget (null : bloc seul) */
+	/** @var array<string, array<string, mixed>|null> original handler per widget key (null: block only) */
 	public static array $originals = [];
 
-	/** Clé du widget enrobé pour la page courante, table et état actif. */
+	/** Key of the wrapped widget for the current page, table and active state. */
 	private static ?string $currentKey = null;
 	private static ?string $currentTable = null;
 	private static bool $active = false;
 
 	/**
-	 * Table d'une page de résultats find/<contrôleur>, ou null.
+	 * Table of a find/<controller> results page, or null.
 	 */
 	public static function tableForFindController(string $module, string $controller): ?string
 	{
@@ -69,7 +69,7 @@ final class WidgetWrapper
 	}
 
 	/**
-	 * Modifie la configuration des widgets pour la page courante.
+	 * Changes the widget configuration for the current page.
 	 * @param array<string, mixed> $config @return array<string, mixed>
 	 */
 	public static function wrap(array $config, string $module, string $controller): array
@@ -84,7 +84,7 @@ final class WidgetWrapper
 			if (!is_array($info) || !isset($info['domain']['module'], $info['domain']['controller'])) {
 				continue;
 			}
-			// même test que AppNavigation::getHTMLWidgets()
+			// same test as AppNavigation::getHTMLWidgets()
 			if (@preg_match('!^/' . $info['domain']['module'] . '/' . $info['domain']['controller'] . '$!i', $destination)) {
 				$key = (string)$k;
 				break;
@@ -102,7 +102,7 @@ final class WidgetWrapper
 		} else {
 			$handler = $config[$key]['handler'] ?? null;
 			if (is_array($handler) && ($handler['module'] ?? '') === self::HANDLER['module'] && ($handler['controller'] ?? '') === self::HANDLER['controller']) {
-				return $config; // déjà enrobé dans cette requête
+				return $config; // already wrapped in this request
 			}
 			self::$originals[$key] = is_array($handler) ? $handler : null;
 			$config[$key]['handler'] = self::HANDLER;
@@ -113,7 +113,7 @@ final class WidgetWrapper
 		return $config;
 	}
 
-	/** Vrai seulement pendant le rendu des widgets d'une page enrobée (LsWidget n'est pas routé). */
+	/** True only while the widgets of a wrapped page are rendered (LsWidget is not routed). */
 	public static function isActive(): bool
 	{
 		return self::$active;

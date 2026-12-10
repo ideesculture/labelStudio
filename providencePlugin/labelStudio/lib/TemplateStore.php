@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,8 +15,8 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Modèles d'étiquettes (labelstudio_templates) : visibilité et droits
- * (CONTRAT.md § e.9, D1 à D3), révision, suppression logique, journal.
+ * Label templates (labelstudio_templates): visibility and rights
+ * (CONTRAT.md § e.9, D1 to D3), revision, soft deletion, event log.
  */
 final class TemplateStore
 {
@@ -29,14 +29,14 @@ final class TemplateStore
 		return Schema::db();
 	}
 
-	/** @return array<string, mixed>|null ligne brute, suppression comprise */
+	/** @return array<string, mixed>|null raw row, deleted ones included */
 	public static function row(int $id): ?array
 	{
 		$res = self::db()->query('SELECT * FROM labelstudio_templates WHERE template_id = ?', [$id]);
 		return ($res && $res->nextRow()) ? $res->getRow() : null;
 	}
 
-	// ------------------------------------------------------------------ droits (§ e.9)
+	// ------------------------------------------------------------------ rights (§ e.9)
 
 	public static function isVisible(\ca_users $user, array $row): bool
 	{
@@ -54,7 +54,7 @@ final class TemplateStore
 		}
 	}
 
-	/** Droit de modifier et de supprimer un modèle, selon sa portée actuelle. */
+	/** Right to edit and delete a template, according to its current scope. */
 	public static function isEditable(\ca_users $user, array $row): bool
 	{
 		if ((int)$row['deleted']) {
@@ -63,7 +63,7 @@ final class TemplateStore
 		return self::canWriteScope($user, (string)$row['scope'], $row['group_id'] !== null ? (int)$row['group_id'] : null, (int)$row['user_id']);
 	}
 
-	/** Droit d'écrire dans une portée (création ou modification). */
+	/** Right to write in a scope (creation or update). */
 	public static function canWriteScope(\ca_users $user, string $scope, ?int $groupId, ?int $ownerId): bool
 	{
 		$admin = Access::isAdministrator($user);
@@ -84,11 +84,11 @@ final class TemplateStore
 		return false;
 	}
 
-	// ------------------------------------------------------------------ lecture
+	// ------------------------------------------------------------------ reading
 
 	/**
-	 * Modèles visibles, filtrés et paginés.
-	 * @param array<string, mixed> $f table, types (liste de codes), scope, q, withJson, offset, limit
+	 * Visible templates, filtered and paginated.
+	 * @param array<string, mixed> $f table, types (list of codes), scope, q, withJson, offset, limit
 	 * @return array{0: list<array<string, mixed>>, 1: int}
 	 */
 	public static function listVisible(\ca_users $user, array $f): array
@@ -110,7 +110,7 @@ final class TemplateStore
 			$where[] = 'name LIKE ?';
 			$params[] = '%' . addcslashes((string)$f['q'], '%_\\') . '%';
 		}
-		// visibilité, en SQL (§ e.9)
+		// visibility, in SQL (§ e.9)
 		$uid = (int)$user->getPrimaryKey();
 		if (!Access::isAdministrator($user)) {
 			$vis = ["scope = 'global'", "(scope = 'user' AND user_id = " . $uid . ')'];
@@ -150,24 +150,24 @@ final class TemplateStore
 		return [$out, $total];
 	}
 
-	/** Modèle visible, sinon NOT_FOUND (même réponse qu'un modèle inexistant). @return array<string, mixed> */
+	/** Visible template, otherwise NOT_FOUND (same response as for a template that does not exist). @return array<string, mixed> */
 	public static function getVisible(\ca_users $user, int $id): array
 	{
 		$row = self::row($id);
 		if (!$row || !self::isVisible($user, $row) || !FieldCatalog::isActiveTable((string)\Datamodel::getTableName((int)$row['table_num']))) {
-			throw new ApiException('NOT_FOUND', 'Modèle introuvable.');
+			throw new ApiException('NOT_FOUND', I18n::t('template.error.not_found'));
 		}
 		return $row;
 	}
 
-	/** Définitions des champs d'un modèle enregistré (clé -> FieldDef). @return array<string, array<string, mixed>> */
+	/** Field definitions of a stored template (key -> FieldDef). @return array<string, array<string, mixed>> */
 	public static function fieldsOf(array $row): array
 	{
 		$tpl = json_decode((string)$row['json'], true);
 		return (is_array($tpl) && is_array($tpl['fields'] ?? null)) ? $tpl['fields'] : [];
 	}
 
-	/** TemplateRecord d'openapi.yaml. @return array<string, mixed> */
+	/** TemplateRecord of openapi.yaml. @return array<string, mixed> */
 	public static function toApi(\ca_users $user, array $row, bool $withJson): array
 	{
 		$group = null;
@@ -175,7 +175,7 @@ final class TemplateStore
 			$g = self::groupInfo((int)$row['group_id']);
 			$group = $g
 				? ['id' => (int)$row['group_id'], 'code' => $g['code'], 'name' => $g['name'], 'member' => in_array((int)$row['group_id'], Access::groupIds($user), true)]
-				: ['id' => (int)$row['group_id'], 'code' => '', 'name' => 'groupe supprimé', 'member' => false];
+				: ['id' => (int)$row['group_id'], 'code' => '', 'name' => I18n::t('template.deleted_group'), 'member' => false];
 		}
 		$out = [
 			'id' => (int)$row['template_id'],
@@ -220,12 +220,12 @@ final class TemplateStore
 		static $cache = [];
 		if (!array_key_exists($userId, $cache)) {
 			$res = self::db()->query('SELECT user_name FROM ca_users WHERE user_id = ?', [$userId]);
-			$cache[$userId] = ($res && $res->nextRow()) ? (string)$res->get('user_name') : 'utilisateur supprimé';
+			$cache[$userId] = ($res && $res->nextRow()) ? (string)$res->get('user_name') : I18n::t('template.deleted_user');
 		}
 		return $cache[$userId];
 	}
 
-	/** Groups d'openapi.yaml : groupes de l'utilisateur, tous pour l'administrateur. @return list<array<string, mixed>> */
+	/** Groups of openapi.yaml: groups of the user, all of them for the administrator. @return list<array<string, mixed>> */
 	public static function groupsFor(\ca_users $user): array
 	{
 		$mine = Access::groupIds($user);
@@ -241,11 +241,11 @@ final class TemplateStore
 		return $out;
 	}
 
-	// ------------------------------------------------------------------ écriture
+	// ------------------------------------------------------------------ writing
 
 	/**
-	 * TemplateSave. $template est la forme objet du JSON reçu.
-	 * @param array<string, mixed> $body corps décodé en tableau (id, revision, scope, groupId, preview)
+	 * TemplateSave. $template is the object form of the JSON received.
+	 * @param array<string, mixed> $body body decoded as an array (id, revision, scope, groupId, preview)
 	 * @return array<string, mixed> TemplateRecord
 	 */
 	public static function save(\ca_users $user, array $body, mixed $template): array
@@ -253,53 +253,53 @@ final class TemplateStore
 		$uid = (int)$user->getPrimaryKey();
 		$extra = array_diff(array_keys($body), ['id', 'revision', 'scope', 'groupId', 'template', 'preview']);
 		if ($extra) {
-			throw new ApiException('BAD_REQUEST', 'Propriétés inconnues : ' . implode(', ', $extra) . '.');
+			throw new ApiException('BAD_REQUEST', I18n::t('template.error.unknown_properties', ['names' => implode(', ', $extra)]));
 		}
 		$scope = $body['scope'] ?? null;
 		if (!in_array($scope, ['user', 'group', 'global'], true)) {
-			throw new ApiException('BAD_REQUEST', 'Portée (scope) attendue : user, group ou global.');
+			throw new ApiException('BAD_REQUEST', I18n::t('template.error.scope_expected'));
 		}
 		$groupId = null;
 		if ($scope === 'group') {
 			if (!isset($body['groupId']) || !is_int($body['groupId'])) {
-				throw new ApiException('BAD_REQUEST', 'groupId obligatoire pour la portée group.');
+				throw new ApiException('BAD_REQUEST', I18n::t('template.error.group_id_required'));
 			}
 			$groupId = $body['groupId'];
 			if (!self::groupInfo($groupId)) {
-				throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/groupId', 'message' => 'Groupe inconnu.']]]);
+				throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/groupId', 'message' => I18n::t('template.error.unknown_group')]]]);
 			}
 		}
 		$preview = $body['preview'] ?? null;
 		if ($preview !== null && (!is_string($preview) || strlen($preview) > self::PREVIEW_MAX || !preg_match('#^data:image/(png|jpeg);base64,#', $preview))) {
-			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/preview', 'message' => 'Vignette PNG ou JPEG en data:, 60 000 caractères au plus.']]]);
+			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/preview', 'message' => I18n::t('template.error.preview_invalid')]]]);
 		}
 		$id = isset($body['id']) && $body['id'] !== null ? $body['id'] : null;
 		if ($id !== null && !is_int($id)) {
-			throw new ApiException('BAD_REQUEST', 'id entier attendu.');
+			throw new ApiException('BAD_REQUEST', I18n::t('template.error.id_integer'));
 		}
 		$old = null;
 		if ($id !== null) {
 			$old = self::row($id);
 			if (!$old || !self::isVisible($user, $old)) {
-				throw new ApiException('NOT_FOUND', 'Modèle introuvable.');
+				throw new ApiException('NOT_FOUND', I18n::t('template.error.not_found'));
 			}
 			if (!self::isEditable($user, $old)) {
-				throw new ApiException('FORBIDDEN', 'Vous ne pouvez pas modifier ce modèle.', ['requiredRight' => $old['scope'] === 'user' ? 'editTemplates' : 'manageShared']);
+				throw new ApiException('FORBIDDEN', I18n::t('template.error.cannot_edit'), ['requiredRight' => $old['scope'] === 'user' ? 'editTemplates' : 'manageShared']);
 			}
 			if (!isset($body['revision']) || !is_int($body['revision'])) {
-				throw new ApiException('BAD_REQUEST', 'revision obligatoire en mise à jour.');
+				throw new ApiException('BAD_REQUEST', I18n::t('template.error.revision_required'));
 			}
 			if ($body['revision'] !== (int)$old['revision']) {
-				throw new ApiException('CONFLICT', 'Le modèle a été modifié entre-temps.', ['revision' => (int)$old['revision']]);
+				throw new ApiException('CONFLICT', I18n::t('template.error.conflict'), ['revision' => (int)$old['revision']]);
 			}
 		}
 		$ownerId = $old ? (int)$old['user_id'] : $uid;
 		if (!self::canWriteScope($user, $scope, $groupId, $scope === 'user' ? $ownerId : null)) {
-			throw new ApiException('FORBIDDEN', $scope === 'user' ? 'Vous n\'avez pas le droit de créer ou modifier des modèles.' : 'Vous n\'avez pas le droit de publier dans cette portée.', ['requiredRight' => $scope === 'user' ? 'editTemplates' : 'manageShared']);
+			throw new ApiException('FORBIDDEN', $scope === 'user' ? I18n::t('template.error.cannot_write_user') : I18n::t('template.error.cannot_publish'), ['requiredRight' => $scope === 'user' ? 'editTemplates' : 'manageShared']);
 		}
-		// modèle
+		// template
 		if (!$template instanceof \stdClass) {
-			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/template', 'message' => 'Objet JSON attendu.']]]);
+			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/template', 'message' => I18n::t('template.error.json_object_expected')]]]);
 		}
 		$template = TemplateValidator::upgrade($template);
 		$errors = TemplateValidator::validate($template);
@@ -313,13 +313,13 @@ final class TemplateStore
 		}
 		$table = (string)$template->table;
 		if (!FieldCatalog::isActiveTable($table)) {
-			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/template/table', 'message' => 'Table non activée pour labelstudio.']]]);
+			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/template/table', 'message' => I18n::t('template.error.table_not_enabled')]]]);
 		}
 		if ($old && (int)$old['table_num'] !== (int)\Datamodel::getTableNum($table)) {
-			// changement de table permis, mais les anciennes définitions ne valent plus
+			// changing the table is allowed, but the former definitions no longer hold
 			$old['json'] = '{}';
 		}
-		// gabarits libres limités à la table du modèle (Q-L2-1), pour tous, droit configure compris
+		// custom display templates limited to the table of the template (Q-L2-1), for everyone, configure right included
 		$cross = [];
 		foreach ((array)$template->fields as $key => $def) {
 			$d = json_decode((string)json_encode($def), true);
@@ -328,9 +328,9 @@ final class TemplateStore
 			}
 		}
 		if ($cross) {
-			throw new ApiException('VALIDATION_FAILED', 'Gabarit libre refusé : lecture d\'une autre table que celle du modèle.', ['errors' => $cross]);
+			throw new ApiException('VALIDATION_FAILED', I18n::t('template.error.cross_table'), ['errors' => $cross]);
 		}
-		// gabarits autorisés (§ e.6) : catalogue, version précédente du même modèle, ou droit configure
+		// authorised display templates (§ e.6): catalogue, previous version of the same template, or configure right
 		if (!Access::can($user, 'configure')) {
 			$previous = $old ? self::fieldsOf($old) : [];
 			$bad = [];
@@ -342,13 +342,13 @@ final class TemplateStore
 				if (isset($previous[$key]) && FieldCatalog::signature($previous[$key]) === FieldCatalog::signature($d)) {
 					continue;
 				}
-				$bad[] = ['path' => '/template/fields/' . $key, 'message' => 'Définition absente du catalogue des champs (réservée au droit configurer).'];
+				$bad[] = ['path' => '/template/fields/' . $key, 'message' => I18n::t('template.error.definition_not_in_catalog')];
 			}
 			if ($bad) {
 				throw new ApiException('VALIDATION_FAILED', null, ['errors' => $bad]);
 			}
 		}
-		// recopie des colonnes, réécriture de scope et group
+		// columns copied, scope and group rewritten
 		$template->scope = $scope;
 		$template->group = $scope === 'group' ? self::groupInfo((int)$groupId)['code'] : null;
 		$json = (string)json_encode($template, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -366,7 +366,7 @@ final class TemplateStore
 			);
 			$newId = (int)$db->getLastInsertID();
 			$row = self::row($newId);
-			EventLog::sys('template.create', sprintf('Modèle « %s » créé (%s, portée %s)', $name, $table, $scope), self::logData($row));
+			EventLog::sys('template.create', sprintf('Template "%s" created (%s, scope %s)', $name, $table, $scope), self::logData($row));
 			return self::toApi($user, $row, true);
 		}
 		$res = $db->query(
@@ -376,11 +376,11 @@ final class TemplateStore
 		);
 		$row = self::row((int)$old['template_id']);
 		if (!$row || (int)$row['revision'] !== (int)$old['revision'] + 1) {
-			throw new ApiException('CONFLICT', 'Le modèle a été modifié entre-temps.', ['revision' => $row ? (int)$row['revision'] : null]);
+			throw new ApiException('CONFLICT', I18n::t('template.error.conflict'), ['revision' => $row ? (int)$row['revision'] : null]);
 		}
-		EventLog::sys('template.update', sprintf('Modèle « %s » modifié (révision %d)', $name, (int)$row['revision']), self::logData($row));
+		EventLog::sys('template.update', sprintf('Template "%s" updated (revision %d)', $name, (int)$row['revision']), self::logData($row));
 		if ($old['scope'] !== $scope || (int)$old['group_id'] !== (int)$groupId) {
-			EventLog::sys('template.share', sprintf('Portée du modèle « %s » : %s -> %s', $name, $old['scope'], $scope), [
+			EventLog::sys('template.share', sprintf('Scope of template "%s": %s -> %s', $name, $old['scope'], $scope), [
 				'template_id' => (int)$row['template_id'], 'from_scope' => (string)$old['scope'], 'to_scope' => $scope,
 				'group' => $template->group,
 			]);
@@ -388,35 +388,35 @@ final class TemplateStore
 		return self::toApi($user, $row, true);
 	}
 
-	/** TemplateDelete : suppression logique. */
+	/** TemplateDelete: soft deletion. */
 	public static function delete(\ca_users $user, array $body): int
 	{
 		$id = $body['id'] ?? null;
 		$rev = $body['revision'] ?? null;
 		if (!is_int($id) || !is_int($rev) || array_diff(array_keys($body), ['id', 'revision'])) {
-			throw new ApiException('BAD_REQUEST', 'id et revision (entiers) attendus.');
+			throw new ApiException('BAD_REQUEST', I18n::t('template.error.id_revision_expected'));
 		}
 		$row = self::row($id);
 		if (!$row || !self::isVisible($user, $row)) {
-			throw new ApiException('NOT_FOUND', 'Modèle introuvable.');
+			throw new ApiException('NOT_FOUND', I18n::t('template.error.not_found'));
 		}
 		if (!self::isEditable($user, $row)) {
-			throw new ApiException('FORBIDDEN', 'Vous ne pouvez pas supprimer ce modèle.', ['requiredRight' => $row['scope'] === 'user' ? 'editTemplates' : 'manageShared']);
+			throw new ApiException('FORBIDDEN', I18n::t('template.error.cannot_delete'), ['requiredRight' => $row['scope'] === 'user' ? 'editTemplates' : 'manageShared']);
 		}
 		if ($rev !== (int)$row['revision']) {
-			throw new ApiException('CONFLICT', 'Le modèle a été modifié entre-temps.', ['revision' => (int)$row['revision']]);
+			throw new ApiException('CONFLICT', I18n::t('template.error.conflict'), ['revision' => (int)$row['revision']]);
 		}
 		self::db()->query('UPDATE labelstudio_templates SET deleted = 1, deleted_on = ?, deleted_by = ? WHERE template_id = ? AND revision = ?', [time(), (int)$user->getPrimaryKey(), $id, $rev]);
-		EventLog::sys('template.delete', sprintf('Modèle « %s » supprimé', (string)$row['name']), self::logData($row));
+		EventLog::sys('template.delete', sprintf('Template "%s" deleted', (string)$row['name']), self::logData($row));
 		return $id;
 	}
 
-	/** TemplateDuplicate : copie personnelle d'un modèle visible. @return array<string, mixed> */
+	/** TemplateDuplicate: personal copy of a visible template. @return array<string, mixed> */
 	public static function duplicate(\ca_users $user, array $body): array
 	{
 		$id = $body['id'] ?? null;
 		if (!is_int($id) || array_diff(array_keys($body), ['id', 'name']) || (isset($body['name']) && (!is_string($body['name']) || mb_strlen($body['name']) > 255 || trim($body['name']) === ''))) {
-			throw new ApiException('BAD_REQUEST', 'id (entier) et name facultatif attendus.');
+			throw new ApiException('BAD_REQUEST', I18n::t('template.error.duplicate_args'));
 		}
 		if (!Access::can($user, 'editTemplates') && !Access::can($user, 'manageShared')) {
 			throw new ApiException('FORBIDDEN', null, ['requiredRight' => 'editTemplates']);
@@ -424,9 +424,9 @@ final class TemplateStore
 		$row = self::getVisible($user, $id);
 		$tpl = json_decode((string)$row['json']);
 		if (!$tpl instanceof \stdClass) {
-			throw new ApiException('INTERNAL_ERROR', 'Modèle enregistré illisible.');
+			throw new ApiException('INTERNAL_ERROR', I18n::t('template.error.stored_unreadable'));
 		}
-		$name = isset($body['name']) ? trim((string)$body['name']) : mb_substr('Copie de ' . (string)$row['name'], 0, 255);
+		$name = isset($body['name']) ? trim((string)$body['name']) : mb_substr(I18n::t('template.copy_name', ['name' => (string)$row['name']]), 0, 255);
 		$tpl->name = $name;
 		$tpl->scope = 'user';
 		$tpl->group = null;
@@ -440,7 +440,7 @@ final class TemplateStore
 			[(int)$row['table_num'], (string)$row['type_codes'], $name, $row['description'], 'user', $uid, $json, $row['preview'], $now, $uid, $now, $uid]
 		);
 		$new = self::row((int)self::db()->getLastInsertID());
-		EventLog::sys('template.create', sprintf('Modèle « %s » créé par copie de « %s »', $name, (string)$row['name']), self::logData($new) + ['copy_of' => (int)$row['template_id']]);
+		EventLog::sys('template.create', sprintf('Template "%s" created as a copy of "%s"', $name, (string)$row['name']), self::logData($new) + ['copy_of' => (int)$row['template_id']]);
 		return self::toApi($user, $new, true);
 	}
 

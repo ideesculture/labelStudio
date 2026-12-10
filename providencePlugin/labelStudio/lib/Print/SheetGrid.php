@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,16 +15,16 @@ declare(strict_types=1);
 namespace LabelStudio\Print;
 
 /**
- * Étiquettes par page et nombre de pages, pour les quotas seulement
- * (CONTRAT.md § i.4, i.5). Transcription de computeLayout et paginate
- * (lib/sheet.js), mêmes cas que LabelStudioPrint.layout
- * (tests/fixtures/grid-cases.json). Aucune mise en page de texte.
+ * Labels per page and number of pages, for quotas only
+ * (CONTRAT.md § i.4, i.5). Transcription of computeLayout and paginate
+ * (lib/sheet.js), same cases as LabelStudioPrint.layout
+ * (tests/fixtures/grid-cases.json). No text layout.
  */
 final class SheetGrid
 {
 	private const EPS = 0.01;
 
-	/** Papiers connus (data/presets.js), en mm, portrait. */
+	/** Known papers (data/presets.js), in mm, portrait. */
 	public const PAPERS = ['A5' => [148.0, 210.0], 'A4' => [210.0, 297.0], 'A3' => [297.0, 420.0]];
 
 	/** @param array<string, mixed> $sheet @return array{w: float, h: float} */
@@ -49,7 +49,7 @@ final class SheetGrid
 		return max(0, (int)floor(($avail + $gap + self::EPS) / ($size + $gap)));
 	}
 
-	/** JavaScript Math.round (demi vers +infini). */
+	/** JavaScript Math.round (half towards +infinity). */
 	private static function jsRound(float $v): int
 	{
 		return (int)floor($v + 0.5);
@@ -79,7 +79,7 @@ final class SheetGrid
 	}
 
 	/**
-	 * Nombre de pages et d'étiquettes imprimées.
+	 * Number of pages and of labels printed.
 	 * @param array<string, mixed> $sheet @param array<string, mixed> $label
 	 * @return array{pages: int, labels: int, perPage: int}
 	 */

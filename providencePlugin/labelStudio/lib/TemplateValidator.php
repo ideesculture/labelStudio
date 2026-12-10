@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,10 +15,10 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Validation des modèles contre modele.schema.json (CONTRAT.md § d), avec
- * opis/json-schema 1.x fourni par Providence, puis contrôles de cohérence
- * (sources, images, tailles). La copie livrée du schéma (schemas/) ne
- * diffère de L0 que par la ligne $schema (draft-07), comme le prévoit § k.
+ * Validation of templates against modele.schema.json (CONTRAT.md § d), with
+ * opis/json-schema 1.x shipped with Providence, then consistency checks
+ * (sources, images, sizes). The shipped copy of the schema (schemas/) only
+ * differs from L0 by the $schema line (draft-07), as § k provides.
  */
 final class TemplateValidator
 {
@@ -37,8 +37,8 @@ final class TemplateValidator
 	}
 
 	/**
-	 * Montée de version 1 -> 2 (§ d.1). Rend le modèle inchangé s'il porte
-	 * déjà schemaVersion. Travaille sur la forme objet (stdClass).
+	 * Upgrade from version 1 to 2 (§ d.1). Returns the template unchanged if it
+	 * already carries schemaVersion. Works on the object form (stdClass).
 	 */
 	public static function upgrade(\stdClass $tpl): \stdClass
 	{
@@ -66,20 +66,20 @@ final class TemplateValidator
 	}
 
 	/**
-	 * Valide un modèle (forme objet, telle que décodée du JSON reçu).
+	 * Validates a template (object form, as decoded from the JSON received).
 	 * @return list<array{path: string, message: string}>
 	 */
 	public static function validate(mixed $tpl, string $base = '/template'): array
 	{
 		if (!$tpl instanceof \stdClass) {
-			return [['path' => $base, 'message' => 'Objet JSON attendu.']];
+			return [['path' => $base, 'message' => I18n::t('template.error.json_object_expected')]];
 		}
 		$raw = json_encode($tpl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		if (!is_string($raw)) {
-			return [['path' => $base, 'message' => 'Modèle illisible.']];
+			return [['path' => $base, 'message' => I18n::t('template.error.unreadable')]];
 		}
 		if (strlen($raw) > self::MAX_TEMPLATE_BYTES) {
-			return [['path' => $base, 'message' => 'Modèle de plus de 5 Mo.', 'tooLarge' => true]];
+			return [['path' => $base, 'message' => I18n::t('template.error.too_large'), 'tooLarge' => true]];
 		}
 		$errors = [];
 		$validator = new \Opis\JsonSchema\Validator();
@@ -90,51 +90,51 @@ final class TemplateValidator
 			}
 			return $errors;
 		}
-		// cohérence (§ e.8 : source sans champ, image absente, table inconnue)
+		// consistency (§ e.8: source without a field, missing image, unknown table)
 		$fields = (array)$tpl->fields;
 		$imageIds = [];
 		foreach ((array)$tpl->images as $i => $img) {
 			$imageIds[(string)$img->id] = true;
 			$bin = base64_decode(substr((string)$img->src, strlen('data:image/jpeg;base64,')), true);
 			if ($bin === false) {
-				$errors[] = ['path' => $base . '/images/' . $i . '/src', 'message' => 'Image illisible (base64).'];
+				$errors[] = ['path' => $base . '/images/' . $i . '/src', 'message' => I18n::t('template.error.image_unreadable')];
 			} elseif (strlen($bin) > self::MAX_IMAGE_BYTES) {
-				$errors[] = ['path' => $base . '/images/' . $i . '/src', 'message' => 'Image de plus de 200 Ko.', 'tooLarge' => true];
+				$errors[] = ['path' => $base . '/images/' . $i . '/src', 'message' => I18n::t('template.error.image_too_large'), 'tooLarge' => true];
 			} elseif (strncmp($bin, "\xFF\xD8\xFF", 3) !== 0) {
-				$errors[] = ['path' => $base . '/images/' . $i . '/src', 'message' => 'Image non JPEG.'];
+				$errors[] = ['path' => $base . '/images/' . $i . '/src', 'message' => I18n::t('template.error.image_not_jpeg')];
 			}
 		}
 		foreach ((array)$tpl->elements as $i => $el) {
 			$src = $el->source ?? null;
 			if (is_string($src) && !in_array($src, ['free', 'today', 'input'], true) && !array_key_exists($src, $fields)) {
-				$errors[] = ['path' => $base . '/elements/' . $i . '/source', 'message' => 'Source « ' . $src . ' » absente de fields.'];
+				$errors[] = ['path' => $base . '/elements/' . $i . '/source', 'message' => I18n::t('template.error.source_missing', ['source' => $src])];
 			}
 			if (($el->type ?? '') === 'image' && !isset($imageIds[(string)($el->imageId ?? '')])) {
-				$errors[] = ['path' => $base . '/elements/' . $i . '/imageId', 'message' => 'Image absente de images.'];
+				$errors[] = ['path' => $base . '/elements/' . $i . '/imageId', 'message' => I18n::t('template.error.image_missing')];
 			}
 		}
 		foreach ($fields as $key => $def) {
 			if (in_array((string)$key, ['free', 'today', 'input'], true)) {
-				$errors[] = ['path' => $base . '/fields/' . $key, 'message' => 'Mot réservé.'];
+				$errors[] = ['path' => $base . '/fields/' . $key, 'message' => I18n::t('template.error.reserved_word')];
 				continue;
 			}
 			if (($def->kind ?? '') === 'bundle') {
 				if ((string)$key !== (string)$def->bundle) {
-					$errors[] = ['path' => $base . '/fields/' . $key, 'message' => 'La clé d\'un champ bundle est son chemin.'];
+					$errors[] = ['path' => $base . '/fields/' . $key, 'message' => I18n::t('catalog.error.bundle_key')];
 				}
 				if (strpos((string)$def->bundle, (string)$tpl->table . '.') !== 0) {
-					$errors[] = ['path' => $base . '/fields/' . $key . '/bundle', 'message' => 'Le chemin doit commencer par la table du modèle.'];
+					$errors[] = ['path' => $base . '/fields/' . $key . '/bundle', 'message' => I18n::t('template.error.bundle_path_table')];
 				}
 			} elseif (strpos((string)$key, 't_') !== 0) {
-				$errors[] = ['path' => $base . '/fields/' . $key, 'message' => 'La clé d\'un gabarit commence par t_.'];
+				$errors[] = ['path' => $base . '/fields/' . $key, 'message' => I18n::t('catalog.error.template_key')];
 			}
 		}
 		if (!FieldCatalog::isKnownTable((string)$tpl->table)) {
-			$errors[] = ['path' => $base . '/table', 'message' => 'Table absente de cette installation.'];
+			$errors[] = ['path' => $base . '/table', 'message' => I18n::t('template.error.table_missing')];
 		} else {
 			foreach ((array)$tpl->types as $i => $code) {
 				if (FieldCatalog::typeIdForCode((string)$tpl->table, (string)$code) === null) {
-					$errors[] = ['path' => $base . '/types/' . $i, 'message' => 'Type « ' . $code . ' » inconnu pour ' . $tpl->table . '.'];
+					$errors[] = ['path' => $base . '/types/' . $i, 'message' => I18n::t('template.error.unknown_type', ['code' => (string)$code, 'table' => (string)$tpl->table])];
 				}
 			}
 		}
@@ -142,7 +142,7 @@ final class TemplateValidator
 	}
 
 	/**
-	 * Valide une définition de champ (FieldDef) donnée sous forme de tableau.
+	 * Validates a field definition (FieldDef) given as an array.
 	 * @return list<array{path: string, message: string}>
 	 */
 	public static function validateFieldDef(array $def, string $base): array
@@ -179,15 +179,15 @@ final class TemplateValidator
 		$path = $base . ($deep->dataPointer() ? '/' . implode('/', array_map('strval', $deep->dataPointer())) : '');
 		$args = $deep->keywordArgs();
 		$msg = match ($deep->keyword()) {
-			'required' => 'Propriété obligatoire absente : ' . ($args['missing'] ?? '?') . '.',
-			'type' => 'Type attendu : ' . (is_array($args['expected'] ?? null) ? implode(' ou ', $args['expected']) : (string)($args['expected'] ?? '?')) . '.',
-			'enum', 'const' => 'Valeur non permise.',
-			'additionalProperties' => 'Propriété non prévue par le schéma.',
-			'pattern' => 'Format invalide.',
-			'maxLength', 'minLength' => 'Longueur hors limites.',
-			'maxItems', 'minItems', 'maxProperties' => 'Nombre d\'éléments hors limites.',
-			'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum' => 'Valeur hors limites.',
-			default => 'Non conforme au schéma (' . $deep->keyword() . ').',
+			'required' => I18n::t('template.schema.required', ['name' => (string)($args['missing'] ?? '?')]),
+			'type' => I18n::t('template.schema.type', ['expected' => is_array($args['expected'] ?? null) ? implode(I18n::t('template.schema.type_or'), $args['expected']) : (string)($args['expected'] ?? '?')]),
+			'enum', 'const' => I18n::t('template.schema.enum'),
+			'additionalProperties' => I18n::t('template.schema.additional'),
+			'pattern' => I18n::t('template.schema.pattern'),
+			'maxLength', 'minLength' => I18n::t('template.schema.length'),
+			'maxItems', 'minItems', 'maxProperties' => I18n::t('template.schema.items'),
+			'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum' => I18n::t('template.schema.range'),
+			default => I18n::t('template.schema.other', ['keyword' => (string)$deep->keyword()]),
 		};
 		return ['path' => $path, 'message' => $msg];
 	}

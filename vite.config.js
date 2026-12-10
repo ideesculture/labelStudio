@@ -3,9 +3,9 @@ import vue from '@vitejs/plugin-vue'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// Polices du moteur de rendu (providencePlugin/labelStudio/fonts/ttf). Dans le plugin, LsAssets les sert
-// (LABELSTUDIO_BOOT.fontsBase) ; le serveur de développement et la démonstration statique
-// (vite build --mode demo --base /labelstudio/) les servent sous <base>fonts/ttf/.
+// Fonts of the rendering engine (providencePlugin/labelStudio/fonts/ttf). In the plugin, LsAssets serves
+// them (LABELSTUDIO_BOOT.fontsBase); the development server and the static demo
+// (vite build --mode demo --base /labelstudio/) serve them under <base>fonts/ttf/.
 const FONTS_DIR = path.resolve(__dirname, 'providencePlugin/labelStudio/fonts/ttf')
 function engineFonts(mode) {
   let base = '/'
@@ -34,8 +34,8 @@ function engineFonts(mode) {
   }
 }
 
-// Construction pour le plugin : les données de démonstration de data/context.js sont remplacées
-// par un module vide (data/context.greffon.js) ; rien de public/ n'est copié.
+// Plugin build: the demo data of data/context.js is replaced
+// by an empty module (data/context.greffon.js); nothing from public/ is copied.
 function pluginBuildOnly(command, mode) {
   const stub = path.resolve(__dirname, 'src/data/context.greffon.js')
   return {
@@ -49,12 +49,12 @@ function pluginBuildOnly(command, mode) {
   }
 }
 
-// Développement derrière un relais HTTPS sous /labelstudio-dev/.
-// Construction pour le plugin (vite build) : base relative, manifeste .vite/manifest.json lu par
-// LsHost, tous les fichiers à plat dans assets/ (servis par LsAssets/Get/assets, police de
-// l'interface comprise, en .ttf). Le résultat va dans providencePlugin/labelStudio/ui/dist, qui est
-// suivi par git : le plugin s'installe par simple copie du dépôt, sans construction.
-// Démonstration statique : vite build --mode demo --base /labelstudio/ (dans dist/, non suivi).
+// Development behind an HTTPS proxy under /labelstudio-dev/.
+// Plugin build (vite build): relative base, manifest .vite/manifest.json read by
+// LsHost, all files flat in assets/ (served by LsAssets/Get/assets, including the interface
+// font, as .ttf). The output goes to providencePlugin/labelStudio/ui/dist, which is
+// tracked by git: the plugin is installed by simply copying the repository, without a build.
+// Static demo: vite build --mode demo --base /labelstudio/ (into dist/, not tracked).
 export default defineConfig(({ command, mode }) => ({
   base: command === 'serve' ? '/labelstudio-dev/' : './',
   publicDir: command === 'build' && mode !== 'demo' ? false : 'public',

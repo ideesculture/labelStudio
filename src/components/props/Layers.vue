@@ -4,6 +4,7 @@ import { state, toggleSelect, moveElement } from '../../store'
 import { elementName } from '../../lib/template'
 import Icon from '../Icon.vue'
 import Section from '../Section.vue'
+import { t } from '../../lib/i18n'
 
 const TYPE_ICON = { text: 'text', barcode: 'barcode', qr: 'qr', line: 'line', rect: 'rect', image: 'image' }
 // Top-most element first, like a layer list
@@ -39,7 +40,7 @@ function onDragEnd() { dragFrom = null; clearDrop() }
 </script>
 
 <template>
-  <Section :title="`Calques (${items.length})`">
+  <Section :title="t('Layers ({n})', { n: items.length })">
     <ul class="layers">
       <li v-for="({ el, i }, v) in items" :key="el.id" class="layer"
         :class="{ sel: state.ui.selected.includes(el.id), hidden: el.hidden, 'drop-before': dropGap === v, 'drop-after': dropGap === v + 1 && v === items.length - 1 }"
@@ -47,14 +48,14 @@ function onDragEnd() { dragFrom = null; clearDrop() }
         @dragend="onDragEnd" @click="pick(el, $event)">
         <Icon :name="TYPE_ICON[el.type]" :size="13" class="ti" />
         <span class="nm">{{ elementName(el, state.template.fields) }}</span>
-        <button class="icon-btn sm" :class="{ act: el.locked }" :title="el.locked ? 'Déverrouiller' : 'Verrouiller'" @click.stop="el.locked = !el.locked">
+        <button class="icon-btn sm" :class="{ act: el.locked }" :title="el.locked ? t('Unlock') : t('Lock')" @click.stop="el.locked = !el.locked">
           <Icon :name="el.locked ? 'lock' : 'unlock'" :size="13" />
         </button>
-        <button class="icon-btn sm" :class="{ act: el.hidden }" :title="el.hidden ? 'Afficher' : 'Masquer'" @click.stop="el.hidden = !el.hidden">
+        <button class="icon-btn sm" :class="{ act: el.hidden }" :title="el.hidden ? t('Show') : t('Hide')" @click.stop="el.hidden = !el.hidden">
           <Icon :name="el.hidden ? 'eyeOff' : 'eye'" :size="13" />
         </button>
       </li>
-      <li v-if="!items.length" class="hint" style="padding: 6px 2px">L'étiquette est vide.</li>
+      <li v-if="!items.length" class="hint" style="padding: 6px 2px">{{ t('The label is empty.') }}</li>
     </ul>
   </Section>
 </template>

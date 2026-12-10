@@ -1,15 +1,15 @@
--- labelstudio, plugin CollectiveAccess Providence
+-- labelstudio, CollectiveAccess Providence plugin
 -- Copyright (C) 2026 IdéesCulture
 --
--- Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
--- modifier selon les termes de la licence publique générale GNU publiée par la
--- Free Software Foundation, version 3 de la licence. Il est distribué dans
--- l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
--- <https://www.gnu.org/licenses/gpl-3.0.html>.
+-- This program is free software: you can redistribute it and/or modify it
+-- under the terms of the GNU General Public License as published by the
+-- Free Software Foundation, version 3 of the License. It is distributed in
+-- the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+-- file or <https://www.gnu.org/licenses/gpl-3.0.html>.
 --
--- SUPPRESSION DÉFINITIVE des tables du plugin (modèles, réglages, travaux).
--- Opération manuelle et irréversible, JAMAIS lancée par le plugin (CONTRAT.md § b.6).
--- Faire une sauvegarde de la base avant de l'exécuter.
+-- PERMANENT DELETION of the plugin tables (templates, settings, jobs).
+-- Manual and irreversible operation, NEVER run by the plugin (CONTRAT.md § b.6).
+-- Back up the database before running it.
 DROP TABLE IF EXISTS labelstudio_jobs;
 DROP TABLE IF EXISTS labelstudio_selections;
 DROP TABLE IF EXISTS labelstudio_settings;

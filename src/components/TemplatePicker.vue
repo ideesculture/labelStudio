@@ -10,21 +10,22 @@ import { toast } from '../store'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import TemplateThumb from './TemplateThumb.vue'
+import { t, tn } from '../lib/i18n'
 
 const props = defineProps({
   record: { type: Object, default: null },
   selectedId: { type: String, default: null },
   initialTab: { type: String, default: 'shared' },
-  pickLabel: { type: String, default: 'Choisir' },
-  // « Créer un modèle » : seulement avec le droit de modifier les modèles (D1)
+  pickLabel: { type: String, default: t('Choose') },
+  // "Create a template": only with the right to edit templates (D1)
   canCreate: { type: Boolean, default: true },
 })
 const emit = defineEmits(['pick', 'create'])
 
 const TABS = [
-  { id: 'shared', icon: 'users', label: 'Modèles partagés', hint: 'Définis par les administratrices, pour votre groupe ou pour tout l\'établissement' },
-  { id: 'personal', icon: 'user', label: 'Mes modèles', hint: 'Vos modèles personnels, que vous pouvez modifier' },
-  { id: 'file', icon: 'fileUp', label: 'Charger un fichier', hint: 'Un modèle reçu ou exporté, au format .json' },
+  { id: 'shared', icon: 'users', label: t('Shared templates'), hint: t('Defined by administrators, for your group or for the whole institution') },
+  { id: 'personal', icon: 'user', label: t('My templates'), hint: t('Your personal templates, which you can edit') },
+  { id: 'file', icon: 'fileUp', label: t('Load a file'), hint: t('A template you received or exported, in .json format') },
 ]
 const tab = ref(props.initialTab)
 const q = ref('')
@@ -42,8 +43,8 @@ const showSearch = computed(() => (tab.value === 'shared' ? counts.value.shared 
 const sections = computed(() => {
   if (tab.value === 'shared') {
     return [
-      // rubrique du groupe masquée pour qui n'a aucun groupe, sauf s'il voit quand même de tels modèles
-      ...(HAS_GROUP || byScope('region').length ? [{ id: 'region', title: GROUP_TITLE, sub: REGION_CODE ? `Groupe ${REGION_CODE}` : '', items: filter(byScope('region')) }] : []),
+      // group section hidden for users with no group, unless they can see such templates anyway
+      ...(HAS_GROUP || byScope('region').length ? [{ id: 'region', title: GROUP_TITLE, sub: REGION_CODE ? t('Group {code}', { code: REGION_CODE }) : '', items: filter(byScope('region')) }] : []),
       { id: 'national', title: WORDING.all, sub: WORDING.allHint, items: filter(byScope('national')) },
     ]
   }
@@ -51,11 +52,12 @@ const sections = computed(() => {
   return []
 })
 
-function info(t) {
-  const lay = computeLayout(t.sheet, t.label)
+function info(tpl) {
+  const lay = computeLayout(tpl.sheet, tpl.label)
+  const paper = tpl.sheet.paper === 'custom' ? t('Custom paper') : tpl.sheet.paper
   return {
-    size: `${fmt(t.label.width, 1)} × ${fmt(t.label.height, 1)} mm`,
-    paper: `${t.sheet.paper === 'custom' ? 'Papier perso.' : t.sheet.paper}${t.sheet.orientation === 'landscape' ? ' paysage' : ''}`,
+    size: `${fmt(tpl.label.width, 1)} × ${fmt(tpl.label.height, 1)} mm`,
+    paper: tpl.sheet.orientation === 'landscape' ? t('{paper} landscape', { paper }) : paper,
     per: lay.perPage,
   }
 }
@@ -70,13 +72,13 @@ async function confirmRename() {
 }
 async function dup(e) {
   const d = await duplicateEntry(e.id)
-  toast(`« ${d.name} » ajouté à Mes modèles`)
+  toast(t('“{name}” added to My templates', { name: d.name }))
   tab.value = 'personal'
 }
 async function del(e) {
-  if (confirm(`Supprimer le modèle « ${e.name} » ? Cette action est définitive.`)) {
+  if (confirm(t('Delete the template “{name}”? This cannot be undone.', { name: e.name }))) {
     await removeFromLibrary(e.id)
-    toast('Modèle supprimé')
+    toast(t('Template deleted'))
   }
 }
 
@@ -100,11 +102,11 @@ function onDrop(e) {
   if (f) loadFile(f)
 }
 async function saveFileToMine() {
-  const t = JSON.parse(JSON.stringify(fileTpl.value))
-  t.id = null
-  t.name = uniqueName(t.name)
-  await saveToLibrary(t, 'personal')
-  toast(`« ${t.name} » enregistré dans Mes modèles`)
+  const tpl = JSON.parse(JSON.stringify(fileTpl.value))
+  tpl.id = null
+  tpl.name = uniqueName(tpl.name)
+  await saveToLibrary(tpl, 'personal')
+  toast(t('“{name}” saved to My templates', { name: tpl.name }))
   fileTpl.value = null
   tab.value = 'personal'
 }
@@ -124,7 +126,7 @@ async function saveFileToMine() {
 
     <label v-if="showSearch" class="search">
       <Icon name="search" :size="15" />
-      <input v-model="q" placeholder="Filtrer les modèles par nom" spellcheck="false" />
+      <input v-model="q" :placeholder="t('Filter templates by name')" spellcheck="false" />
     </label>
 
     <!-- Shared / personal -->
@@ -137,30 +139,30 @@ async function saveFileToMine() {
             <div class="preview"><TemplateThumb :template="e.template" :record="record" :max-w="236" :max-h="128" /></div>
             <div class="meta">
               <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ e.scope === 'region' && MY_GROUPS.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge }}</span></div>
-              <div class="sub">{{ info(e.template).size }} · {{ info(e.template).paper }} · {{ info(e.template).per }} par planche</div>
+              <div class="sub">{{ t('{size} · {paper} · {per} per sheet', { size: info(e.template).size, paper: info(e.template).paper, per: info(e.template).per }) }}</div>
             </div>
             <div class="actions" @click.stop>
-              <button class="icon-btn sm" :title="SCOPES[e.scope].shared ? 'Dupliquer dans mes modèles pour l\'adapter' : 'Dupliquer'" @click="dup(e)"><Icon name="copy" :size="14" /></button>
+              <button class="icon-btn sm" :title="SCOPES[e.scope].shared ? t('Duplicate into my templates to adapt it') : t('Duplicate')" @click="dup(e)"><Icon name="copy" :size="14" /></button>
               <template v-if="canWrite(e.scope)">
-                <button class="icon-btn sm" title="Renommer" @click="startRename(e)"><Icon name="edit" :size="14" /></button>
-                <button class="icon-btn sm danger" title="Supprimer" @click="del(e)"><Icon name="trash" :size="14" /></button>
+                <button class="icon-btn sm" :title="t('Rename')" @click="startRename(e)"><Icon name="edit" :size="14" /></button>
+                <button class="icon-btn sm danger" :title="t('Delete')" @click="del(e)"><Icon name="trash" :size="14" /></button>
               </template>
             </div>
           </article>
           <button v-if="s.id === 'personal' && !q && canCreate" class="card create" @click="emit('create')">
             <span class="cplus"><Icon name="plus" :size="20" /></span>
-            <span class="name">Créer un modèle</span>
-            <span class="sub">Ouvre l'éditeur avec un modèle vierge</span>
+            <span class="name">{{ t('Create a template') }}</span>
+            <span class="sub">{{ t('Opens the editor with a blank template') }}</span>
           </button>
         </div>
         <p v-if="!s.items.length && (s.id !== 'personal' || q)" class="empty">
-          {{ q ? 'Aucun modèle ne correspond à ce filtre.' : 'Aucun modèle dans cette catégorie pour le moment.' }}
+          {{ q ? t('No template matches this filter.') : t('No template in this category yet.') }}
         </p>
       </section>
       <p v-if="tab === 'shared'" class="foot-hint">
         <Icon name="info" :size="13" />
-        Les modèles partagés ne se modifient pas ici : dupliquez-les dans « Mes modèles » pour les adapter.
-        <template v-if="canWrite('national')"> Mode administratrice actif : vous pouvez les renommer ou les supprimer.</template>
+        {{ t('Shared templates cannot be edited here: duplicate them into “My templates” to adapt them.') }}
+        <template v-if="canWrite('national')">{{ ' ' + t('Administrator mode is on: you can rename or delete them.') }}</template>
       </p>
     </template>
 
@@ -169,31 +171,31 @@ async function saveFileToMine() {
       <div v-if="!fileTpl" class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop"
         @click="fileInput.click()">
         <Icon name="fileUp" :size="30" :stroke="1.5" />
-        <strong>Déposez un fichier de modèle ici</strong>
-        <span>ou <u>choisissez un fichier</u> sur votre ordinateur (.json)</span>
+        <strong>{{ t('Drop a template file here') }}</strong>
+        <span v-html="t('or <u>choose a file</u> on your computer (.json)')"></span>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="loadFile($event.target.files[0]); $event.target.value = ''" />
       </div>
       <div v-if="fileError" class="note warn"><Icon name="warning" :size="15" /><span>{{ fileError }}</span></div>
       <div v-if="fileTpl" class="fpreview">
         <div class="fthumb"><TemplateThumb :template="fileTpl" :record="record" :max-w="420" :max-h="260" /></div>
         <div class="finfo">
-          <span class="badge b-file">Fichier</span>
+          <span class="badge b-file">{{ t('File') }}</span>
           <div class="fname">{{ fileTpl.name }}</div>
-          <div class="sub">{{ info(fileTpl).size }} · {{ info(fileTpl).paper }} · {{ info(fileTpl).per }} par planche · {{ fileTpl.elements.length }} éléments</div>
+          <div class="sub">{{ tn('{size} · {paper} · {per} per sheet · {n} element', '{size} · {paper} · {per} per sheet · {n} elements', fileTpl.elements.length, { size: info(fileTpl).size, paper: info(fileTpl).paper, per: info(fileTpl).per }) }}</div>
           <div class="fbtns">
-            <button class="btn primary" @click="emit('pick', fileTpl)"><Icon name="check" :size="15" />{{ pickLabel }} ce modèle</button>
-            <button class="btn" @click="saveFileToMine"><Icon name="save" :size="15" />Enregistrer dans Mes modèles</button>
-            <button class="btn ghost" @click="fileTpl = null">Choisir un autre fichier</button>
+            <button class="btn primary" @click="emit('pick', fileTpl)"><Icon name="check" :size="15" />{{ t('{action} this template', { action: pickLabel }) }}</button>
+            <button class="btn" @click="saveFileToMine"><Icon name="save" :size="15" />{{ t('Save to My templates') }}</button>
+            <button class="btn ghost" @click="fileTpl = null">{{ t('Choose another file') }}</button>
           </div>
         </div>
       </div>
     </section>
 
-    <Modal v-if="renaming" title="Renommer le modèle" @close="renaming = null">
+    <Modal v-if="renaming" :title="t('Rename template')" @close="renaming = null">
       <input v-model="renaming.name" class="input big" autofocus @keydown.enter="confirmRename" />
       <template #footer>
-        <button class="btn ghost" @click="renaming = null">Annuler</button>
-        <button class="btn primary" @click="confirmRename">Renommer</button>
+        <button class="btn ghost" @click="renaming = null">{{ t('Cancel') }}</button>
+        <button class="btn primary" @click="confirmRename">{{ t('Rename') }}</button>
       </template>
     </Modal>
   </div>

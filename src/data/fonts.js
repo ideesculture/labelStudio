@@ -1,6 +1,8 @@
-// Catalogue des polices proposées dans l'éditeur. Les fichiers sont ceux du plugin (fonts/ttf, déclarés par
-// LabelStudioPrint.injectFontFaces) : `css` désigne la famille ls-… du moteur de rendu. Une graisse absente
-// d'une famille est remplacée par la plus proche (CONTRAT.md § i.3).
+// Catalogue of the fonts offered in the editor. The files are those of the plugin (fonts/ttf, declared by
+// LabelStudioPrint.injectFontFaces): `css` names the ls-… family of the rendering engine. A weight missing
+// from a family is replaced by the nearest one (CONTRAT.md § i.3).
+import { t } from '../lib/i18n.js'
+
 export const FONTS = [
   { id: 'arial', label: 'Arial / Arimo', css: "'ls-arimo', sans-serif" },
   { id: 'liberation', label: 'Liberation Sans', css: "'ls-arimo', sans-serif" },
@@ -19,10 +21,10 @@ export const FONTS = [
 export const fontCss = (id) => (FONTS.find((f) => f.id === id) || FONTS[0]).css
 
 export const WEIGHTS = [
-  { value: 300, label: '300 · Léger' },
-  { value: 400, label: '400 · Normal' },
-  { value: 500, label: '500 · Moyen' },
-  { value: 600, label: '600 · Demi-gras' },
-  { value: 700, label: '700 · Gras' },
-  { value: 800, label: '800 · Extra-gras' },
+  { value: 300, label: t('300 · Light') },
+  { value: 400, label: t('400 · Regular') },
+  { value: 500, label: t('500 · Medium') },
+  { value: 600, label: t('600 · Semi-bold') },
+  { value: 700, label: t('700 · Bold') },
+  { value: 800, label: t('800 · Extra-bold') },
 ]

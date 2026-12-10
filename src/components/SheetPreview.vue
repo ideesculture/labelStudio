@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { state, records, viewApi } from '../store'
 import { computeLayout, paginate } from '../lib/engine'
 import { PX_PER_MM as PX, clamp, fmt } from '../lib/units'
+import { t, tn } from '../lib/i18n'
 import LabelRender from './LabelRender.vue'
 import ViewFooter from './ViewFooter.vue'
 import Icon from './Icon.vue'
@@ -91,14 +92,14 @@ const mm = (v) => v + 'mm'
         <div v-if="!layout.perPage" class="empty">
           <Icon name="warning" :size="18" />
           <div>
-            <strong>Aucune étiquette ne tient sur la planche.</strong><br />
-            Réduisez les marges ou l'espacement, choisissez un papier plus grand, ou forcez la grille.
+            <strong>{{ t('No label fits on the sheet.') }}</strong><br />
+            {{ t('Reduce the margins or the spacing, choose a larger paper, or force the grid.') }}
           </div>
         </div>
         <div v-for="(page, pi) in shown" :key="pi" class="page-wrap">
           <div class="page-head">
-            <span class="pname">Planche {{ pi + 1 }}<span class="muted"> / {{ pages.length }}</span></span>
-            <span class="muted">{{ page.count }} étiquette{{ page.count > 1 ? 's' : '' }}</span>
+            <span class="pname">{{ t('Sheet {n}', { n: pi + 1 }) }}<span class="muted"> / {{ pages.length }}</span></span>
+            <span class="muted">{{ tn('{n} label', '{n} labels', page.count) }}</span>
           </div>
           <div class="page" :style="{ width: P.w * k + 'px', height: P.h * k + 'px' }">
             <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(P.w), height: mm(P.h) }">
@@ -108,29 +109,29 @@ const mm = (v) => v + 'mm'
               <div v-for="cell in page.cells" :key="cell.index" class="cell"
                 :class="{ used: cell.used, blank: !cell.used && cell.rec === null, out: cell.out, first: pi === 0 }"
                 :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(L.width), height: mm(L.height), borderRadius: mm(L.radius) }"
-                :title="pi === 0 ? (cell.used ? 'Case déjà utilisée — cliquer pour commencer ici' : 'Cliquer pour commencer l\'impression à cette case') : ''"
+                :title="pi === 0 ? (cell.used ? t('Cell already used — click to start here') : t('Click to start printing at this cell')) : ''"
                 @click="setStart(pi, cell)">
                 <LabelRender v-if="cell.rec !== null" :label="L" :elements="state.template.elements"
                   :record="records[cell.rec]" :mode="state.ui.mode" :cut="L.showCut" />
-                <span v-else-if="cell.used" class="used-tag">utilisée</span>
+                <span v-else-if="cell.used" class="used-tag">{{ t('used') }}</span>
               </div>
             </div>
           </div>
         </div>
         <div v-if="pages.length > MAX_SHOWN" class="more">
-          + {{ pages.length - MAX_SHOWN }} planche(s) non affichée(s) — elles seront imprimées.
+          {{ tn('+ {n} sheet not shown — it will be printed.', '+ {n} sheets not shown — they will be printed.', pages.length - MAX_SHOWN) }}
         </div>
       </div>
     </div>
     <ViewFooter :zoom="z" @zoom="zoomTo" @step="stepZoom" @fit="fit" @actual="zoomTo(1)">
-      <span class="info"><strong>{{ layout.cols }} × {{ layout.rows }}</strong> par planche</span>
+      <span class="info"><strong>{{ layout.cols }} × {{ layout.rows }}</strong> {{ t('per sheet') }}</span>
       <span class="sep"></span>
-      <span class="info">{{ total }} étiquette{{ total > 1 ? 's' : '' }} · {{ pages.length }} planche{{ pages.length > 1 ? 's' : '' }}</span>
+      <span class="info">{{ tn('{n} label', '{n} labels', total) }} · {{ tn('{n} sheet', '{n} sheets', pages.length) }}</span>
       <span class="sep"></span>
-      <span class="info">Papier {{ fmt(P.w, 1) }} × {{ fmt(P.h, 1) }} mm</span>
+      <span class="info">{{ t('Paper {w} × {h} mm', { w: fmt(P.w, 1), h: fmt(P.h, 1) }) }}</span>
       <template v-if="layout.overflowX || layout.overflowY || layout.outsidePaper">
         <span class="sep"></span>
-        <span class="warn-chip"><Icon name="warning" :size="13" /> Débordement</span>
+        <span class="warn-chip"><Icon name="warning" :size="13" /> {{ t('Overflow') }}</span>
       </template>
     </ViewFooter>
   </div>

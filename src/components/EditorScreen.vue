@@ -15,11 +15,12 @@ import { apiMode } from '../lib/api'
 import { unknownFields } from '../lib/template'
 import { setCloseGuard } from '../lib/host'
 import { dirty as isDirty } from '../store'
+import { t } from '../lib/i18n'
 
-// Champs du modèle absents de sa liste de champs (clés de démonstration, fichiers anciens) : rendus vides (§ d.1)
+// Template fields missing from its field list (demo keys, old files): rendered empty (§ d.1)
 const unknown = computed(() => (apiMode ? unknownFields(state.template) : []))
-// Fermeture demandée par la page parente : confirmer si le modèle n'est pas enregistré (§ g.5)
-setCloseGuard(() => !isDirty.value || window.confirm('Le modèle a des modifications non enregistrées. Fermer quand même ?'))
+// Close requested by the parent page: confirm if the template is not saved (§ g.5)
+setCloseGuard(() => !isDirty.value || window.confirm(t('The template has unsaved changes. Close anyway?')))
 onBeforeUnmount(() => setCloseGuard(null))
 
 const isTyping = (e) => {
@@ -80,7 +81,7 @@ watch(() => state.ui.selected.length, (n, o) => {
   <div class="app">
     <Toolbar ref="toolbar" />
     <div v-if="unknown.length" class="unknown"><Icon name="warning" :size="14" />
-      Champs inconnus dans ce modèle, imprimés vides : {{ unknown.join(', ') }}. Remplacez-les par des champs de la palette.</div>
+      {{ t('Unknown fields in this template, printed empty: {list}. Replace them with fields from the palette.', { list: unknown.join(', ') }) }}</div>
     <div class="main">
       <FieldPalette />
       <div class="work">
@@ -89,8 +90,8 @@ watch(() => state.ui.selected.length, (n, o) => {
           <SheetPreview v-else />
         </div>
         <PropertiesPanel v-if="state.ui.panelOpen" />
-        <button v-else class="reopen" title="Afficher les propriétés" @click="state.ui.panelOpen = true">
-          <Icon name="chevronLeft" :size="14" /><span>Propriétés</span>
+        <button v-else class="reopen" :title="t('Show properties')" @click="state.ui.panelOpen = true">
+          <Icon name="chevronLeft" :size="14" /><span>{{ t('Properties') }}</span>
         </button>
       </div>
     </div>

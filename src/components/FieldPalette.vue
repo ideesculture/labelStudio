@@ -4,6 +4,7 @@ import { sampleValue } from '../data/catalog'
 import { paletteGroups } from '../lib/catalog'
 import { state, records, addField, addImage, registerImage, removeImage, IMAGE_MAX_BYTES } from '../store'
 import Icon from './Icon.vue'
+import { t } from '../lib/i18n'
 
 const q = ref('')
 const imgOver = ref(false)
@@ -20,8 +21,8 @@ const used = computed(() => new Set(state.template.elements.map((e) => e.source)
 
 function sample(f) {
   const kind = f.kind || 'text'
-  if (kind === 'line') return 'Trait horizontal ou vertical'
-  if (kind === 'rect') return 'Cadre, fond de couleur'
+  if (kind === 'line') return t('Horizontal or vertical line')
+  if (kind === 'rect') return t('Frame, coloured background')
   if (kind === 'barcode' || kind === 'qr') return record.value?.ct_id ?? ''
   return sampleValue(f.key, record.value)
 }
@@ -41,13 +42,13 @@ async function importFiles(files) {
   imgError.value = ''
   for (const file of files) {
     const okName = /\.jpe?g$/i.test(file.name)
-    if (file.type !== 'image/jpeg' || !okName) { imgError.value = `« ${file.name} » : seul le format JPEG est accepté.`; continue }
-    if (file.size > IMAGE_MAX_BYTES) { imgError.value = `« ${file.name} » pèse ${Math.round(file.size / 1024)} Ko : 200 Ko maximum.`; continue }
+    if (file.type !== 'image/jpeg' || !okName) { imgError.value = t('“{name}”: only the JPEG format is accepted.', { name: file.name }); continue }
+    if (file.size > IMAGE_MAX_BYTES) { imgError.value = t('“{name}” is {kb} KB: the maximum is 200 KB.', { name: file.name, kb: Math.round(file.size / 1024) }); continue }
     const head = new Uint8Array(await file.slice(0, 3).arrayBuffer())
-    if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) { imgError.value = `« ${file.name} » n'est pas un vrai fichier JPEG.`; continue }
+    if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) { imgError.value = t('“{name}” is not a real JPEG file.', { name: file.name }); continue }
     const src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file) })
     const dim = await new Promise((res) => { const im = new Image(); im.onload = () => res({ width: im.naturalWidth, height: im.naturalHeight }); im.onerror = () => res(null); im.src = src })
-    if (!dim) { imgError.value = `« ${file.name} » est illisible.`; continue }
+    if (!dim) { imgError.value = t('“{name}” cannot be read.', { name: file.name }); continue }
     registerImage({ name: file.name, src, ...dim })
   }
 }
@@ -82,15 +83,15 @@ function allToggle() {
   <aside class="palette">
     <div class="head">
       <div class="title">
-        <span>Champs</span>
+        <span>{{ t('Fields') }}</span>
         <span class="count">{{ count }}</span>
         <span class="spacer"></span>
-        <button class="icon-btn sm" title="Tout replier / déplier" @click="allToggle"><Icon name="layers" :size="14" /></button>
+        <button class="icon-btn sm" :title="t('Collapse / expand all')" @click="allToggle"><Icon name="layers" :size="14" /></button>
       </div>
       <label class="search">
         <Icon name="search" :size="14" />
-        <input v-model="q" placeholder="Rechercher un champ ou une valeur" spellcheck="false" @keydown.esc="q = ''" />
-        <button v-if="q" class="icon-btn sm" title="Effacer" @click="q = ''"><Icon name="x" :size="12" /></button>
+        <input v-model="q" :placeholder="t('Search for a field or a value')" spellcheck="false" @keydown.esc="q = ''" />
+        <button v-if="q" class="icon-btn sm" :title="t('Clear')" @click="q = ''"><Icon name="x" :size="12" /></button>
       </label>
     </div>
 
@@ -104,18 +105,18 @@ function allToggle() {
         </button>
         <ul v-show="isOpen(g)" class="fields">
           <li v-for="f in g.fields" :key="f.key" class="field" draggable="true" tabindex="0"
-            :title="`Glisser sur l'étiquette — double-clic ou Entrée pour ajouter au centre`"
+            :title="t('Drag onto the label — double-click or Enter to add at the centre')"
             @dragstart="onDragStart(f, $event)" @dblclick="add(f)" @keydown.enter="add(f)">
             <span class="ficon"><Icon :name="KIND_ICON[f.kind || 'text']" :size="13" /></span>
             <span class="ftext">
-              <span class="flabel"><span class="fltxt">{{ f.label }}</span><span v-if="used.has(f.key)" class="used" aria-label="Champ déjà présent" data-tip="Champ déjà présent"></span></span>
+              <span class="flabel"><span class="fltxt">{{ f.label }}</span><span v-if="used.has(f.key)" class="used" :aria-label="t('Field already on the label')" :data-tip="t('Field already on the label')"></span></span>
               <span class="fsample">{{ sample(f) || '—' }}</span>
             </span>
             <span class="grip"><Icon name="grip" :size="14" :stroke="2.6" /></span>
           </li>
         </ul>
       </div>
-      <div v-if="!groups.length" class="none">Aucun champ ne correspond à « {{ q }} ».</div>
+      <div v-if="!groups.length" class="none">{{ t('No field matches “{q}”.', { q }) }}</div>
     </div>
 
     <div class="images">
@@ -123,23 +124,23 @@ function allToggle() {
         @dragover.prevent="imgOver = $event.dataTransfer.types.includes('Files')" @dragleave="imgOver = false" @drop.prevent="onImgDrop"
         @click="fileInput.click()" @keydown.enter="fileInput.click()">
         <Icon name="image" :size="18" />
-        <span><strong>Déposer une image</strong><br><span class="dzh">JPEG uniquement, 200 Ko maximum</span></span>
+        <span><strong>{{ t('Drop an image') }}</strong><br><span class="dzh">{{ t('JPEG only, 200 KB maximum') }}</span></span>
         <input ref="fileInput" type="file" accept=".jpg,.jpeg,image/jpeg" multiple hidden @change="onImgPick" />
       </div>
       <p v-if="imgError" class="dzerr">{{ imgError }}</p>
       <ul v-if="state.template.images && state.template.images.length" class="thumbs">
-        <li v-for="img in state.template.images" :key="img.id" draggable="true" :title="`${img.name} — glisser sur l'étiquette`"
+        <li v-for="img in state.template.images" :key="img.id" draggable="true" :title="t('{name} — drag onto the label', { name: img.name })"
           @dragstart="onImgDragStart(img, $event)" @dblclick="placeImage(img)">
           <img :src="img.src" alt="" />
           <span class="tn">{{ img.name }}</span>
-          <button class="icon-btn sm" title="Retirer l'image (et ses occurrences sur l'étiquette)" @click.stop="removeImage(img.id)"><Icon name="x" :size="12" /></button>
+          <button class="icon-btn sm" :title="t('Remove the image (and its occurrences on the label)')" @click.stop="removeImage(img.id)"><Icon name="x" :size="12" /></button>
         </li>
       </ul>
     </div>
 
     <div class="foot">
       <Icon name="info" :size="13" />
-      <span>Glissez un champ sur l'étiquette, ou double-cliquez pour l'ajouter au centre.</span>
+      <span>{{ t('Drag a field onto the label, or double-click to add it at the centre.') }}</span>
     </div>
   </aside>
 </template>

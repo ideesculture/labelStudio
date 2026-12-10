@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,8 +15,8 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Réglages du plugin (table labelstudio_settings, valeur en JSON).
- * Table absente ou vide : valeurs par défaut (exigence E5).
+ * Plugin settings (labelstudio_settings table, value stored as JSON).
+ * Table missing or empty: default values (requirement E5).
  */
 final class Settings
 {
@@ -39,12 +39,12 @@ final class Settings
 			'selectionRetentionHours' => 24,
 			'assetsMode' => 'controller',
 			'dateFormat' => 'dd/MM/yyyy',
-			// Q-L2-1 (GM, 09/12) : un gabarit libre ne lit que la table du modèle, sauf si l'administrateur lève l'interdiction
+			// Q-L2-1 (GM, 09/12): a free template only reads the table of the label template, unless the administrator lifts the restriction
 			'allowCrossTableTemplates' => false,
 		];
 	}
 
-	/** Bornes des entiers (openapi.yaml, Settings). */
+	/** Bounds of the integers (openapi.yaml, Settings). */
 	private const INT_BOUNDS = [
 		'pdfTimeoutSeconds' => [30, 1800],
 		'syncMaxPages' => [1, 50],
@@ -89,7 +89,7 @@ final class Settings
 					}
 				}
 			} catch (\Throwable $e) {
-				// table illisible : valeurs par défaut
+				// table unreadable: default values
 			}
 		}
 		return self::$cache = $values;
@@ -100,7 +100,7 @@ final class Settings
 		return self::all()[$key] ?? null;
 	}
 
-	/** Réglages utiles au client (PublicSettings). @return array<string, mixed> */
+	/** Settings needed by the client (PublicSettings). @return array<string, mixed> */
 	public static function publicSettings(): array
 	{
 		$all = self::all();
@@ -113,60 +113,60 @@ final class Settings
 	}
 
 	/**
-	 * Valide une valeur. @return list<array{path: string, message: string}>
+	 * Validates a value. @return list<array{path: string, message: string}>
 	 */
 	public static function validate(string $key, mixed $value): array
 	{
 		$err = static fn (string $m): array => [['path' => '/' . $key, 'message' => $m]];
 		$defaults = self::defaults();
 		if (!array_key_exists($key, $defaults)) {
-			return $err('réglage inconnu');
+			return $err(I18n::t('settings.unknown'));
 		}
 		if (isset(self::INT_BOUNDS[$key])) {
 			[$min, $max] = self::INT_BOUNDS[$key];
 			if (!is_int($value) || $value < $min || $value > $max) {
-				return $err("entier entre $min et $max attendu");
+				return $err(I18n::t('settings.int_range', ['min' => $min, 'max' => $max]));
 			}
 			return [];
 		}
 		switch ($key) {
 			case 'tables':
 				if (!is_array($value) || !array_is_list($value)) {
-					return $err('liste de tables attendue');
+					return $err(I18n::t('settings.tables_list'));
 				}
 				foreach ($value as $t) {
 					if (!is_string($t) || !in_array($t, Plugin::TABLES, true)) {
-						return $err('table non prise en charge');
+						return $err(I18n::t('settings.table_unsupported'));
 					}
 				}
 				return [];
 			case 'openMode':
-				return in_array($value, ['iframe', 'tab'], true) ? [] : $err('iframe ou tab attendu');
+				return in_array($value, ['iframe', 'tab'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'iframe', 'b' => 'tab']));
 			case 'singlePageEngine':
-				return in_array($value, ['server', 'browser'], true) ? [] : $err('server ou browser attendu');
+				return in_array($value, ['server', 'browser'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'server', 'b' => 'browser']));
 			case 'assetsMode':
-				return in_array($value, ['controller', 'direct'], true) ? [] : $err('controller ou direct attendu');
+				return in_array($value, ['controller', 'direct'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'controller', 'b' => 'direct']));
 			case 'wkhtmltopdfPath':
 				if (!is_string($value) || strlen($value) > 500) {
-					return $err('chemin de 500 caractères au plus attendu');
+					return $err(I18n::t('settings.path_too_long'));
 				}
 				if ($value !== '' && $value[0] !== '/') {
-					return $err('chemin absolu attendu');
+					return $err(I18n::t('settings.path_absolute'));
 				}
 				return [];
 			case 'jobMemoryLimit':
-				return (is_string($value) && preg_match('/^[0-9]+[MG]$/', $value)) ? [] : $err('valeur du type 1024M attendue');
+				return (is_string($value) && preg_match('/^[0-9]+[MG]$/', $value)) ? [] : $err(I18n::t('settings.memory_limit'));
 			case 'allowCrossTableTemplates':
-				return is_bool($value) ? [] : $err('booléen attendu');
+				return is_bool($value) ? [] : $err(I18n::t('settings.boolean'));
 			case 'dateFormat':
-				return (is_string($value) && $value !== '' && strlen($value) <= 50) ? [] : $err('format de date attendu');
+				return (is_string($value) && $value !== '' && strlen($value) <= 50) ? [] : $err(I18n::t('settings.date_format'));
 		}
 		return [];
 	}
 
 	/**
-	 * Enregistre des réglages déjà validés. @param array<string, mixed> $values
-	 * @return list<string> clés modifiées
+	 * Saves settings that have already been validated. @param array<string, mixed> $values
+	 * @return list<string> changed keys
 	 */
 	public static function save(array $values, int $userId): array
 	{

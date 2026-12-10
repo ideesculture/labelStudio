@@ -1,4 +1,4 @@
-/* Police de l'interface, livrée avec l'application (aucun appel à un service de polices) */
+/* Interface font, shipped with the application (no call to any font service) */
 @font-face {
   font-family: 'Inter';
   src: url('./assets/fonts/Inter-ui.ttf') format('truetype');

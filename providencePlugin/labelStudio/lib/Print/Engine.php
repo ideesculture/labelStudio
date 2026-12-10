@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -20,14 +20,14 @@ use LabelStudio\Plugin;
 use LabelStudio\Settings;
 
 /**
- * Recherche et vérification de wkhtmltopdf, état de blocage
+ * Lookup and verification of wkhtmltopdf, blocking state
  * (CONTRAT.md § i.1, i.2).
  *
- * Le résultat de la vérification complète est gardé dans CompositeCache
- * (espace labelstudio, clé engine), associé à l'empreinte du programme
- * (chemin, taille, date, inode) et au réglage wkhtmltopdfPath. À chaque
- * requête : recherche et stat() seulement ; vérification complète si
- * l'empreinte a changé, après 24 heures, ou sur demande (EngineCheck).
+ * The result of the full check is kept in CompositeCache
+ * (labelstudio namespace, engine key), tied to the fingerprint of the program
+ * (path, size, date, inode) and to the wkhtmltopdfPath setting. On every
+ * request: lookup and stat() only; full check if the
+ * fingerprint has changed, after 24 hours, or on demand (EngineCheck).
  */
 final class Engine
 {
@@ -41,8 +41,8 @@ final class Engine
 	private static ?array $state = null;
 
 	/**
-	 * Candidat retenu : chemin absolu d'un fichier ordinaire exécutable dont
-	 * le nom commence par wkhtmltopdf.
+	 * Accepted candidate: absolute path of an executable regular file whose
+	 * name starts with wkhtmltopdf.
 	 */
 	public static function isValidCandidate(string $path): bool
 	{
@@ -57,9 +57,9 @@ final class Engine
 	}
 
 	/**
-	 * Recherche (§ i.1) : réglage, puis external_applications.conf, puis PATH,
-	 * /usr/local/bin et /usr/bin. Une source configurée invalide ne retombe
-	 * pas sur la suivante.
+	 * Lookup (§ i.1): setting, then external_applications.conf, then PATH,
+	 * /usr/local/bin and /usr/bin. An invalid configured source does not fall
+	 * back to the next one.
 	 * @return array{path: ?string, source: ?string, state: ?string, reason: ?string}
 	 */
 	public static function locate(): array
@@ -83,8 +83,8 @@ final class Engine
 			if (self::isValidCandidate($providence)) {
 				return ['path' => $providence, 'source' => 'providence', 'state' => null, 'reason' => null];
 			}
-			// Providence liste plusieurs chemins par défaut : seul un chemin
-			// existant compte comme source configurée.
+			// Providence lists several default paths: only an existing path
+			// counts as a configured source.
 			if (file_exists($providence)) {
 				return ['path' => $providence, 'source' => 'providence', 'state' => 'misconfigured', 'reason' => I18n::t('engine.reason.providence_invalid')];
 			}
@@ -134,13 +134,13 @@ final class Engine
 		try {
 			\CompositeCache::save(self::CACHE_KEY, $value, self::CACHE_NS, self::CHECK_TTL * 2);
 		} catch (\Throwable $e) {
-			// cache indisponible : vérification refaite à la requête suivante
+			// cache unavailable: check done again on the next request
 		}
 	}
 
 	/**
-	 * État courant. $allowCheck = false (accroches) : jamais de processus ;
-	 * sans résultat valable en cache, l'état est « failing » (non vérifié).
+	 * Current state. $allowCheck = false (hooks): never a process;
+	 * without a valid cached result, the state is "failing" (not checked).
 	 * @return array<string, mixed>
 	 */
 	public static function state(bool $allowCheck = true): array
@@ -152,7 +152,7 @@ final class Engine
 		$fp = self::fingerprint($loc['path']);
 		$cached = self::cacheFetch();
 		if ($loc['state'] !== null) {
-			// absent ou mal configuré : constat sans processus
+			// missing or misconfigured: established without a process
 			$result = self::result($loc['state'], $loc['path'], $loc['source'], null, null, $loc['reason']);
 			return self::$state = self::remember($result, $fp, $cached);
 		}
@@ -171,13 +171,13 @@ final class Engine
 	}
 
 	/**
-	 * Accroches (boutons, bloc des résultats, menu, § i.2) : jamais de
-	 * processus. Vrai si l'état est ok ; faux si le programme manque ou est
-	 * mal configuré, ou si la dernière vérification connue a échoué. Quand la
-	 * vérification de 24 heures est simplement échue (programme trouvé,
-	 * empreinte inchangée, dernier résultat ok ou aucun résultat), les boutons
-	 * restent proposés : la page hôte refait la vérification au clic. Sinon
-	 * les boutons disparaîtraient faute de visite de la page hôte.
+	 * Hooks (buttons, results block, menu, § i.2): never a
+	 * process. True if the state is ok; false if the program is missing or
+	 * misconfigured, or if the last known check failed. When the
+	 * 24-hour check has simply expired (program found,
+	 * fingerprint unchanged, last result ok or no result), the buttons
+	 * are still offered: the host page runs the check again on click. Otherwise
+	 * the buttons would disappear for lack of a visit to the host page.
 	 */
 	public static function launchersAllowed(): bool
 	{
@@ -186,7 +186,7 @@ final class Engine
 			return true;
 		}
 		if (self::$state !== null) {
-			// constat définitif de la requête (absent, mal configuré, échec vérifié)
+			// final finding for this request (missing, misconfigured, verified failure)
 			return false;
 		}
 		$loc = self::locate();
@@ -204,7 +204,7 @@ final class Engine
 	}
 
 	/**
-	 * Vérification complète (§ i.1), sans tenir compte du cache.
+	 * Full check (§ i.1), ignoring the cache.
 	 * @return array<string, mixed>
 	 */
 	public static function check(bool $updateCache = true): array
@@ -237,7 +237,7 @@ final class Engine
 		if (!$v['patchedQt']) {
 			return self::result('unsupported', $path, $source, $v['version'], false, I18n::t('engine.reason.unpatched', ['version' => $v['version']]));
 		}
-		// polices : exigées dès que le manifeste du lot L4 est livré
+		// fonts: required as soon as the manifest of lot L4 is shipped
 		if (is_file(Plugin::path('fonts/fonts.json')) && !is_readable(Plugin::path('fonts/ttf'))) {
 			return self::result('failing', $path, $source, $v['version'], true, I18n::t('engine.reason.fonts'));
 		}
@@ -264,7 +264,7 @@ final class Engine
 		return self::result('ok', $path, $source, $v['version'], true, null);
 	}
 
-	/** @return array<string, mixed> EngineState d'openapi.yaml */
+	/** @return array<string, mixed> EngineState of openapi.yaml */
 	private static function result(string $state, ?string $path, ?string $source, ?string $version, ?bool $patched, ?string $reason): array
 	{
 		return [
@@ -282,9 +282,9 @@ final class Engine
 	}
 
 	/**
-	 * Met le résultat en cache et journalise les changements d'état (§ i.2) :
-	 * ERR engine.unavailable à la première détection, à chaque changement,
-	 * puis au plus une fois par 24 heures ; SYS engine.ok au retour à ok.
+	 * Caches the result and logs state changes (§ i.2):
+	 * ERR engine.unavailable on first detection, on every change,
+	 * then at most once per 24 hours; SYS engine.ok when back to ok.
 	 * @param array<string, mixed> $result @param array<string, mixed>|null $cached
 	 * @return array<string, mixed>
 	 */
@@ -302,20 +302,20 @@ final class Engine
 				if ($tail) {
 					$data['stderr'] = $tail;
 				}
-				EventLog::err('engine.unavailable', 'wkhtmltopdf inutilisable (' . $result['state'] . ')', $data);
+				EventLog::err('engine.unavailable', 'wkhtmltopdf unusable (' . $result['state'] . ')', $data);
 				$lastErrLog = $now;
 			}
 		} elseif ($prevState !== 'ok' || $forceOkLog) {
-			EventLog::sys('engine.ok', 'wkhtmltopdf ' . $result['version'] . ' vérifié', [
+			EventLog::sys('engine.ok', 'wkhtmltopdf ' . $result['version'] . ' verified', [
 				'path' => $result['path'], 'source' => $result['source'], 'version' => $result['version'],
 			]);
 		}
-		// un état absent/mal configuré n'est pas « vérifié » : il est recalculé à chaque requête
+		// a missing/misconfigured state is not "checked": it is recomputed on every request
 		self::cacheSave(['fingerprint' => $fp, 'checkedTs' => $now, 'result' => $result, 'lastErrLog' => $lastErrLog]);
 		return $result;
 	}
 
-	/** EngineCheck : vérification forcée, engine.ok journalisé même si l'état était déjà ok. @return array<string, mixed> */
+	/** EngineCheck: forced check, engine.ok logged even if the state was already ok. @return array<string, mixed> */
 	public static function checkOnDemand(): array
 	{
 		$loc = self::locate();
@@ -327,13 +327,13 @@ final class Engine
 		return self::$state = self::remember($result, $fp, $cached, true);
 	}
 
-	/** Oublie l'état de la requête (après un changement de réglage). */
+	/** Forgets the state of the request (after a setting change). */
 	public static function reset(): void
 	{
 		self::$state = null;
 	}
 
-	/** Vue publique : path, source et reason réservés au droit configure. @param array<string, mixed> $state @return array<string, mixed> */
+	/** Public view: path, source and reason reserved for the configure right. @param array<string, mixed> $state @return array<string, mixed> */
 	public static function publicView(array $state, bool $configure): array
 	{
 		if (!$configure) {

@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 
@@ -22,16 +22,16 @@ use LabelStudio\WidgetWrapper;
 use LabelStudio\Print\Engine;
 
 /**
- * Classe du plugin labelstudio (CONTRAT.md § b, f, g).
+ * Class of the labelstudio plugin (CONTRAT.md § b, f, g).
  *
- * Le constructeur ne fait aucune requête SQL : il purge seulement, si besoin,
- * le cache des actions de rôle (§ f.2). Les accroches de l'inspecteur, des
- * résultats et du menu ne font rien tant que wkhtmltopdf n'est pas
- * utilisable (§ i.2, D12), sauf l'entrée de menu d'installation.
+ * The constructor runs no SQL query: it only purges, when needed, the cache
+ * of role actions (§ f.2). The inspector, results and menu hooks do nothing
+ * as long as wkhtmltopdf is not usable (§ i.2, D12), except for the
+ * installation menu entry.
  */
 class labelStudioPlugin extends BaseApplicationPlugin
 {
-	/** Version du plugin (SemVer). */
+	/** Plugin version (SemVer). */
 	public const VERSION = Plugin::VERSION;
 
 	public function __construct($plugin_path = null)
@@ -42,8 +42,8 @@ class labelStudioPlugin extends BaseApplicationPlugin
 	}
 
 	/**
-	 * Disponible si Providence >= 2.0, PHP >= 8.1 et pas de enabled = 0.
-	 * L'absence des tables ou de wkhtmltopdf ne désactive pas le plugin.
+	 * Available if Providence >= 2.0, PHP >= 8.1 and no enabled = 0.
+	 * Missing tables or a missing wkhtmltopdf do not disable the plugin.
 	 */
 	public function checkStatus()
 	{
@@ -56,13 +56,13 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		];
 	}
 
-	/** Actions de rôle (§ f.1), lues par ApplicationPluginManager::getPluginRoleActions(). */
+	/** Role actions (§ f.1), read by ApplicationPluginManager::getPluginRoleActions(). */
 	public static function getRoleActionList()
 	{
 		return Access::roleActionList();
 	}
 
-	/** Même liste (Providence 2.0 n'appelle pas cette accroche pour les plugins d'application). */
+	/** Same list (Providence 2.0 does not call this hook for application plugins). */
 	public function hookGetRoleActionList($role_list)
 	{
 		if (!is_array($role_list)) {
@@ -75,9 +75,9 @@ class labelStudioPlugin extends BaseApplicationPlugin
 	}
 
 	/**
-	 * Tâches périodiques de Providence (si un cron les lance) : purges et
-	 * reprise des travaux PDF bloqués (§ c, i.8). Sans effet si le plugin
-	 * est désactivé ou ses tables absentes.
+	 * Providence periodic tasks (if a cron runs them): purges and recovery
+	 * of stuck PDF jobs (§ c, i.8). No effect if the plugin is disabled or
+	 * its tables are missing.
 	 */
 	public function hookPeriodicTask($params = null)
 	{
@@ -87,15 +87,15 @@ class labelStudioPlugin extends BaseApplicationPlugin
 				\LabelStudio\Jobs::runQueue(10);
 			}
 		} catch (\Throwable $e) {
-			EventLog::err('hook.error', 'Erreur dans hookPeriodicTask', ['hook' => 'hookPeriodicTask', 'error' => $e->getMessage()]);
+			EventLog::err('hook.error', 'Error in hookPeriodicTask', ['hook' => 'hookPeriodicTask', 'error' => $e->getMessage()]);
 		}
 		return $params;
 	}
 
 	/**
-	 * Bouton sous l'inspecteur (éditeur et affichage détaillé, § g.2) :
-	 * fiche enregistrée d'une table active (ctx=record), ou ensemble lisible
-	 * dont la table est active (ctx=set).
+	 * Button below the inspector (editor and summary display, § g.2):
+	 * saved record of an active table (ctx=record), or readable set whose
+	 * table is active (ctx=set).
 	 */
 	public function hookAppendToEditorInspector($params)
 	{
@@ -127,15 +127,15 @@ class labelStudioPlugin extends BaseApplicationPlugin
 				$params['caEditorInspectorAppend'] = (string)($params['caEditorInspectorAppend'] ?? '') . $html;
 			}
 		} catch (\Throwable $e) {
-			EventLog::err('hook.error', 'Erreur dans hookAppendToEditorInspector', ['hook' => 'hookAppendToEditorInspector', 'error' => $e->getMessage()]);
+			EventLog::err('hook.error', 'Error in hookAppendToEditorInspector', ['hook' => 'hookAppendToEditorInspector', 'error' => $e->getMessage()]);
 		}
 		return $params;
 	}
 
 	/**
-	 * Colonne de gauche des pages de résultats (§ g.2) : enrobage du widget
-	 * de la page par LsWidget/Block, qui rend le widget d'origine puis le
-	 * bloc « Étiquettes ». Configuration inchangée si le moteur manque.
+	 * Left column of the results pages (§ g.2): the widget of the page is
+	 * wrapped by LsWidget/Block, which renders the original widget and then
+	 * the "Labels" block. Configuration left unchanged if the engine is missing.
 	 */
 	public function hookRenderWidgets($config)
 	{
@@ -154,15 +154,15 @@ class labelStudioPlugin extends BaseApplicationPlugin
 			}
 			return WidgetWrapper::wrap($config, $module, $controller);
 		} catch (\Throwable $e) {
-			EventLog::err('hook.error', 'Erreur dans hookRenderWidgets', ['hook' => 'hookRenderWidgets', 'error' => $e->getMessage()]);
+			EventLog::err('hook.error', 'Error in hookRenderWidgets', ['hook' => 'hookRenderWidgets', 'error' => $e->getMessage()]);
 		}
 		return $config;
 	}
 
 	/**
-	 * Menu Gérer (§ g.2, i.2) : « Modèles d'étiquettes » (edit ou shared),
-	 * « Configuration des étiquettes » (configure). Moteur indisponible :
-	 * seule l'entrée « Installer labelStudio », pour configure (moteur absent ou tables non installées).
+	 * Manage menu (§ g.2, i.2): "Label templates" (edit or shared),
+	 * "Label configuration" (configure). Engine unavailable: only the
+	 * "Install labelStudio" entry, for configure (engine missing or tables not installed).
 	 */
 	public function hookRenderMenuBar($menu_bar)
 	{
@@ -197,10 +197,10 @@ class labelStudioPlugin extends BaseApplicationPlugin
 					$entries['labelstudio_configuration'] = $item(I18n::t('menu.configuration'), 'configuration', $cfg);
 				}
 			}
-			// Providence garde le menu en session pendant dix minutes (do_menu_bar_caching) et ne
-			// tient alors pas compte de cette accroche : quand la liste des entrées change
-			// (installation faite, tables ou moteur perdus), ce cache est vidé pour que
-			// « Installer labelStudio » et « Configuration des étiquettes » ne se croisent jamais.
+			// Providence keeps the menu in the session for ten minutes (do_menu_bar_caching) and
+			// then ignores this hook: when the list of entries changes (installation done,
+			// tables or engine lost), that cache is cleared so that "Install labelStudio"
+			// and "Label configuration" never show up at the same time.
 			$signature = implode(',', array_keys($entries));
 			if (class_exists('\Session') && (string)\Session::getVar('labelstudio_menu_entries') !== $signature) {
 				\Session::setVar('labelstudio_menu_entries', $signature);
@@ -217,7 +217,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 			foreach ($entries as $k => $v) {
 				$menu_bar['manage']['navigation'][$k] = $v;
 			}
-			// le menu Gérer doit rester visible pour qui n'a que ces droits
+			// the Manage menu must stay visible for users who only have these rights
 			if (!isset($menu_bar['manage']['requires']) || !is_array($menu_bar['manage']['requires'])) {
 				$menu_bar['manage']['requires'] = [];
 			}
@@ -227,7 +227,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 				}
 			}
 		} catch (\Throwable $e) {
-			EventLog::err('hook.error', 'Erreur dans hookRenderMenuBar', ['hook' => 'hookRenderMenuBar', 'error' => $e->getMessage()]);
+			EventLog::err('hook.error', 'Error in hookRenderMenuBar', ['hook' => 'hookRenderMenuBar', 'error' => $e->getMessage()]);
 		}
 		return $menu_bar;
 	}

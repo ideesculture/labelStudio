@@ -1,13 +1,13 @@
 <?php
 /* ----------------------------------------------------------------------
- * labelstudio, plugin CollectiveAccess Providence
+ * labelstudio, CollectiveAccess Providence plugin
  * Copyright (C) 2026 IdéesCulture
  *
- * Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
- * modifier selon les termes de la licence publique générale GNU publiée par la
- * Free Software Foundation, version 3 de la licence. Il est distribué dans
- * l'espoir d'être utile, mais sans aucune garantie. Voir le fichier LICENSE ou
- * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, version 3 of the License. It is distributed in
+ * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
+ * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
  * ----------------------------------------------------------------------
  */
 declare(strict_types=1);
@@ -15,8 +15,8 @@ declare(strict_types=1);
 namespace LabelStudio;
 
 /**
- * Chaînes du PHP (boutons, menu, erreurs, actions de rôle), en fr_FR par
- * défaut, en en_US si la langue de l'interface Providence est l'anglais.
+ * Strings of the PHP side (buttons, menu, errors, role actions): fr_FR when
+ * the language of the Providence interface is French, en_US otherwise.
  */
 final class I18n
 {
@@ -26,16 +26,16 @@ final class I18n
 	public static function locale(): string
 	{
 		global $g_ui_locale;
-		$locale = is_string($g_ui_locale ?? null) ? $g_ui_locale : 'fr_FR';
-		return (strncmp($locale, 'en', 2) === 0) ? 'en_US' : 'fr_FR';
+		$locale = is_string($g_ui_locale ?? null) ? $g_ui_locale : 'en_US';
+		return (strncmp($locale, 'fr', 2) === 0) ? 'fr_FR' : 'en_US';
 	}
 
 	/**
-	 * @param array<string, string|int> $vars remplacements {nom}
+	 * @param array<string, string|int> $vars {name} replacements
 	 */
 	public static function t(string $key, array $vars = []): string
 	{
-		$text = self::table(self::locale())[$key] ?? self::table('fr_FR')[$key] ?? $key;
+		$text = self::table(self::locale())[$key] ?? self::table('en_US')[$key] ?? self::table('fr_FR')[$key] ?? $key;
 		foreach ($vars as $name => $value) {
 			$text = str_replace('{' . $name . '}', (string)$value, $text);
 		}

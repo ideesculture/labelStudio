@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <!--
-  labelstudio : aperçu du contrôle de fidélité (CONTRAT.md § i.9)
-  Copyright (C) 2026 IdéesCulture. Licence GPL v3.
-  Même render.js, même print.css, même PrintDocument qu'en PDF, en mode screen.
-  Le document vient de window.LS_DOC (posé par l'outil d'essai avant le chargement)
-  ou du paramètre ?doc=<adresse d'un fichier JSON>.
+  labelstudio: preview for the fidelity check (CONTRAT.md § i.9)
+  Copyright (C) 2026 IdéesCulture. GPL v3 licence.
+  Same render.js, same print.css, same PrintDocument as in PDF, in screen mode.
+  The document comes from window.LS_DOC (set by the test tool before loading)
+  or from the ?doc=<address of a JSON file> parameter.
 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>labelstudio : aperçu de fidélité</title>
+<title>labelstudio: fidelity preview</title>
 <link rel="stylesheet" href="../print/print.css">
 <style>body { margin: 0; } @media screen { body.ls-screen .ls-page { margin: 0 0 8mm; box-shadow: 0 0 0 1px #ccc; } }</style>
 </head>
@@ -25,7 +25,7 @@
   }
   if (window.LS_DOC) { go(window.LS_DOC); return; }
   var m = /[?&]doc=([^&]+)/.exec(location.search);
-  if (!m) { console.log('LSERR:BAD_DOCUMENT:paramètre doc absent'); window.status = 'labelstudio-ready'; return; }
+  if (!m) { console.log('LSERR:BAD_DOCUMENT:doc parameter missing'); window.status = 'labelstudio-ready'; return; }
   var x = new XMLHttpRequest();
   x.open('GET', decodeURIComponent(m[1]), true);
   x.onload = function () { go(JSON.parse(x.responseText)); };
