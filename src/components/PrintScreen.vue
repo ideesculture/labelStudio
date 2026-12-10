@@ -34,6 +34,9 @@ const recs = computed(() => {
   return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
 })
 const otherType = computed(() => allRecs.value.length - recs.value.length)
+// Nombre de fiches annoncé : avant le choix d'un modèle, les valeurs des fiches ne sont pas encore lues
+// (elles dépendent du modèle) ; le nombre vient alors de la sélection elle-même
+const shownCount = computed(() => (apiMode && !tpl.value ? selection.count : recs.value.length))
 
 function pick(t) {
   if (t.id && getEntry(t.id)) {
@@ -137,7 +140,7 @@ const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
       <span class="vsep"></span>
       <span class="kind" :class="ctx.kind"><Icon :name="ctx.kind === 'set' ? 'layers' : 'search'" :size="13" />{{ ctx.kindLabel }}</span>
       <span class="ctitle">{{ ctx.title }}</span>
-      <span class="ccount">· {{ plural(recs.length, ctx.kind === 'set' ? 'fiche' : 'résultat') }}</span>
+      <span class="ccount">· {{ plural(shownCount, ctx.kind === 'set' ? 'fiche' : 'résultat') }}</span>
       <span class="spacer"></span>
       <button v-if="editAllowed()" class="link" title="Créer ou modifier des modèles d'étiquettes" @click="go('editor')"><Icon name="edit" :size="14" />Éditeur de modèles</button>
       <DemoMenu />
@@ -148,7 +151,7 @@ const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`
       <div v-if="!tpl" class="wrap">
         <header class="head">
           <h1>Imprimer des étiquettes</h1>
-          <p>Choisissez un modèle d'étiquette pour les {{ plural(recs.length, ctx.kind === 'set' ? 'fiche' : 'résultat') }} {{ ctx.kind === 'set' ? 'de l\'ensemble' : 'de la recherche' }}.
+          <p>Choisissez un modèle d'étiquette pour les {{ plural(shownCount, ctx.kind === 'set' ? 'fiche' : 'résultat') }} {{ ctx.kind === 'set' ? 'de l\'ensemble' : 'de la recherche' }}.
             L'aperçu montre la première fiche.</p>
         </header>
         <div v-if="route.templateId && library.ready" class="note warn"><Icon name="warning" :size="15" /><span>Ce modèle n'existe plus. Choisissez-en un autre.</span></div>

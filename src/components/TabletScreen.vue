@@ -146,7 +146,7 @@ async function makePdf() {
       <button class="back" type="button"><Icon name="arrowLeft" :size="20" /><span>{{ ctx.back }}</span></button>
       <span class="kind"><Icon :name="ctx.kind === 'set' ? 'layers' : 'search'" :size="14" />{{ ctx.kindLabel }}</span>
       <span class="ctitle">{{ ctx.title }}</span>
-      <span class="ccount">{{ plural(recs.length, ctx.kind === 'set' ? 'fiche' : 'résultat') }}</span>
+      <span class="ccount">{{ plural(apiMode && !tpl ? selection.count : recs.length, ctx.kind === 'set' ? 'fiche' : 'résultat') }}</span>
     </header>
 
     <div class="body">
