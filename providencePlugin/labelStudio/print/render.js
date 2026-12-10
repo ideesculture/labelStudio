@@ -532,7 +532,8 @@
     } else {
       v = rawValue(el, record, ctx);
     }
-    if (el.type !== 'text') return collapse(v);
+    // Préfixe et suffixe valent aussi pour les codes (début d'adresse d'un QR code, préfixe figé d'un code-barres) ;
+    // une valeur vide reste vide : ni texte ni code réduit au seul préfixe
     v = collapse(v);
     if (v === '') return '';
     return (el.prefix || '') + v + (el.suffix || '');

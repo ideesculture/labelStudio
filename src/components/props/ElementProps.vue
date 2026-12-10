@@ -50,6 +50,13 @@ function onSource() {
   if (def) state.template.fields[key] = def
 }
 
+const PREFIX_HINT = { text: 'ex. « OA », « Dép. »', barcode: 'ex. « INV- »', qr: 'ex. « https://… »' }
+const PREFIX_TITLE = {
+  text: 'Texte placé avant la valeur',
+  barcode: 'Texte figé codé avant la valeur, dans le code-barres',
+  qr: "Texte figé codé avant la valeur, par exemple le début d'une adresse web",
+}
+
 const RENDER = [
   { value: 'text', label: 'Texte', icon: 'text' },
   { value: 'barcode', label: 'Code-barres', icon: 'barcode' },
@@ -181,9 +188,9 @@ function moveMulti(axis, v) {
           </select>
         </div>
         <textarea v-if="el.source === 'free'" v-model="el.text" class="textarea" rows="2" placeholder="Saisissez le texte"></textarea>
-        <div v-if="el.type === 'text'" class="prow">
+        <div class="prow">
           <span class="lbl">Préfixe</span>
-          <input v-model="el.prefix" class="input" placeholder="ex. « OA », « Dép. »" spellcheck="false" />
+          <input v-model="el.prefix" class="input" :placeholder="PREFIX_HINT[el.type]" :title="PREFIX_TITLE[el.type]" spellcheck="false" />
         </div>
         <Segmented :model-value="el.type" :options="RENDER" stretch title="Rendu" @update:model-value="setType" />
       </Section>
