@@ -72,7 +72,7 @@ Les deux plugins cohabitent : la reprise ne modifie ni les formats ni le plugin 
 1. Essai à blanc : `php app/plugins/labelStudio/bin/convert-labelmaker.php --utilisateur=<administrateur> --simuler`. Le rapport CSV (une ligne par format : converti, partiellement, non converti, avec les pertes, les remarques et les champs qui lisent d'autres tables) est écrit dans le sous-répertoire `labelstudio/` du répertoire temporaire de Providence, ou là où l'indique `--rapport=<fichier.csv>`.
 2. Reprise : la même commande sans `--simuler`. Chaque format devient un modèle partagé du groupe de sa région (portée commune sans région) ; il garde son origine (`labelmaker`, nom du fichier).
 3. Relance possible à tout moment : aucun doublon ; un modèle est mis à jour si son format ou le convertisseur a changé, et seulement s'il n'a pas été retouché dans labelstudio.
-4. Retour arrière : `--retirer` supprime définitivement les modèles repris restés tels quels (`--simuler` pour la liste) ; `--retirer-tout` supprime aussi ceux qui ont été retouchés depuis.
+4. Retour arrière : `--retirer` supprime définitivement les modèles repris restés tels quels (`--simuler` pour la liste) ; `--retirer-tout` supprime aussi ceux qui ont été retouchés depuis. Avec `--format=<nom du fichier>`, seul le modèle repris de ce format est supprimé. Une option inconnue, mal écrite, répétée ou sans valeur arrête la commande sans rien faire.
 
 Autres options : `--source=<répertoire des formats>` (défaut : `app/plugins/labelMaker/layouts`), `--format=<nom du fichier>`, `--aide`.
 

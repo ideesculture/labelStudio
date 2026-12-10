@@ -698,12 +698,18 @@ final class LabelMakerImport
 	/**
 	 * Retrait des modèles repris (révision 1 seulement ; les modèles retouchés
 	 * dans labelstudio sont gardés, sauf $all). Suppression définitive.
+	 * $fileName : seulement le modèle repris de ce format (nom du fichier).
 	 * @return array{removed: list<array{id: int, name: string}>, kept: list<array{id: int, name: string, revision: int}>}
 	 */
-	public static function remove(bool $all, bool $dryRun): array
+	public static function remove(bool $all, bool $dryRun, ?string $fileName = null): array
 	{
 		$out = ['removed' => [], 'kept' => []];
-		$res = Schema::db()->query('SELECT template_id, name, revision FROM labelstudio_templates WHERE origin_kind = ? ORDER BY template_id', [self::ORIGIN]);
+		if ($fileName !== null) {
+			// un seul format : sa clé d'origine (nom du fichier et empreinte)
+			$res = Schema::db()->query('SELECT template_id, name, revision FROM labelstudio_templates WHERE origin_kind = ? AND origin_key = ? ORDER BY template_id', [self::ORIGIN, self::originKey($fileName)]);
+		} else {
+			$res = Schema::db()->query('SELECT template_id, name, revision FROM labelstudio_templates WHERE origin_kind = ? ORDER BY template_id', [self::ORIGIN]);
+		}
 		while ($res && $res->nextRow()) {
 			$id = (int)$res->get('template_id');
 			$rev = (int)$res->get('revision');
@@ -716,7 +722,7 @@ final class LabelMakerImport
 		if (!$dryRun && $out['removed']) {
 			$ids = implode(',', array_map(static fn (array $r): int => $r['id'], $out['removed']));
 			Schema::db()->query('DELETE FROM labelstudio_templates WHERE template_id IN (' . $ids . ') AND origin_kind = ?', [self::ORIGIN]);
-			EventLog::sys('labelmaker.remove', sprintf('%d modèle(s) repris de labelMaker supprimé(s)', count($out['removed'])), ['ids' => $ids]);
+			EventLog::sys('labelmaker.remove', sprintf('%d modèle(s) repris de labelMaker supprimé(s)', count($out['removed'])), ['ids' => $ids, 'format' => $fileName]);
 		}
 		return $out;
 	}

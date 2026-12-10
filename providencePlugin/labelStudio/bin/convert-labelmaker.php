@@ -24,6 +24,7 @@
  *   --format=<nom>          un seul format (nom du fichier)
  *   --simuler               conversion et contrôles sans rien écrire
  *   --retirer               supprime les modèles repris restés en révision 1
+ *                           (avec --format : seulement celui de ce format)
  *   --retirer-tout          supprime aussi les modèles repris retouchés depuis
  *
  * Relancé, l'import ne crée aucun doublon : un modèle repris porte l'origine
@@ -36,7 +37,41 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
 	exit(1);
 }
-$opts = getopt('', ['utilisateur:', 'source:', 'rapport:', 'format:', 'simuler', 'retirer', 'retirer-tout', 'aide']);
+// Analyse des options sans getopt() : getopt ignore sans rien dire une option
+// mal écrite ou une valeur vide (--format=), et --retirer porterait alors sur
+// tous les formats. Toute option douteuse arrête la commande.
+$opts = [];
+$withValue = ['utilisateur', 'source', 'rapport', 'format'];
+$flags = ['simuler', 'retirer', 'retirer-tout', 'aide'];
+$args = array_slice($argv, 1);
+for ($i = 0; $i < count($args); $i++) {
+	$arg = $args[$i];
+	if (!preg_match('/^--([a-z-]+)(?:=(.*))?$/s', $arg, $am)) {
+		fwrite(STDERR, "argument inattendu : $arg (--aide)\n");
+		exit(2);
+	}
+	$name = $am[1];
+	if (in_array($name, $flags, true) && !isset($am[2])) {
+		$opts[$name] = true;
+		continue;
+	}
+	if (!in_array($name, $withValue, true)) {
+		fwrite(STDERR, "option inconnue ou mal écrite : $arg (--aide)\n");
+		exit(2);
+	}
+	if (isset($am[2])) {
+		$value = $am[2];
+	} elseif (isset($args[$i + 1]) && !str_starts_with($args[$i + 1], '--')) {
+		$value = $args[++$i];
+	} else {
+		$value = '';
+	}
+	if (trim($value) === '' || isset($opts[$name])) {
+		fwrite(STDERR, "--$name=<valeur> attendu, une seule fois et non vide\n");
+		exit(2);
+	}
+	$opts[$name] = $value;
+}
 if (isset($opts['aide'])) {
 	$doc = preg_match('~/\*\n( \* Reprise.*?)\*/~s', (string)file_get_contents(__FILE__), $m) ? $m[1] : '';
 	fwrite(STDOUT, preg_replace('/^ \* ?/m', '', $doc));
@@ -60,8 +95,14 @@ if (!Plugin::isEnabled() || Schema::state()['state'] !== 'ok') {
 }
 $dry = isset($opts['simuler']);
 
+$format = isset($opts['format']) ? (string)$opts['format'] : null;
+
 if (isset($opts['retirer']) || isset($opts['retirer-tout'])) {
-	$r = LabelMakerImport::remove(isset($opts['retirer-tout']), $dry);
+	$r = LabelMakerImport::remove(isset($opts['retirer-tout']), $dry, $format);
+	if ($format !== null && !$r['removed'] && !$r['kept']) {
+		fwrite(STDERR, "aucun modèle repris du format « $format »\n");
+		exit(1);
+	}
 	foreach ($r['removed'] as $x) {
 		echo ($dry ? 'à supprimer' : 'supprimé') . "\t{$x['id']}\t{$x['name']}\n";
 	}
@@ -85,8 +126,12 @@ if ($source === '' || !is_dir($source)) {
 	exit(2);
 }
 $files = LabelMakerImport::files($source);
-if (isset($opts['format'])) {
-	$files = array_values(array_filter($files, static fn (string $f): bool => basename($f) === $opts['format']));
+if ($format !== null) {
+	$files = array_values(array_filter($files, static fn (string $f): bool => basename($f) === $format));
+	if (!$files) {
+		fwrite(STDERR, "format « $format » introuvable dans $source\n");
+		exit(1);
+	}
 }
 $report = (string)($opts['rapport'] ?? (caGetTempDirPath() . '/labelstudio/rapport-labelmaker-' . date('Ymd-His') . '.csv'));
 @mkdir(dirname($report), 0770, true);
