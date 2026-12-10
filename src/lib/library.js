@@ -12,13 +12,47 @@ const LS_LIB = 'labelstudio.library.v1'
 const LS_ADMIN = 'labelstudio.admin.v1'
 
 // Groupe de l'utilisateur pour les modèles partagés par groupe (démonstration : région Méditerranée)
-const myGroup = apiMode ? ((boot.user && boot.user.groups) || []).find((g) => g.member !== false) || null : null
+// Un utilisateur peut appartenir à plusieurs groupes : il choisit alors le groupe à l'enregistrement
+export const MY_GROUPS = apiMode ? ((boot.user && boot.user.groups) || []).filter((g) => g.member !== false) : []
+const myGroup = MY_GROUPS.length === 1 ? MY_GROUPS[0] : null
 export const REGION = apiMode ? (myGroup ? myGroup.name : 'Mon groupe') : 'Méditerranée'
 export const REGION_CODE = apiMode ? (myGroup ? myGroup.code : '') : 'MED'
 
+// Vocabulaire des deux portées partagées. Plugin : « Mon groupe » et « Toute la base », que
+// conf/labelstudio.conf peut remplacer (scope_group_*, scope_global_*, transmis par la page hôte dans
+// LABELSTUDIO_BOOT.scopeLabels). Démonstration : vocabulaire de l'Inrap (région, national).
+const WORDING_GENERIC = {
+  group: 'Mon groupe', groupBadge: 'Groupe', groupHint: 'tous les membres du groupe',
+  all: 'Toute la base', allBadge: 'Toute la base', allHint: 'Tous les utilisateurs',
+}
+const WORDING_DEMO = {
+  group: 'Ma région', groupBadge: 'Région', groupHint: 'tous les agents de la région',
+  all: 'National', allBadge: 'National', allHint: 'Toutes les régions',
+}
+function configuredWording() {
+  const out = {}
+  const given = (boot && boot.scopeLabels) || {}
+  for (const k of Object.keys(WORDING_GENERIC)) {
+    if (typeof given[k] === 'string' && given[k].trim()) out[k] = given[k].trim().slice(0, 80)
+  }
+  return out
+}
+export const WORDING = apiMode ? { ...WORDING_GENERIC, ...configuredWording() } : WORDING_DEMO
+// Nom du groupe de l'utilisateur, vide s'il n'appartient à aucun groupe
+// (ou à plusieurs : le nom du groupe figure alors sur chaque modèle)
+const GROUP_NAME = apiMode ? (myGroup ? myGroup.name : '') : REGION
+/** Titre de la rubrique du groupe : « Mon groupe · <nom> », ou le libellé seul sans groupe. */
+export const GROUP_TITLE = GROUP_NAME ? `${WORDING.group} · ${GROUP_NAME}` : WORDING.group
+/** Précision sous la destination du groupe : « <nom> (<code>) — tous les membres du groupe ». */
+export const GROUP_DETAIL = GROUP_NAME
+  ? `${GROUP_NAME}${REGION_CODE ? ` (${REGION_CODE})` : ''} — ${WORDING.groupHint}`
+  : WORDING.groupHint.charAt(0).toUpperCase() + WORDING.groupHint.slice(1)
+/** Les deux portées partagées, en minuscules, pour les phrases d'aide. */
+export const SHARED_NAMES = `${WORDING.groupBadge.toLowerCase()}, ${WORDING.allBadge.toLowerCase()}`
+
 export const SCOPES = {
-  national: { label: 'National', badge: 'National', icon: 'globe', shared: true },
-  region: { label: 'Ma région', badge: 'Région', icon: 'pin', shared: true },
+  national: { label: WORDING.all, badge: WORDING.allBadge, icon: 'globe', shared: true },
+  region: { label: WORDING.group, badge: WORDING.groupBadge, icon: 'pin', shared: true },
   personal: { label: 'Mes modèles', badge: 'Personnel', icon: 'user', shared: false },
   file: { label: 'Fichier', badge: 'Fichier', icon: 'file', shared: false },
 }
@@ -137,14 +171,15 @@ export const byScope = (scope) => library.items.filter((e) => e.scope === scope)
 
 // Saves a template in the given scope; a new id is assigned when the template has
 // none or moves to another scope. Returns the stored entry.
-export async function saveToLibrary(tpl, scope) {
+export async function saveToLibrary(tpl, scope, groupId = null) {
   if (!canWrite(scope)) throw new Error('Enregistrement non autorisé dans cet espace')
   if (apiMode) {
     const cur = tpl.id ? getEntry(tpl.id) : null
     const same = cur && cur.scope === scope
     const body = { id: same ? cur.serverId : null, scope: scopeToV2(scope), template: toSchemaV2({ ...tpl, scope }) }
     if (same) body.revision = cur.revision
-    if (scope === 'region') body.groupId = cur?.group?.id ?? myGroup?.id ?? null
+    // groupe : celui choisi, sinon celui du modèle déjà enregistré, sinon le seul groupe de l'utilisateur
+    if (scope === 'region') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? MY_GROUPS[0]?.id ?? null
     const { data } = await api.post('TemplateSave', body)
     const entry = entryFromRecord(data)
     replaceEntry(entry, same ? cur.id : entry.id)

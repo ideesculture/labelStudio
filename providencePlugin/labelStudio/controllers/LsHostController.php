@@ -69,7 +69,7 @@ class LsHostController extends ActionController
 			'fontsBase' => Plugin::assetsBase('fonts'),
 			'caUrlRoot' => Plugin::urlRoot(),
 			'embed' => ((int)$this->request->getParameter('embed', pInteger)) === 1,
-			'returnUrl' => Http::safeReturnPath((string)$this->request->getParameter('return', pString)),
+			'returnUrl' => Http::safeReturnPath((string)$this->request->getParameter('return', pString)) ?? self::refererPath(),
 			'context' => [
 				'sel' => preg_match('/^[0-9a-f]{32}$/', $sel) ? $sel : null,
 				'ctx' => in_array($ctx, ['record', 'set', 'find', 'none'], true) ? $ctx : 'none',
@@ -79,6 +79,8 @@ class LsHostController extends ActionController
 				'findType' => ($ft = (string)$this->request->getParameter('find_type', pString)) !== '' && preg_match('/^[a-z_]{1,50}$/', $ft) ? $ft : null,
 			],
 			'route' => $route,
+			// vocabulaire des portées partagées (conf/labelstudio.conf) ; objet vide : libellés par défaut
+			'scopeLabels' => (object)Plugin::scopeLabels(),
 		];
 		// Installation (demandée, ou imposée par l'état des tables ou du moteur) : vue classique
 		// de Providence, avec menu et en-tête. Dans l'iframe (embed), la page reste autonome.
@@ -168,6 +170,30 @@ class LsHostController extends ActionController
 	{
 		$this->request->isDownload(true);
 		$this->page(404, $this->simplePage(I18n::t('error.NOT_FOUND')));
+	}
+
+	/**
+	 * Adresse de retour par défaut : la page de Providence d'où vient
+	 * l'utilisateur (menu Gérer, par exemple), si elle est de la même origine
+	 * et n'est pas une page du plugin. Null sinon : l'application revient
+	 * alors à l'accueil de Providence.
+	 */
+	private static function refererPath(): ?string
+	{
+		$referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
+		$host = (string)($_SERVER['HTTP_HOST'] ?? '');
+		if ($referer === '' || $host === '') {
+			return null;
+		}
+		$parts = parse_url($referer);
+		if (!is_array($parts) || empty($parts['host']) || empty($parts['path'])) {
+			return null;
+		}
+		$from = strtolower((string)$parts['host']) . (isset($parts['port']) ? ':' . (int)$parts['port'] : '');
+		if ($from !== strtolower($host) || stripos((string)$parts['path'], '/labelStudio/') !== false) {
+			return null;
+		}
+		return Http::safeReturnPath((string)$parts['path'] . (isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : ''));
 	}
 
 	private function page(int $status, string $html): void

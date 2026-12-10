@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { canWrite, REGION, REGION_CODE } from '../lib/library'
+import { canWrite, WORDING, GROUP_DETAIL, SHARED_NAMES, MY_GROUPS } from '../lib/library'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 
@@ -9,16 +9,18 @@ const emit = defineEmits(['save', 'close'])
 
 const nm = ref(props.name)
 const scope = ref('personal')
+// Plusieurs groupes : le groupe destinataire se choisit ici
+const groupId = ref(MY_GROUPS[0]?.id ?? null)
 const DESTS = computed(() => [
   { id: 'personal', icon: 'user', label: 'Mes modèles', hint: 'Visible par vous seul·e' },
   ...(canWrite('national') ? [
-    { id: 'region', icon: 'pin', label: `Partagé · Ma région`, hint: `${REGION} (${REGION_CODE}) — tous les agents de la région` },
-    { id: 'national', icon: 'globe', label: 'Partagé · National', hint: 'Toutes les régions' },
+    { id: 'region', icon: 'pin', label: `Partagé · ${WORDING.group}`, hint: GROUP_DETAIL },
+    { id: 'national', icon: 'globe', label: `Partagé · ${WORDING.all}`, hint: WORDING.allHint },
   ] : []),
 ])
 function submit() {
   if (!nm.value.trim()) return
-  emit('save', { name: nm.value.trim(), scope: scope.value })
+  emit('save', { name: nm.value.trim(), scope: scope.value, groupId: scope.value === 'region' ? groupId.value : null })
 }
 </script>
 
@@ -35,9 +37,15 @@ function submit() {
           <span class="dtxt"><strong>{{ d.label }}</strong><span>{{ d.hint }}</span></span>
         </label>
       </div>
+      <template v-if="scope === 'region' && MY_GROUPS.length > 1">
+        <label class="fl" for="ls-save-group">Groupe</label>
+        <select id="ls-save-group" v-model="groupId" class="input">
+          <option v-for="g in MY_GROUPS" :key="g.id" :value="g.id">{{ g.name }}{{ g.code ? ` (${g.code})` : '' }}</option>
+        </select>
+      </template>
       <p v-if="!canWrite('national')" class="hint">
         <Icon name="info" :size="12" style="display:inline;vertical-align:-2px" />
-        Les modèles partagés (région, national) sont gérés par les administratrices.
+        Les modèles partagés ({{ SHARED_NAMES }}) sont gérés par les administratrices.
       </p>
     </div>
     <template #footer>

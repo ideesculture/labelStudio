@@ -29,9 +29,9 @@ async function save() {
   if (!(await saveCurrent())) dialog.value = 'save'
 }
 function saveAsDialog() { close(); dialog.value = 'saveas' }
-async function doSave({ name, scope }) {
+async function doSave({ name, scope, groupId }) {
   dialog.value = null
-  await saveAs(name, scope)
+  await saveAs(name, scope, groupId)
 }
 function renameDialog() { close(); renameText.value = T.value.name; dialog.value = 'rename' }
 async function doRename() {

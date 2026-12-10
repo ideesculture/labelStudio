@@ -2,6 +2,9 @@
 import { ref, computed } from 'vue'
 import { state, records, history, undo, redo, printSheet } from '../store'
 import { go } from '../router'
+import { apiMode } from '../lib/api'
+import { selection } from '../lib/selection'
+import { closeApp } from '../lib/host'
 import TemplateMenu from './TemplateMenu.vue'
 import DemoMenu from './DemoMenu.vue'
 import { recordTitle } from '../data/catalog'
@@ -9,6 +12,11 @@ import Icon from './Icon.vue'
 import Segmented from './Segmented.vue'
 
 const menu = ref(null)
+// Retour à Providence (plugin) : même libellé que l'écran d'impression quand l'éditeur vient d'une fiche,
+// d'un ensemble ou d'une recherche ; « Retour » depuis le menu Gérer
+const backLabel = computed(() => (selection.ready && selection.back && selection.back !== 'Fermer' ? selection.back : 'Retour'))
+// Pas de confirmation : le modèle en cours est gardé par le navigateur et rouvert au retour dans l'éditeur
+function goBack() { closeApp() }
 defineExpose({ onKey: (e) => menu.value?.onKey(e) })
 const VIEWS = [
   { value: 'label', label: 'Étiquette', icon: 'label', title: 'Édition de l\'étiquette' },
@@ -32,6 +40,8 @@ function rec(d) {
 
 <template>
   <header class="toolbar">
+    <button v-if="apiMode" class="back" type="button" :title="backLabel" @click="goBack"><Icon name="arrowLeft" :size="15" />{{ backLabel }}</button>
+    <span v-if="apiMode" class="sep"></span>
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="2" y="5" width="20" height="14" rx="3" fill="var(--accent)" />
@@ -76,6 +86,8 @@ function rec(d) {
   background: var(--panel); border-bottom: 1px solid var(--border); min-width: 0;
 }
 .brand { display: flex; align-items: center; gap: 8px; flex: none; }
+.back { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 0; background: transparent; color: var(--text-2); font-size: 12.5px; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
+.back:hover { background: var(--accent-soft); color: var(--accent); }
 .bname { font-weight: 700; font-size: 13px; letter-spacing: -.01em; }
 .tname {
   width: 170px; min-width: 80px; height: 26px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius-sm);

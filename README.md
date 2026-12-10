@@ -31,7 +31,7 @@ The built interface is committed in this repository (`providencePlugin/labelStud
 
 The plugin installs from a plain copy of this repository, with no build step:
 
-1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.7`).
+1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.8`).
 2. Copy the `providencePlugin/labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
 3. Log in to Providence as an administrator and open **Manage > Install labelStudio**. Then click **Install** to create the tables.
 
@@ -43,7 +43,7 @@ To remove the plugin, delete `app/plugins/labelStudio`. Providence keeps working
 
 ### Configuration and rights
 
-No configuration file is required. Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If wkhtmltopdf is not in a usual location, set its path on the installation screen.
+No configuration file is required. The optional `conf/labelstudio.conf` file can rename the two shared-template spaces (by default "Mon groupe" and "Toute la base"). Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If wkhtmltopdf is not in a usual location, set its path on the installation screen.
 
 Any logged-in user can print. Everything else is granted through Providence roles (role editor, "Plugin actions"):
 
@@ -103,7 +103,7 @@ L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelSt
 
 Le plugin s'installe à partir d'une simple copie de ce dépôt, sans étape de construction :
 
-1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.7`).
+1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.8`).
 2. Copier le répertoire `providencePlugin/labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
 3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables.
 
@@ -115,7 +115,7 @@ Pour retirer le plugin, supprimer `app/plugins/labelStudio`. Providence continue
 
 ### Configuration et droits
 
-Aucun fichier de configuration n'est nécessaire. Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si wkhtmltopdf n'est pas à un emplacement habituel, son chemin s'indique dans l'écran d'installation.
+Aucun fichier de configuration n'est nécessaire. Le fichier facultatif `conf/labelstudio.conf` permet de renommer les deux espaces de modèles partagés (par défaut « Mon groupe » et « Toute la base »). Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si wkhtmltopdf n'est pas à un emplacement habituel, son chemin s'indique dans l'écran d'installation.
 
 Tout utilisateur connecté peut imprimer. Le reste s'accorde par les rôles de Providence (éditeur de rôles, rubrique « Plugin actions ») :
 

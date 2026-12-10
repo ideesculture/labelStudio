@@ -1,8 +1,19 @@
 # labelstudio : fichier FACULTATIF. Le plugin fonctionne sans lui.
 # Pour l'utiliser, copier ce fichier en conf/labelstudio.conf.
-# Il ne sert qu'à couper le plugin sans supprimer son répertoire :
-#   enabled = 0  -> plugin désactivé (accroches, menu et API inactifs)
-#   enabled = 1  -> plugin actif (valeur par défaut)
 # Les réglages fonctionnels sont dans la table labelstudio_settings,
 # modifiables depuis l'écran de configuration.
+#
+# 1. Couper le plugin sans supprimer son répertoire :
+#   enabled = 0  -> plugin désactivé (accroches, menu et API inactifs)
+#   enabled = 1  -> plugin actif (valeur par défaut)
 enabled = 1
+
+# 2. Vocabulaire des modèles partagés. Sans ces lignes, l'interface dit
+#    « Mon groupe » et « Toute la base ». Chaque ligne est facultative.
+#    Exemple pour une organisation en régions (Inrap) :
+# scope_group_label = Ma région
+# scope_group_badge = Région
+# scope_group_hint = tous les agents de la région
+# scope_global_label = National
+# scope_global_badge = National
+# scope_global_hint = Toutes les régions

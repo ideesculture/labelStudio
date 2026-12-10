@@ -26,7 +26,7 @@ Si wkhtmltopdf est installé hors des chemins habituels, indiquez son chemin abs
 
 Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du plugin interdit tout accès direct au répertoire.
 
-Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.7, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
+Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.8, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
 ## Droits
 
@@ -46,6 +46,10 @@ L'administrateur de Providence et les rôles « administrateur » ont les trois 
 ## Mise à jour
 
 Remplacer le répertoire `app/plugins/labelStudio/` par la nouvelle version, puis ouvrir labelstudio en administrateur : si les tables doivent évoluer, l'écran d'installation propose **Mettre à jour**. Aucune mise à jour de tables ne s'exécute toute seule.
+
+## Vocabulaire des modèles partagés
+
+Par défaut, les modèles partagés se rangent sous « Mon groupe » (groupe d'utilisateurs de Providence) et « Toute la base ». Pour d'autres termes, par exemple « Ma région » et « National », copier `conf/labelstudio.conf.exemple` en `conf/labelstudio.conf` et renseigner les lignes `scope_group_…` et `scope_global_…`. Un utilisateur membre de plusieurs groupes choisit le groupe au moment d'enregistrer un modèle partagé.
 
 ## Désactivation sans retrait
 

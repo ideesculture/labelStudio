@@ -20,7 +20,7 @@ namespace LabelStudio;
 final class Plugin
 {
 	/** Version du plugin (SemVer), distincte de la version du schéma. */
-	public const VERSION = '1.0.0-rc.7';
+	public const VERSION = '1.0.0-rc.8';
 
 	/** Version minimale de Providence. */
 	public const MIN_PROVIDENCE = '2.0';
@@ -75,6 +75,37 @@ final class Plugin
 			}
 		}
 		return self::$enabled = (self::$disabledReason === null);
+	}
+
+	/**
+	 * Vocabulaire des portées partagées, lu dans conf/labelstudio.conf
+	 * (facultatif). Sans réglage, l'interface dit « Mon groupe » et « Toute la
+	 * base ». Seules les clés renseignées sont rendues.
+	 * @return array<string, string>
+	 */
+	public static function scopeLabels(): array
+	{
+		$keys = [
+			'group' => 'scope_group_label', 'groupBadge' => 'scope_group_badge', 'groupHint' => 'scope_group_hint',
+			'all' => 'scope_global_label', 'allBadge' => 'scope_global_badge', 'allHint' => 'scope_global_hint',
+		];
+		$out = [];
+		$conf = self::path('conf/labelstudio.conf');
+		if (!is_file($conf) || !class_exists('\Configuration')) {
+			return $out;
+		}
+		try {
+			$config = \Configuration::load($conf);
+			foreach ($keys as $name => $key) {
+				$value = $config->get($key);
+				if (is_string($value) && trim($value) !== '') {
+					$out[$name] = mb_substr(trim(strip_tags($value)), 0, 80);
+				}
+			}
+		} catch (\Throwable $e) {
+			return [];
+		}
+		return $out;
 	}
 
 	public static function disabledReason(): ?string

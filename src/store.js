@@ -488,10 +488,10 @@ export async function saveCurrent() {
   return true
 }
 
-export async function saveAs(name, scope) {
+export async function saveAs(name, scope, groupId = null) {
   state.template.name = name
   state.template.id = null
-  const e = await saveToLibrary(state.template, scope)
+  const e = await saveToLibrary(state.template, scope, groupId)
   state.template.id = e.id
   state.template.scope = scope
   savedCanon.value = canon(e.template)

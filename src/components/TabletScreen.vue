@@ -2,7 +2,7 @@
 // Tablet mode (Galaxy Tab Active5): generate labels only, never edit templates.
 import { ref, computed, watch, onMounted } from 'vue'
 import { route, context } from '../router'
-import { library, byScope, getEntry, SCOPES, REGION, REGION_CODE, readTemplateFile, saveToLibrary, uniqueName } from '../lib/library'
+import { library, byScope, getEntry, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, readTemplateFile, saveToLibrary, uniqueName } from '../lib/library'
 import { computeLayout, paginate } from '../lib/engine'
 import { apiMode } from '../lib/api'
 import { loadRecords, selection } from '../lib/selection'
@@ -42,8 +42,8 @@ const otherType = computed(() => allRecs.value.length - recs.value.length)
 
 const groups = computed(() => (tab.value === 'shared'
   ? [
-      { id: 'region', title: `Ma région · ${REGION}`, items: byScope('region') },
-      { id: 'national', title: 'National', items: byScope('national') },
+      { id: 'region', title: GROUP_TITLE, items: byScope('region') },
+      { id: 'national', title: WORDING.all, items: byScope('national') },
     ]
   : [{ id: 'personal', title: '', items: byScope('personal') }]))
 
@@ -161,7 +161,7 @@ async function makePdf() {
 
         <div v-if="tab !== 'file'" class="models">
           <template v-for="g in groups" :key="g.id">
-            <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span v-if="g.id === 'region'" class="muted"> · {{ REGION_CODE }}</span></div>
+            <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span v-if="g.id === 'region' && REGION_CODE" class="muted"> · {{ REGION_CODE }}</span></div>
             <button v-for="e in g.items" :key="e.id" type="button" class="model" :class="{ sel: !useFile && e.id === selectedId }" @click="choose(e.id)">
               <span class="mthumb"><TemplateThumb :template="e.template" :record="recs[0]" :max-w="112" :max-h="64" /></span>
               <span class="mtxt">

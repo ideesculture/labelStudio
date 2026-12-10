@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import {
-  library, byScope, SCOPES, REGION, REGION_CODE, session, canWrite, renameEntry, duplicateEntry,
+  library, byScope, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, MY_GROUPS, session, canWrite, renameEntry, duplicateEntry,
   removeFromLibrary, readTemplateFile, saveToLibrary, uniqueName,
 } from '../lib/library'
 import { computeLayout } from '../lib/engine'
@@ -42,8 +42,8 @@ const showSearch = computed(() => (tab.value === 'shared' ? counts.value.shared 
 const sections = computed(() => {
   if (tab.value === 'shared') {
     return [
-      { id: 'region', title: `Ma région · ${REGION}`, sub: `Groupe ${REGION_CODE}`, items: filter(byScope('region')) },
-      { id: 'national', title: 'National', sub: 'Communs à toutes les régions', items: filter(byScope('national')) },
+      { id: 'region', title: GROUP_TITLE, sub: REGION_CODE ? `Groupe ${REGION_CODE}` : '', items: filter(byScope('region')) },
+      { id: 'national', title: WORDING.all, sub: WORDING.allHint, items: filter(byScope('national')) },
     ]
   }
   if (tab.value === 'personal') return [{ id: 'personal', title: '', items: filter(byScope('personal')) }]
@@ -129,13 +129,13 @@ async function saveFileToMine() {
     <!-- Shared / personal -->
     <template v-if="tab !== 'file'">
       <section v-for="s in sections" :key="s.id" class="section">
-        <h3 v-if="s.title"><Icon :name="SCOPES[s.id].icon" :size="15" />{{ s.title }}<span class="muted"> · {{ s.sub }}</span></h3>
+        <h3 v-if="s.title"><Icon :name="SCOPES[s.id].icon" :size="15" />{{ s.title }}<span v-if="s.sub" class="muted"> · {{ s.sub }}</span></h3>
         <div class="grid">
           <article v-for="e in s.items" :key="e.id" class="card" :class="{ sel: e.id === selectedId }" tabindex="0"
             @click="emit('pick', e.template)" @keydown.enter="emit('pick', e.template)">
             <div class="preview"><TemplateThumb :template="e.template" :record="record" :max-w="236" :max-h="128" /></div>
             <div class="meta">
-              <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ SCOPES[e.scope].badge }}</span></div>
+              <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ e.scope === 'region' && MY_GROUPS.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge }}</span></div>
               <div class="sub">{{ info(e.template).size }} · {{ info(e.template).paper }} · {{ info(e.template).per }} par planche</div>
             </div>
             <div class="actions" @click.stop>
