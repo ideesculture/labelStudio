@@ -264,6 +264,8 @@ return [
 	'print.error.render' => "Rendering engine error: {code}",
 	'print.error.resource_blocked' => "The document requests a forbidden resource (network or file).",
 	'print.error.engine_failed' => "wkhtmltopdf failed (exit code {code}).",
+	'print.error.crashed' => "wkhtmltopdf stopped abruptly ({signal}).",
+	'print.error.crashed_resources' => "wkhtmltopdf stopped abruptly ({signal}), probably for lack of server resources (open files limit or memory). Try again with fewer labels; if the error persists, tell the administrator.",
 	'print.error.no_confirmation' => "The rendering engine did not confirm the rendering (LSOK missing).",
 	'print.error.pdf_invalid' => "PDF file missing or invalid.",
 	'print.error.page_mismatch' => "Inconsistent number of pages (rendered {rendered}, PDF {pdf}, wkhtmltopdf {engine}).",

@@ -254,6 +254,9 @@ final class Jobs
 			}
 			if (!$r['ok']) {
 				$details = $r['renderCode'] ? ['renderCode' => $r['renderCode']] : null;
+				if ($r['signal'] > 0) {
+					$details = ['signal' => $r['signal'], 'exitCode' => $r['exitCode']];
+				}
 				self::fail($row, (string)$r['errorCode'], (string)$r['message'], $engine['version'], $r['stderrTail'], $details);
 				return;
 			}

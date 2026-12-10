@@ -26,7 +26,7 @@ Si wkhtmltopdf est installé hors des chemins habituels, indiquez son chemin abs
 
 Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du plugin interdit tout accès direct au répertoire.
 
-Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.13, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
+Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.14, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
 ## Droits
 
@@ -80,5 +80,6 @@ Autres options : `--source=<répertoire des formats>` (défaut : `app/plugins/la
 
 - Journal : `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`. Codes `SYS` (impressions, installations, configuration) et `ERR` (erreurs) ; l'événement précis est en tête du message, entre crochets (`[print.server]`, `[engine.unavailable]`…), suivi d'un JSON.
 - File des PDF : les gros documents sont produits en arrière-plan, dans la suite de la requête (PHP-FPM), sans cron. Commande de secours : `php app/plugins/labelStudio/bin/process-jobs.php`, sous l'utilisateur du serveur web.
+- Limite de fichiers ouverts : wkhtmltopdf « patched qt » plante (SIGSEGV) au lieu de signaler l'erreur quand il épuise ses descripteurs de fichiers, et l'utilisateur du serveur web n'en a souvent que 1024. Le plugin relève cette limite pour le seul processus de rendu, par `prlimit` (paquet util-linux, extension PHP `posix`), jusqu'à 65 536 ou jusqu'à la limite stricte du compte si elle est plus basse. Sans `prlimit`, la limite reste celle du service : la relever alors dans l'unité PHP-FPM ou Apache (`LimitNOFILE=65536`). Un arrêt de wkhtmltopdf par un signal est rapporté par l'erreur `ENGINE_CRASHED`, avec le signal dans le journal.
 - Essais d'API par rôle (lot L2, instance de recette seulement) : `sudo -u www-data LS_RECETTE=1 php app/plugins/labelStudio/tests/prepare-l2.php < mot-de-passe`, puis `php app/plugins/labelStudio/tests/api-l2.php <adresse> <fichier du mot de passe>` (variable `LS_ADMIN_PASSWORD_FILE` pour le compte admin).
 - Essais : `php app/plugins/labelStudio/tests/run-tests.php` (sans base de données) ; rendu d'un modèle d'essai : `php app/plugins/labelStudio/bin/render-fixture.php <modèle.json> <nombre de fiches> <sortie.pdf>`.

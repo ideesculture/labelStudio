@@ -24,6 +24,12 @@ use LabelStudio\Plugin;
  * reduced environment, access limited to the font files and to the job
  * directory, network proxy closed, timeout with SIGTERM then SIGKILL, check of
  * the output (exit code, LSOK, %PDF-, number of pages).
+ *
+ * The "patched qt" build segfaults instead of reporting an error when it runs
+ * out of file descriptors, and the web server user usually has a soft limit of
+ * 1024. render() therefore raises that limit for the child process through
+ * prlimit (still without a shell), and reports a process killed by a signal
+ * as ENGINE_CRASHED.
  */
 final class Wkhtmltopdf
 {
@@ -32,6 +38,15 @@ final class Wkhtmltopdf
 
 	/** Last characters of the error stream kept for the event log. */
 	public const STDERR_TAIL = 2000;
+
+	/** Open files limit wanted for the rendering process (soft limit, capped by the hard limit). */
+	public const NOFILE_TARGET = 65536;
+
+	/** Where prlimit (util-linux) is looked for. Absent on macOS and BSD: the limit is then left as is. */
+	private const PRLIMIT_PATHS = ['/usr/bin/prlimit', '/bin/prlimit'];
+
+	/** Signals worth naming in a message. */
+	private const SIGNAL_NAMES = [4 => 'SIGILL', 6 => 'SIGABRT', 7 => 'SIGBUS', 8 => 'SIGFPE', 9 => 'SIGKILL', 11 => 'SIGSEGV', 15 => 'SIGTERM'];
 
 	/**
 	 * Reads "wkhtmltopdf X.Y.Z[.W] (with patched qt)".
@@ -75,12 +90,54 @@ final class Wkhtmltopdf
 	}
 
 	/**
+	 * Prefixes the command with prlimit so that the child process gets a higher
+	 * soft limit of open files. No shell is involved: prlimit replaces itself
+	 * with the program (same pid, same signals).
+	 *
+	 * Returns the arguments unchanged when prlimit or the POSIX extension is
+	 * missing, or when the current limit is already high enough. The target is
+	 * capped by the hard limit, which an unprivileged user cannot exceed.
+	 *
+	 * @param list<string> $args
+	 * @return list<string>
+	 */
+	public static function withFileLimit(array $args): array
+	{
+		if (!function_exists('posix_getrlimit')) {
+			return $args;
+		}
+		$limits = @posix_getrlimit();
+		if (!is_array($limits) || !isset($limits['soft openfiles'], $limits['hard openfiles'])) {
+			return $args;
+		}
+		$soft = $limits['soft openfiles'];
+		$hard = $limits['hard openfiles'];
+		$target = is_numeric($hard) ? min(self::NOFILE_TARGET, (int)$hard) : self::NOFILE_TARGET;
+		if (!is_numeric($soft) || (int)$soft >= $target) {
+			return $args;
+		}
+		foreach (self::PRLIMIT_PATHS as $prlimit) {
+			if (@is_executable($prlimit)) {
+				// "N:" sets the soft limit only
+				return array_merge([$prlimit, '--nofile=' . $target . ':', '--'], $args);
+			}
+		}
+		return $args;
+	}
+
+	/** "SIGSEGV", or "signal N" for a signal without a usual name. */
+	public static function signalName(int $signal): string
+	{
+		return self::SIGNAL_NAMES[$signal] ?? ('signal ' . $signal);
+	}
+
+	/**
 	 * Produces $jobDir/document.pdf from $jobDir/document.html.
 	 *
 	 * @param callable(int $page, int $pages, int $pid): void|null $onProgress
 	 * @param callable(): bool|null $shouldCancel
 	 * @return array{ok: bool, errorCode: ?string, message: ?string, renderCode: ?string, pages: int, labels: int,
-	 *               exitCode: int, durationMs: int, stderrTail: string, pdf: string, bytes: int, pid: int}
+	 *               exitCode: int, signal: int, durationMs: int, stderrTail: string, pdf: string, bytes: int, pid: int}
 	 */
 	public static function render(
 		string $binary,
@@ -108,12 +165,19 @@ final class Wkhtmltopdf
 				}
 			}
 		};
-		$r = self::run($args, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
+		$limited = self::withFileLimit($args);
+		$r = self::run($limited, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
+		if ($limited !== $args && !$r['cancelled'] && !$r['timedOut'] && $r['exitCode'] !== 0 && preg_match('/^prlimit: /m', $r['stderr'])) {
+			// prlimit itself refused to start the program: run it with the limit as it is
+			$lastPage = 0;
+			$totalPages = 0;
+			$r = self::run($args, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
+		}
 		$stderr = $r['stderr'];
 		@file_put_contents($jobDir . '/engine.log', $stderr);
 		$out = [
 			'ok' => false, 'errorCode' => null, 'message' => null, 'renderCode' => null,
-			'pages' => 0, 'labels' => 0, 'exitCode' => $r['exitCode'], 'durationMs' => $r['durationMs'],
+			'pages' => 0, 'labels' => 0, 'exitCode' => $r['exitCode'], 'signal' => $r['signal'], 'durationMs' => $r['durationMs'],
 			'stderrTail' => substr($stderr, -self::STDERR_TAIL), 'pdf' => $pdf, 'bytes' => 0, 'pid' => $r['pid'],
 		];
 		if ($r['cancelled']) {
@@ -124,6 +188,21 @@ final class Wkhtmltopdf
 		if ($r['timedOut']) {
 			$out['errorCode'] = 'ENGINE_TIMEOUT';
 			$out['message'] = I18n::t('print.error.timeout', ['seconds' => $timeoutSeconds]);
+			return $out;
+		}
+		// Killed by a signal we did not send: a crash of the engine, not an error
+		// of the document. Without a shell the signal is read from the process
+		// status; exit codes 128 + N cover a wrapper that would report it that way.
+		$signal = $r['signal'];
+		if ($signal === 0 && in_array($r['exitCode'], [132, 134, 135, 136, 139], true)) {
+			$signal = $r['exitCode'] - 128;
+		}
+		if ($signal > 0) {
+			$out['signal'] = $signal;
+			$out['errorCode'] = 'ENGINE_CRASHED';
+			$out['message'] = (stripos($stderr, 'Too many open files') !== false || $signal === 11)
+				? I18n::t('print.error.crashed_resources', ['signal' => self::signalName($signal)])
+				: I18n::t('print.error.crashed', ['signal' => self::signalName($signal)]);
 			return $out;
 		}
 		if (preg_match('/LSERR:([A-Z0-9_]+):([^\r\n]*)/', $stderr, $m)) {
@@ -180,12 +259,13 @@ final class Wkhtmltopdf
 	/**
 	 * Runs a program without a shell, with a timeout.
 	 * @param list<string> $args
-	 * @return array{exitCode: int, stdout: string, stderr: string, timedOut: bool, cancelled: bool, durationMs: int, pid: int}
+	 * @return array{exitCode: int, signal: int, stdout: string, stderr: string, timedOut: bool, cancelled: bool, durationMs: int, pid: int}
+	 *         signal: number of the signal that ended the process (0 if it exited by itself)
 	 */
 	public static function run(array $args, string $cwd, int $timeoutSeconds, ?callable $onStderr = null, ?callable $shouldCancel = null): array
 	{
 		$t0 = microtime(true);
-		$result = ['exitCode' => -1, 'stdout' => '', 'stderr' => '', 'timedOut' => false, 'cancelled' => false, 'durationMs' => 0, 'pid' => 0];
+		$result = ['exitCode' => -1, 'signal' => 0, 'stdout' => '', 'stderr' => '', 'timedOut' => false, 'cancelled' => false, 'durationMs' => 0, 'pid' => 0];
 		if (!function_exists('proc_open')) {
 			$result['stderr'] = 'proc_open unavailable';
 			return $result;
@@ -224,6 +304,9 @@ final class Wkhtmltopdf
 			$status = proc_get_status($proc);
 			if (!$status['running']) {
 				$exit = (int)$status['exitcode'];
+				if (!empty($status['signaled'])) {
+					$result['signal'] = (int)$status['termsig'];
+				}
 				break;
 			}
 			$now = microtime(true);

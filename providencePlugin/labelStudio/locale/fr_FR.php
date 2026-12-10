@@ -263,6 +263,8 @@ return [
 	'print.error.render' => "Erreur du moteur de rendu : {code}",
 	'print.error.resource_blocked' => "Le document demande une ressource interdite (réseau ou fichier).",
 	'print.error.engine_failed' => "wkhtmltopdf a échoué (code {code}).",
+	'print.error.crashed' => "wkhtmltopdf s'est arrêté brutalement ({signal}).",
+	'print.error.crashed_resources' => "wkhtmltopdf s'est arrêté brutalement ({signal}), probablement faute de ressources sur le serveur (limite de fichiers ouverts ou mémoire). Réessayez avec moins d'étiquettes ; si l'erreur persiste, prévenez l'administrateur.",
 	'print.error.no_confirmation' => "Le moteur de rendu n'a pas confirmé le rendu (LSOK absent).",
 	'print.error.pdf_invalid' => "Fichier PDF absent ou invalide.",
 	'print.error.page_mismatch' => "Nombre de pages incohérent (rendu {rendered}, PDF {pdf}, wkhtmltopdf {engine}).",

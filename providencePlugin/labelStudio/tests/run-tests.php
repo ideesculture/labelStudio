@@ -89,6 +89,20 @@ check('options: never --enable-local-file-access, --page-size, --orientation', !
 check('options: --disable-local-file-access, proxy closed, dpi 300', str_contains($flat, '--disable-local-file-access') && str_contains($flat, '--proxy http://127.0.0.1:1') && str_contains($flat, '--dpi 300'));
 check('options: dimensions in mm', str_contains($flat, '--page-width 70mm --page-height 37mm'));
 
+// open files limit: prlimit prefix without a shell, original arguments kept as they are
+$limited = Wkhtmltopdf::withFileLimit($args);
+check('file limit: arguments kept at the end', array_slice($limited, -count($args)) === $args);
+check('file limit: no prefix, or prlimit --nofile=N: --', $limited === $args
+	|| (count($limited) === count($args) + 3 && str_ends_with($limited[0], '/prlimit') && preg_match('/^--nofile=\d+:$/', $limited[1]) && $limited[2] === '--'));
+check('signal: SIGSEGV named', Wkhtmltopdf::signalName(11) === 'SIGSEGV' && Wkhtmltopdf::signalName(31) === 'signal 31');
+// a process killed by a signal is reported as such (the shell here is only the test victim)
+if (is_executable('/bin/sh')) {
+	$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5);
+	check('signal: SIGSEGV read from the process status (' . $r['signal'] . ')', $r['signal'] === 11);
+	$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'exit 3'], sys_get_temp_dir(), 5);
+	check('signal: none on a plain exit', $r['signal'] === 0 && $r['exitCode'] === 3);
+}
+
 // document
 $doc = Document::selftestDocument();
 $doc['records'][0]['values']['ca_objects.idno'] = '</script><script>alert(1)</script>';
