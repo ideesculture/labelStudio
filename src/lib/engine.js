@@ -33,6 +33,8 @@ export const fontsReady = ref(false)
 export const fontsEpoch = ref(0)
 
 let fontBase = null
+// Longest wait for the fonts: past it, text is measured with whatever has loaded
+const FONTS_TIMEOUT_MS = 8000
 
 /** Font base URL: the plugin's (LABELSTUDIO_BOOT.assetsBase) or the mock-up's. */
 export function defaultFontBase() {
@@ -41,7 +43,7 @@ export function defaultFontBase() {
   return import.meta.env.BASE_URL + 'fonts/ttf/'
 }
 
-/** Declares all the shipped fonts and waits for them to load (5 s at most). */
+/** Declares all the shipped fonts and waits for them to load (FONTS_TIMEOUT_MS at most). */
 export function initFonts(base = defaultFontBase()) {
   if (fontBase === base) return
   fontBase = base
@@ -57,7 +59,7 @@ export function initFonts(base = defaultFontBase()) {
     lsp().clearCache()
     fontsReady.value = true
     fontsEpoch.value++
-  }, 8000)
+  }, FONTS_TIMEOUT_MS)
 }
 
 // Records kept by the sheet (sheet.records: indices, or null for all of them)

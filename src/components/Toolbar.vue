@@ -35,6 +35,11 @@ function setView(v) {
   if (v === 'sheet') state.ui.panelTab = 'sheet'
   else state.ui.panelTab = state.ui.selected.length ? 'element' : 'label'
 }
+// Entry of the record list: sample records (demo), records of the selection or of the database (plugin)
+function recordOption(r, i) {
+  const vars = { i: i + 1, n: records.length, title: recordTitle(r) }
+  return apiMode ? t('Record {i}/{n} · {title}', vars) : t('Sample {i}/{n} · {title}', vars)
+}
 function rec(d) {
   const n = records.length
   state.ui.record = (state.ui.record + d + n) % n
@@ -66,7 +71,7 @@ function rec(d) {
     <div class="recnav" :title="recHint">
       <button class="icon-btn sm" :title="t('Previous record')" :aria-label="t('Previous record')" @click="rec(-1)"><Icon name="chevronLeft" :size="14" /></button>
       <select v-model.number="state.ui.record" class="recsel" :aria-label="recHint">
-        <option v-for="(r, i) in records" :key="i" :value="i">{{ apiMode ? t('Record {i}/{n} · {title}', { i: i + 1, n: records.length, title: recordTitle(r) }) : t('Sample {i}/{n} · {title}', { i: i + 1, n: records.length, title: recordTitle(r) }) }}</option>
+        <option v-for="(r, i) in records" :key="i" :value="i">{{ recordOption(r, i) }}</option>
       </select>
       <button class="icon-btn sm" :title="t('Next record')" :aria-label="t('Next record')" @click="rec(1)"><Icon name="chevronRight" :size="14" /></button>
     </div>

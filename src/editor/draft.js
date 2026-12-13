@@ -51,7 +51,6 @@ export function detach(tpl) {
 export function writeDraft(json) {
   try {
     localStorage.setItem(LS_TPL, json)
-    state.ui.savedAt = Date.now()
   } catch (e) {
     console.warn(e)
   }

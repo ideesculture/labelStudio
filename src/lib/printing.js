@@ -5,7 +5,7 @@
 import { api, apiMode, boot } from './api'
 import { lsp, defaultFontBase } from './engine'
 import { t, lang } from './i18n'
-import { todayFr } from './fields'
+import { todayText } from './fields'
 import printCss from '../../providencePlugin/labelStudio/print/print.css?raw'
 import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
 import renderSource from '../../providencePlugin/labelStudio/print/render.js?raw'
@@ -39,6 +39,12 @@ function wait(ms, signal) {
     if (signal) signal.addEventListener('abort', done)
   })
 }
+
+// Browser printing: longest wait for the hidden frame to render, interval between two checks, and delay before
+// the frame is removed once the print dialog is done
+const RENDER_TIMEOUT_MS = 30000
+const RENDER_POLL_MS = 50
+const FRAME_REMOVE_DELAY_MS = 1000
 
 const cancelledError = (job = null) => Object.assign(new Error(t('Printing cancelled.')), { code: 'CANCELLED', job })
 
@@ -178,14 +184,14 @@ export function browserPrint(doc) {
     const w = frame.contentWindow
     const d = frame.contentDocument
     const fontBase = new URL(defaultFontBase(), location.href).href
-    const full = { v: 1, inputs: {}, today: todayFr(), pageRange: { from: 1, to: null }, limits: { maxPages: 2000 }, ...doc, mode: 'screen', fontBase }
-    const P = lsp().paperSize(full.sheet)
+    const full = { v: 1, inputs: {}, today: todayText(), pageRange: { from: 1, to: null }, limits: { maxPages: 2000 }, ...doc, mode: 'screen', fontBase }
+    const paper = lsp().paperSize(full.sheet)
     d.open()
     d.write(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title></title></head><body></body></html>`)
     d.title = t('Labels')
     d.close()
     const style = d.createElement('style')
-    style.textContent = printCss + `\n@page { size: ${P.w}mm ${P.h}mm; margin: 0; }`
+    style.textContent = printCss + `\n@page { size: ${paper.w}mm ${paper.h}mm; margin: 0; }`
     d.head.appendChild(style)
     for (const code of [qrSource, renderSource]) {
       const s = d.createElement('script')
@@ -193,10 +199,10 @@ export function browserPrint(doc) {
       d.head.appendChild(s)
     }
     const started = Date.now()
-    const done = () => { setTimeout(() => frame.remove(), 1000) }
+    const done = () => { setTimeout(() => frame.remove(), FRAME_REMOVE_DELAY_MS) }
     const poll = () => {
       const r = w.LS_RESULT
-      if (!r && Date.now() - started < 30000) { setTimeout(poll, 50); return }
+      if (!r && Date.now() - started < RENDER_TIMEOUT_MS) { setTimeout(poll, RENDER_POLL_MS); return }
       if (!r || !r.ok) {
         done()
         reject(Object.assign(new Error((r && r.message) || t('The labels could not be rendered.')), { code: (r && r.code) || 'RENDER' }))

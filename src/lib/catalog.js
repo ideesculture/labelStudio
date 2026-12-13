@@ -77,8 +77,3 @@ export function fieldDefinition(key) {
   if (f.options) d.options = f.options
   return d
 }
-
-/** Label of a field: definition copied into the template, otherwise the catalogue. */
-export function catalogLabel(key) {
-  return catalog.fields.find((x) => x.key === key)?.label || null
-}

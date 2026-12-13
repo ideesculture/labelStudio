@@ -137,7 +137,8 @@ const makePdf = () => run(false)
 
         <div v-if="tab !== 'file'" :id="panelId" class="models" role="tabpanel" :aria-labelledby="tabId(tab)">
           <template v-for="g in groups" :key="g.id">
-            <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span v-if="g.id === 'region' && spaces.groupCode" class="muted"> · {{ spaces.groupCode }}</span></div>
+            <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span
+              v-if="g.id === 'region' && spaces.groupCode" class="muted"> · {{ spaces.groupCode }}</span></div>
             <button v-for="e in g.items" :key="e.id" type="button" class="model" :class="{ sel: !useFile && e.id === selectedId }" @click="choose(e.id)">
               <span class="mthumb"><TemplateThumb :template="e.template" :record="recs[0]" :max-w="112" :max-h="64" /></span>
               <span class="mtxt">
@@ -226,7 +227,7 @@ const makePdf = () => run(false)
     </div>
 
     <footer class="action">
-      <span class="summary" v-if="tpl"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(totalPages) }} {{ sheet.paper }}</span>
+      <span v-if="tpl" class="summary"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(totalPages) }} {{ sheet.paper }}</span>
       <button v-if="canCancel" type="button" class="tbtn cancel" :disabled="cancelling" @click="cancel"><Icon name="close" :size="20" />{{ cancelling ? t('Cancelling…') : t('Cancel') }}</button>
       <button type="button" class="generate" :disabled="!tpl || !total || !!busy || selection.loading || !!selection.recordsError" @click="makePdf">
         <Icon name="download" :size="24" />{{ busy ? t('Generating…') : t('Generate the PDF') }}
@@ -299,7 +300,7 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
 .seg button { min-width: 64px; min-height: 48px; border: 0; border-radius: 9px; background: transparent; font-size: 15px; font-weight: 600; color: var(--text-2); }
 .seg button.on { background: var(--panel); color: var(--accent); box-shadow: 0 1px 3px rgba(16, 24, 40, .18); }
 .toggle { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; }
-.track { position: relative; width: 56px; height: 32px; border-radius: 16px; background: #cfd4db; transition: background .15s; flex: none; }
+.track { position: relative; width: 56px; height: 32px; border-radius: 16px; background: var(--border-strong); transition: background .15s; flex: none; }
 .knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s; }
 .toggle.on .track { background: var(--accent); }
 .toggle.on .knob { transform: translateX(24px); }
@@ -308,7 +309,7 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
 .preview { min-width: 0; overflow-y: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 10px; }
 .pinfo { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .badge { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 10px; background: #eef0f3; }
-.b-national { color: #1c47b8; } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
+.b-national { color: var(--accent-hover); } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
 
 .action {
   display: flex; align-items: center; gap: 16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));

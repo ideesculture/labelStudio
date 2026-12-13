@@ -3,10 +3,10 @@
 import { reactive } from 'vue'
 
 export const DEMO_GROUPS = []
-export const demoField = (key) => null
+export const demoField = () => null
 export const DEMO_DEFAULT_KEYS = {}
 export const DEMO_CODE_SOURCE = null
-export const describeDemoRecord = (r) => null
+export const describeDemoRecord = () => null
 
 export const DEMO_GROUP = null
 export const DEMO_WORDING = null

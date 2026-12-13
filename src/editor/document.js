@@ -13,6 +13,9 @@ import { loadLibrary, getEntry, saveToLibrary, renameEntry, removeFromLibrary, c
 import { toast } from '../toast.js'
 import { t } from '../lib/i18n.js'
 
+// Delay before the address of an exported file is released (the download has started by then)
+const REVOKE_DELAY_MS = 1000
+
 /**
  * Default template. Demo: fictitious fields. Plugin: fields from the table's catalogue, found in
  * nearly every instance (number, label, related people, location); a field missing from the
@@ -167,12 +170,12 @@ export function exportTemplate() {
   const blob = new Blob([data], { type: 'application/json' })
   const a = document.createElement('a')
   const slug = (state.template.name || 'modele')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()
   a.href = URL.createObjectURL(blob)
   a.download = slug ? t('label-{slug}.json', { slug }) : t('label-template.json')
   a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  setTimeout(() => URL.revokeObjectURL(a.href), REVOKE_DELAY_MS)
   toast(t('Template exported'))
 }
 

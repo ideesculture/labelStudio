@@ -1,6 +1,5 @@
 import { paletteField, fieldLabel } from './fields.js'
 import { demoField, DEMO_CODE_SOURCE, DEMO_DEFAULT_KEYS } from '../data/demo.js'
-import { round } from './units.js'
 import { t } from './i18n.js'
 
 let seq = 0
@@ -107,14 +106,36 @@ export function elementName(el, fields = null) {
   return src
 }
 
+// A number read from a file: a finite number, or a string in plain decimal notation ("12.5", "-3") as a
+// hand-edited file may hold; anything else (missing, NaN, Infinity, "0x10", "1e3", "", other text, null) gives
+// the default value
+const DECIMAL = /^-?\d+(\.\d+)?$/
+const finiteOr = (v, def) => {
+  const n = typeof v === 'string' && DECIMAL.test(v.trim()) ? Number(v) : v
+  return typeof n === 'number' && Number.isFinite(n) ? n : def
+}
+// Copy of obj where every property that is a number in defaults is a finite number
+function withNumbers(obj, defaults) {
+  const out = { ...defaults, ...obj }
+  for (const [k, def] of Object.entries(defaults)) if (typeof def === 'number') out[k] = finiteOr(obj[k], def)
+  return out
+}
+// Sizes (label, element, image) must also be positive: 0 or less gives the default size
+const positiveOr = (v, def) => {
+  const n = finiteOr(v, def)
+  return n > 0 ? n : def
+}
+
 function mergeEl(raw) {
   const el = baseElement(raw.type || 'text')
+  // x and y may be negative or zero (element partly outside the label); width and height are positive
+  const box = { x: finiteOr(raw.x, el.x), y: finiteOr(raw.y, el.y), w: positiveOr(raw.w, el.w), h: positiveOr(raw.h, el.h) }
   return {
-    ...el, ...raw,
+    ...el, ...raw, ...box,
     id: raw.id || el.id,
-    style: { ...DEFAULT_STYLE, ...(raw.style || {}) },
+    style: withNumbers(raw.style || {}, DEFAULT_STYLE),
     code: { ...el.code, ...(raw.code || {}) },
-    shape: { ...DEFAULT_SHAPE, ...(raw.shape || {}) },
+    shape: withNumbers(raw.shape || {}, DEFAULT_SHAPE),
   }
 }
 
@@ -132,7 +153,28 @@ export const isFieldKey = (k) => typeof k === 'string' && FIELD_KEY.test(k)
 /** Key of the demo catalogue (op_*, ct_*, mo_*, lo_*), unknown to any table. */
 export const isDemoKey = (k) => typeof k === 'string' && !!demoField(k) && !isFieldKey(k)
 
-// Fills missing properties so older or hand-edited JSON files stay usable.
+// Embedded image: its pixel size, optional, is kept only when it is a positive number
+function imageFrom(raw) {
+  const image = { ...raw }
+  for (const k of ['width', 'height']) {
+    if (!(k in image)) continue
+    const n = positiveOr(image[k], null)
+    if (n === null) delete image[k]
+    else image[k] = n
+  }
+  return image
+}
+
+// Label format: numbers checked, width and height positive
+function labelFrom(raw) {
+  const label = withNumbers(raw, DEFAULT_LABEL)
+  label.width = positiveOr(raw.width, DEFAULT_LABEL.width)
+  label.height = positiveOr(raw.height, DEFAULT_LABEL.height)
+  return label
+}
+
+// Fills missing properties so older or hand-edited JSON files stay usable: the numbers of the label, the sheet
+// and the elements (position, size, style, stroke) are finite, otherwise replaced by their default value.
 // Reads version 1 (mock-up) and version 2 (CONTRAT.md § d); the returned object keeps, for the interface,
 // id (library) and scope (tab: national, region, personal, file), plus the version 2 properties.
 /**
@@ -170,15 +212,15 @@ export function normalizeTemplate(raw) {
     table: raw.table || '',
     types: Array.isArray(raw.types) ? raw.types.filter((x) => typeof x === 'string') : [],
     fields,
-    label: { ...DEFAULT_LABEL, ...raw.label },
+    label: labelFrom(raw.label),
     elements,
     // Embedded JPEG images (logos…), referenced by image elements through imageId
-    images: Array.isArray(raw.images) ? raw.images.filter((i) => i && i.id && i.src) : [],
+    images: Array.isArray(raw.images) ? raw.images.filter((i) => i && i.id && i.src).map(imageFrom) : [],
     sheet: {
-      ...DEFAULT_SHEET, ...s,
-      custom: { ...DEFAULT_SHEET.custom, ...(s.custom || {}) },
-      margins: { ...DEFAULT_SHEET.margins, ...(s.margins || {}) },
-      gap: { ...DEFAULT_SHEET.gap, ...(s.gap || {}) },
+      ...withNumbers(s, DEFAULT_SHEET),
+      custom: withNumbers(s.custom || {}, DEFAULT_SHEET.custom),
+      margins: withNumbers(s.margins || {}, DEFAULT_SHEET.margins),
+      gap: withNumbers(s.gap || {}, DEFAULT_SHEET.gap),
     },
     origin: raw.origin || null,
   }
@@ -263,8 +305,4 @@ export function createDefaultTemplate({ table = 'ca_objects', keys = DEMO_DEFAUL
     elements: els,
     sheet: JSON.parse(JSON.stringify(DEFAULT_SHEET)),
   })
-}
-
-export const roundRect = (el) => {
-  el.x = round(el.x); el.y = round(el.y); el.w = round(el.w); el.h = round(el.h)
 }

@@ -10,10 +10,10 @@ import { t, intlLocale } from '../lib/i18n'
 import Icon from './Icon.vue'
 
 // Start-up state of the plugin (refreshed here by Status), or the simulated state of the demo
-const B = computed(() => (apiMode ? boot : DEMO_STATUS))
-const schema = computed(() => B.value.schema || {})
-const engine = computed(() => B.value.engine || {})
-const canConfigure = computed(() => !!(B.value.rights || {}).configure)
+const startState = computed(() => (apiMode ? boot : DEMO_STATUS))
+const schema = computed(() => startState.value.schema || {})
+const engine = computed(() => startState.value.engine || {})
+const canConfigure = computed(() => !!(startState.value.rights || {}).configure)
 const needsInstall = computed(() => ['absent', 'error', 'outdated'].includes(schema.value.state))
 const busy = ref('')
 const message = ref('')
@@ -84,7 +84,8 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
             </button>
           </template>
           <template v-else>
-            <p>{{ t('Schema version:') }} <strong>{{ schema.version }}</strong><span v-if="schema.state === 'newer'">{{ ' ' + t('(newer than plugin {version}: template editing disabled)', { version: B.pluginVersion }) }}</span>.</p>
+            <p>{{ t('Schema version:') }} <strong>{{ schema.version }}</strong><span
+              v-if="schema.state === 'newer'">{{ ' ' + t('(newer than plugin {version}: template editing disabled)', { version: startState.pluginVersion }) }}</span>.</p>
             <table v-if="(schema.history || []).length" class="hist">
               <tr><th>{{ t('No.') }}</th><th>{{ t('Migration') }}</th><th>{{ t('Applied on') }}</th><th>{{ t('By') }}</th></tr>
               <tr v-for="h in schema.history" :key="h.version"><td>{{ String(h.version).padStart(3, '0') }}</td><td>{{ h.name }}</td><td>{{ fmtDate(h.appliedOn) }}</td><td>{{ h.appliedBy }}</td></tr>
@@ -97,7 +98,8 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
           <dl class="kv">
             <dt>{{ t('State') }}</dt><dd :class="engine.state === 'ok' ? 'ok' : 'ko'">{{ STATE[engine.state] || engine.state }}</dd>
             <dt>{{ t('Program') }}</dt><dd>{{ engine.path || '—' }}<span v-if="engine.source"> ({{ SOURCE[engine.source] }})</span></dd>
-            <dt>{{ t('Version') }}</dt><dd>{{ engine.version || '—' }}<span v-if="engine.patchedQt === true">{{ ' ' + t('with patched Qt') }}</span><span v-else-if="engine.patchedQt === false">{{ ' ' + t('without patched Qt') }}</span></dd>
+            <dt>{{ t('Version') }}</dt><dd>{{ engine.version || '—' }}<span v-if="engine.patchedQt === true">{{ ' ' + t('with patched Qt') }}</span><span
+              v-else-if="engine.patchedQt === false">{{ ' ' + t('without patched Qt') }}</span></dd>
             <dt v-if="engine.reason">{{ t('Reason') }}</dt><dd v-if="engine.reason">{{ engine.reason }}</dd>
           </dl>
           <template v-if="engine.state !== 'ok'">

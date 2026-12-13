@@ -73,6 +73,14 @@ function info(tpl) {
   }
 }
 
+// Badge of a card: the group name when the user belongs to several groups, otherwise the badge of the scope
+const badgeOf = (e) => (e.scope === 'region' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge)
+// Line under the preview of a template read from a file
+function fileInfo(tpl) {
+  const { size, paper, per } = info(tpl)
+  return tn('{size} · {paper} · {per} per sheet · {n} element', '{size} · {paper} · {per} per sheet · {n} elements', tpl.elements.length, { size, paper, per })
+}
+
 /* ---------- Card actions ---------- */
 const renaming = ref(null)
 function startRename(e) { renaming.value = { id: e.id, name: e.name } }
@@ -166,7 +174,7 @@ async function saveFile() {
               @click="emit('pick', e.template)" @keydown.enter="emit('pick', e.template)">
               <div class="preview"><TemplateThumb :template="e.template" :record="record" :max-w="236" :max-h="128" /></div>
               <div class="meta">
-                <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ e.scope === 'region' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge }}</span></div>
+                <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ badgeOf(e) }}</span></div>
                 <div class="sub">{{ t('{size} · {paper} · {per} per sheet', { size: info(e.template).size, paper: info(e.template).paper, per: info(e.template).per }) }}</div>
               </div>
               <div class="actions" @click.stop>
@@ -210,7 +218,7 @@ async function saveFile() {
           <div class="finfo">
             <span class="badge b-file">{{ t('File') }}</span>
             <div class="fname">{{ fileTpl.name }}</div>
-            <div class="sub">{{ tn('{size} · {paper} · {per} per sheet · {n} element', '{size} · {paper} · {per} per sheet · {n} elements', fileTpl.elements.length, { size: info(fileTpl).size, paper: info(fileTpl).paper, per: info(fileTpl).per }) }}</div>
+            <div class="sub">{{ fileInfo(fileTpl) }}</div>
             <div class="fbtns">
               <button class="btn primary" @click="emit('pick', fileTpl)"><Icon name="check" :size="15" />{{ t('{action} this template', { action: pickLabel }) }}</button>
               <button class="btn" @click="saveFile"><Icon name="save" :size="15" />{{ t('Save to My templates') }}</button>
@@ -273,7 +281,7 @@ async function saveFile() {
 .nrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .nrow .name { flex: 1; min-width: 0; }
 .badge { flex: none; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #eef0f3; color: var(--text-2); }
-.b-national { color: #1c47b8; }
+.b-national { color: var(--accent-hover); }
 .b-region { color: #8a4b00; }
 .b-personal { color: #2f6b3a; }
 .b-file { color: #6b3fa0; align-self: flex-start; }

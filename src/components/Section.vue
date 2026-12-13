@@ -1,7 +1,7 @@
 <script setup>
 import { ref, useId } from 'vue'
 import Icon from './Icon.vue'
-const props = defineProps({ title: String, collapsed: Boolean })
+const props = defineProps({ title: { type: String, default: undefined }, collapsed: Boolean })
 const open = ref(!props.collapsed)
 const bodyId = useId()
 </script>

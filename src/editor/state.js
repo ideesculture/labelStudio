@@ -14,7 +14,7 @@ export const state = reactive({
     sheetZoom: 0.5,
     grid: { show: true, snap: true, step: 1 },
     smartGuides: true,
-    // Properties panel always starts collapsed; it is reopened on demand
+    // Properties panel always starts collapsed (not kept between sessions); it is reopened on demand
     panelOpen: false,
     panelTab: 'label',
     record: 0,
@@ -22,7 +22,6 @@ export const state = reactive({
     cursor: null,
     spaceDown: false,
     printing: false,
-    savedAt: null,
   },
 })
 
@@ -40,10 +39,10 @@ export function initUiPrefs() {
   ui.grid = { ...ui.grid, ...(saved.grid || {}) }
   ui.smartGuides = saved.smartGuides ?? true
   watch(
-    () => [ui.view, ui.mode, ui.grid, ui.smartGuides, ui.panelOpen],
+    () => [ui.view, ui.mode, ui.grid, ui.smartGuides],
     () => {
-      const { view, mode, grid, smartGuides, panelOpen } = ui
-      localStorage.setItem(LS_UI, JSON.stringify({ view, mode, grid, smartGuides, panelOpen }))
+      const { view, mode, grid, smartGuides } = ui
+      localStorage.setItem(LS_UI, JSON.stringify({ view, mode, grid, smartGuides }))
     },
     { deep: true },
   )

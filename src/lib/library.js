@@ -93,8 +93,6 @@ const rights = () => (apiMode ? boot.rights || {} : { editTemplates: true, manag
 export const canWrite = (scope) => (scope === 'personal' ? !!rights().editTemplates
   : scope === 'region' ? !!rights().manageShared && spaces.hasGroup
   : scope === 'national' ? !!rights().manageShared : false)
-/** Right to open the editor (D1): edit one's own templates or manage shared templates. */
-export const canEdit = () => !!(rights().editTemplates || rights().manageShared)
 
 // Library entry built from a TemplateRecord of the API
 function entryFromRecord(rec) {

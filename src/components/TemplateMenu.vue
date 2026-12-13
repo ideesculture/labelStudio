@@ -21,8 +21,8 @@ const dialog = ref(null) // 'save' | 'saveas' | 'rename' | 'open'
 const renameText = ref('')
 const fileInput = ref(null)
 
-const T = computed(() => state.template)
-const scopeInfo = computed(() => (T.value.scope ? SCOPES[T.value.scope] : null))
+const tpl = computed(() => state.template)
+const scopeInfo = computed(() => (tpl.value.scope ? SCOPES[tpl.value.scope] : null))
 const writable = computed(() => canSaveInPlace.value)
 
 // Menu closed; the focus goes back to its button when it was in the menu (an item chosen, Escape), so that a
@@ -100,7 +100,7 @@ async function doSave({ name, scope, groupId }) {
     reportError(err, t('The template could not be saved.'), 'TemplateMenu.saveAs')
   }
 }
-function renameDialog() { close(); renameText.value = T.value.name; dialog.value = 'rename' }
+function renameDialog() { close(); renameText.value = tpl.value.name; dialog.value = 'rename' }
 async function doRename() {
   const n = renameText.value.trim()
   if (!n) return
@@ -115,20 +115,20 @@ async function doRename() {
 }
 async function duplicate() {
   close()
-  const copy = JSON.parse(JSON.stringify(T.value))
+  const copy = JSON.parse(JSON.stringify(tpl.value))
   copy.id = null
   copy.scope = null
-  copy.name = uniqueName(t('{name} (copy)', { name: T.value.name }))
+  copy.name = uniqueName(t('{name} (copy)', { name: tpl.value.name }))
   openTemplate(copy, { asNew: true })
   dialog.value = 'saveas'
 }
 async function remove() {
   close()
-  if (!T.value.id || !canWrite(T.value.scope)) return
-  if (!confirm(t('Permanently delete the template “{name}”?', { name: T.value.name }))) return
+  if (!tpl.value.id || !canWrite(tpl.value.scope)) return
+  if (!confirm(t('Permanently delete the template “{name}”?', { name: tpl.value.name }))) return
   try {
     // the open template is detached from the library by the store
-    await removeInLibrary(T.value.id)
+    await removeInLibrary(tpl.value.id)
   } catch (err) {
     reportError(err, t('The template could not be deleted.'), 'TemplateMenu.remove')
     return
@@ -136,11 +136,11 @@ async function remove() {
   toast(t('Template deleted from the library (it stays open, unsaved)'))
 }
 function openDialog() { close(); dialog.value = 'open' }
-function onPick(tpl) {
+function onPick(picked) {
   if (!confirmDiscard()) return
-  openTemplate(tpl, { asNew: tpl.scope === 'file' })
+  openTemplate(picked, { asNew: picked.scope === 'file' })
   dialog.value = null
-  toast(t('Template “{name}” opened', { name: tpl.name }))
+  toast(t('Template “{name}” opened', { name: picked.name }))
 }
 async function onNew() {
   close()
@@ -157,8 +157,8 @@ async function onFile(e) {
   e.target.value = ''
   if (!f) return
   try {
-    const tpl = await readTemplateFile(f)
-    if (confirmDiscard()) importTemplate(tpl)
+    const imported = await readTemplateFile(f)
+    if (confirmDiscard()) importTemplate(imported)
   } catch (err) {
     toast(err.message, 'error')
   }
@@ -177,14 +177,14 @@ defineExpose({ onKey })
     <button ref="button" class="tbtn" :class="{ on: open }" :title="t('Template: open, save, rename…')" aria-haspopup="menu"
       :aria-expanded="open" :aria-controls="open ? menuId : null" @click="toggle" @keydown="onButtonKey">
       <Icon name="folder" :size="15" />
-      <span class="tn">{{ T.name }}</span>
-      <span v-if="scopeInfo" class="sb" :class="'b-' + T.scope">{{ scopeInfo.badge }}</span>
+      <span class="tn">{{ tpl.name }}</span>
+      <span v-if="scopeInfo" class="sb" :class="'b-' + tpl.scope">{{ scopeInfo.badge }}</span>
       <span v-if="dirty" class="dot" role="img" :title="t('Unsaved changes')" :aria-label="t('Unsaved changes')"></span>
       <Icon name="chevronDown" :size="13" />
     </button>
     <div v-if="open" class="menu" tabindex="-1" @keydown="onMenuKey">
       <div :id="menuId" ref="menu" class="items" role="menu" :aria-label="t('Template')"
-          :aria-describedby="T.scope && !writable && T.scope !== 'file' ? menuId + '-note' : null">
+          :aria-describedby="tpl.scope && !writable && tpl.scope !== 'file' ? menuId + '-note' : null">
         <button role="menuitem" tabindex="-1" @click="save"><Icon name="save" :size="15" />{{ t('Save') }}<span class="k">Ctrl S</span></button>
         <button role="menuitem" tabindex="-1" @click="saveAsDialog"><Icon name="copy" :size="15" />{{ t('Save as…') }}<span class="k">{{ t('Shift Ctrl S') }}</span></button>
         <button role="menuitem" tabindex="-1" @click="renameDialog"><Icon name="edit" :size="15" />{{ t('Rename…') }}</button>
@@ -197,18 +197,18 @@ defineExpose({ onKey })
         <button role="menuitem" tabindex="-1" @click="close(); fileInput.click()"><Icon name="upload" :size="15" />{{ t('Load a JSON file…') }}</button>
         <button role="menuitem" tabindex="-1" @click="close(); exportTemplate()"><Icon name="download" :size="15" />{{ t('Export as a JSON file') }}</button>
       </div>
-      <p v-if="T.scope && !writable && T.scope !== 'file'" :id="menuId + '-note'" class="mnote">
+      <p v-if="tpl.scope && !writable && tpl.scope !== 'file'" :id="menuId + '-note'" class="mnote">
         {{ t('Read-only shared template: “Save” will create a copy in your templates.') }}
       </p>
     </div>
     <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onFile" />
 
-    <SaveDialog v-if="dialog === 'save' || dialog === 'saveas'" :name="dialog === 'save' && !T.id ? T.name : (T.scope && !writable ? uniqueName(T.name) : T.name)"
+    <SaveDialog v-if="dialog === 'save' || dialog === 'saveas'" :name="dialog === 'save' && !tpl.id ? tpl.name : (tpl.scope && !writable ? uniqueName(tpl.name) : tpl.name)"
       :title="dialog === 'save' ? t('Save template') : t('Save as…')" @save="doSave" @close="dialog = null" />
 
     <Modal v-if="dialog === 'rename'" :title="t('Rename template')" @close="dialog = null">
       <input v-model="renameText" class="input" style="height:34px;font-size:13px" :aria-label="t('Template name')" autofocus @keydown.enter="doRename" />
-      <p v-if="T.scope && !writable" class="hint" style="margin-top:8px">{{ t('This shared template cannot be edited: the new name will apply to your copy when you save.') }}</p>
+      <p v-if="tpl.scope && !writable" class="hint" style="margin-top:8px">{{ t('This shared template cannot be edited: the new name will apply to your copy when you save.') }}</p>
       <template #footer>
         <button class="btn ghost" @click="dialog = null">{{ t('Cancel') }}</button>
         <button class="btn primary" @click="doRename">{{ t('Rename') }}</button>
@@ -216,7 +216,7 @@ defineExpose({ onKey })
     </Modal>
 
     <Modal v-if="dialog === 'open'" :title="t('Open a template')" wide @close="dialog = null">
-      <TemplatePicker :record="records[0]" :selected-id="T.id" :pick-label="t('Open')" @pick="onPick" @create="onNew" />
+      <TemplatePicker :record="records[0]" :selected-id="tpl.id" :pick-label="t('Open')" @pick="onPick" @create="onNew" />
     </Modal>
   </div>
 </template>
@@ -230,7 +230,7 @@ defineExpose({ onKey })
 .tbtn:hover, .tbtn.on { border-color: var(--border-strong); background: var(--panel); }
 .tn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sb { flex: none; font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 8px; background: #eef0f3; color: var(--text-2); }
-.b-national { color: #1c47b8; } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
+.b-national { color: var(--accent-hover); } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e08a00; }
 .menu {
   position: absolute; left: 0; top: 34px; z-index: 150; width: 290px; padding: 6px; display: flex; flex-direction: column;

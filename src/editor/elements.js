@@ -9,7 +9,7 @@ import { round, clamp } from '../lib/units.js'
 import { t } from '../lib/i18n.js'
 
 export function addField(key, cx, cy) {
-  const L = state.template.label
+  const label = state.template.label
   const el = elementFromField(key)
   if (apiMode) {
     // Codes: record number by default; catalogue field: its definition is copied into the template (D4)
@@ -20,11 +20,11 @@ export function addField(key, cx, cy) {
       if (def) state.template.fields[el.source] = def
     }
   }
-  el.w = Math.min(el.w, Math.max(1, L.width - 2 * L.safety))
-  el.h = Math.min(el.h, Math.max(0.5, L.height - 2 * L.safety))
+  el.w = Math.min(el.w, Math.max(1, label.width - 2 * label.safety))
+  el.h = Math.min(el.h, Math.max(0.5, label.height - 2 * label.safety))
   if (el.type === 'qr') el.w = el.h = Math.min(el.w, el.h)
-  const px = cx ?? L.width / 2
-  const py = cy ?? L.height / 2
+  const px = cx ?? label.width / 2
+  const py = cy ?? label.height / 2
   let x = px - el.w / 2
   let y = py - el.h / 2
   if (state.ui.grid.snap) {
@@ -32,8 +32,8 @@ export function addField(key, cx, cy) {
     x = Math.round(x / s) * s
     y = Math.round(y / s) * s
   }
-  el.x = round(clamp(x, 0, Math.max(0, L.width - el.w)))
-  el.y = round(clamp(y, 0, Math.max(0, L.height - el.h)))
+  el.x = round(clamp(x, 0, Math.max(0, label.width - el.w)))
+  el.y = round(clamp(y, 0, Math.max(0, label.height - el.h)))
   state.template.elements.push(el)
   state.ui.selected = [el.id]
   state.ui.panelTab = 'element'
@@ -65,20 +65,20 @@ export function imageById(id) {
 export function addImage(id, cx, cy) {
   const img = imageById(id)
   if (!img) return null
-  const L = state.template.label
+  const label = state.template.label
   const el = baseElement('image')
-  const maxW = Math.max(1, L.width - 2 * L.safety)
-  const maxH = Math.max(1, L.height - 2 * L.safety)
+  const maxW = Math.max(1, label.width - 2 * label.safety)
+  const maxH = Math.max(1, label.height - 2 * label.safety)
   const ratio = img.width && img.height ? img.width / img.height : 1
   let w = Math.min(25, maxW)
   let h = w / ratio
   if (h > maxH) { h = maxH; w = h * ratio }
   Object.assign(el, { imageId: id, fileName: img.name, fit: 'contain', w: round(w), h: round(h) })
   el.style.padding = 0
-  const px = cx ?? L.width / 2
-  const py = cy ?? L.height / 2
-  el.x = round(clamp(px - w / 2, 0, Math.max(0, L.width - w)))
-  el.y = round(clamp(py - h / 2, 0, Math.max(0, L.height - h)))
+  const px = cx ?? label.width / 2
+  const py = cy ?? label.height / 2
+  el.x = round(clamp(px - w / 2, 0, Math.max(0, label.width - w)))
+  el.y = round(clamp(py - h / 2, 0, Math.max(0, label.height - h)))
   state.template.elements.push(el)
   state.ui.selected = [el.id]
   return el
@@ -138,8 +138,8 @@ export function nudge(dx, dy) {
 export function align(mode) {
   const els = selectedEls.value.filter((e) => !e.locked)
   if (!els.length) return
-  const L = state.template.label
-  const box = els.length > 1 ? bbox(els) : { x: 0, y: 0, w: L.width, h: L.height }
+  const label = state.template.label
+  const box = els.length > 1 ? bbox(els) : { x: 0, y: 0, w: label.width, h: label.height }
   for (const e of els) {
     if (mode === 'left') e.x = box.x
     if (mode === 'hcenter') e.x = box.x + (box.w - e.w) / 2
@@ -198,7 +198,7 @@ export function moveElement(from, to) {
 }
 
 export function setLabelSize(w, h) {
-  const L = state.template.label
-  L.width = round(w)
-  L.height = round(h)
+  const label = state.template.label
+  label.width = round(w)
+  label.height = round(h)
 }

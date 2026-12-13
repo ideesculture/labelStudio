@@ -51,7 +51,8 @@ const FIT = [
       <Segmented v-if="el.type === 'text'" v-model="st.valign" :options="V_ALIGN" icon-only />
     </div>
     <div class="row">
-      <button class="icon-btn" :class="{ on: st.italic }" :title="t('Italic')" :aria-label="t('Italic')" :aria-pressed="!!st.italic" @click="st.italic = !st.italic"><Icon name="italic" :size="15" /></button>
+      <button class="icon-btn" :class="{ on: st.italic }" :title="t('Italic')" :aria-label="t('Italic')"
+        :aria-pressed="!!st.italic" @click="st.italic = !st.italic"><Icon name="italic" :size="15" /></button>
       <button v-if="el.type === 'text'" class="icon-btn" :class="{ on: st.uppercase }" :title="t('Uppercase')" :aria-label="t('Uppercase')"
         :aria-pressed="!!st.uppercase" @click="st.uppercase = !st.uppercase"><Icon name="caseUpper" :size="15" /></button>
       <div class="grow"><ColorField v-model="st.color" :label="t('Text colour')" /></div>

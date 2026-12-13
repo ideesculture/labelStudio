@@ -1,6 +1,8 @@
 <script>
 // Identical labels (sheets, copies, thumbnails) share one rendering: the node is cloned
 const cache = new Map()
+// Renderings kept in the cache (the oldest one goes first)
+const CACHE_SIZE = 300
 </script>
 
 <script setup>
@@ -8,7 +10,7 @@ const cache = new Map()
 // reactivity, then mounted in the box. The editor handles are laid on top (LabelCanvas).
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { lsp, fontsEpoch, initFonts } from '../lib/engine'
-import { fieldLabel, todayFr } from '../lib/fields'
+import { fieldLabel, todayText } from '../lib/fields'
 
 const props = defineProps({
   label: { type: Object, required: true },
@@ -36,7 +38,7 @@ function build() {
   const fields = props.fields
   return lsp().renderLabel(template, props.record, {
     mode: props.mode === 'fields' ? 'fields' : 'filled',
-    today: todayFr(),
+    today: todayText(),
     cut: props.cut,
     editor: true,
     fieldLabel: (src) => (fields && fields[src] && fields[src].label) || fieldLabel(src),
@@ -48,7 +50,7 @@ function nodeFor(k) {
   if (!n) {
     n = build()
     cache.set(k, n)
-    if (cache.size > 300) cache.delete(cache.keys().next().value)
+    if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value)
   }
   return n.cloneNode(true)
 }
@@ -62,10 +64,11 @@ function paint() {
   const n = nodeFor(key.value)
   host.value.replaceChildren(n)
 }
-// First render is immediate; afterwards at most one render every 100 ms (moves in the editor)
+// First render is immediate; afterwards at most one render every REPAINT_INTERVAL ms (moves in the editor)
+const REPAINT_INTERVAL = 100
 function schedule() {
   if (timer) return
-  const wait = Math.max(0, 100 - (Date.now() - last))
+  const wait = Math.max(0, REPAINT_INTERVAL - (Date.now() - last))
   if (wait === 0) paint()
   else timer = setTimeout(paint, wait)
 }

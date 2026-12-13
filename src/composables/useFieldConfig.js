@@ -104,7 +104,7 @@ export function useFieldConfig(fg, initialTable) {
       type.value = ''
     }
     loadFields()
-    if (route.templateId !== table.value) history.replaceState(null, '', `${location.pathname}${location.search}#/configuration/${table.value}`)
+    if (route.table !== table.value) history.replaceState(null, '', `${location.pathname}${location.search}#/configuration/${table.value}`)
   })
 
   async function save() {

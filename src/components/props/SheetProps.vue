@@ -13,12 +13,12 @@ import Check from '../Check.vue'
 import Section from '../Section.vue'
 import { t, tn } from '../../lib/i18n'
 
-const S = computed(() => state.template.sheet)
-const L = computed(() => state.template.label)
-const layout = computed(() => computeLayout(S.value, L.value))
-const pages = computed(() => paginate(layout.value, S.value, records))
+const sheet = computed(() => state.template.sheet)
+const label = computed(() => state.template.label)
+const layout = computed(() => computeLayout(sheet.value, label.value))
+const pages = computed(() => paginate(layout.value, sheet.value, records))
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
-const ids = computed(() => selectedRecordIds(S.value, records))
+const ids = computed(() => selectedRecordIds(sheet.value, records))
 // Demo records: identifier and summary of their fields
 const demoLines = computed(() => records.map(describeDemoRecord))
 
@@ -33,24 +33,24 @@ const FILL = [
 ]
 
 function setForce(v) {
-  if (v) { S.value.cols = Math.max(1, layout.value.cols); S.value.rows = Math.max(1, layout.value.rows) }
-  S.value.force = v
+  if (v) { sheet.value.cols = Math.max(1, layout.value.cols); sheet.value.rows = Math.max(1, layout.value.rows) }
+  sheet.value.force = v
 }
 function centerOnPage() {
-  const P = layout.value.paper
-  const m = S.value.margins
+  const paper = layout.value.paper
+  const m = sheet.value.margins
   const cw = layout.value.usedW
   const ch = layout.value.usedH
-  m.left = m.right = round(Math.max(0, (P.w - cw) / 2))
-  m.top = m.bottom = round(Math.max(0, (P.h - ch) / 2))
+  m.left = m.right = round(Math.max(0, (paper.w - cw) / 2))
+  m.top = m.bottom = round(Math.max(0, (paper.h - ch) / 2))
 }
 function toggleRec(i) {
   const cur = new Set(ids.value)
   if (cur.has(i)) cur.delete(i); else cur.add(i)
   const arr = records.map((_, k) => k).filter((k) => cur.has(k))
-  S.value.records = arr.length === records.length ? null : arr
+  sheet.value.records = arr.length === records.length ? null : arr
 }
-function setAll(on) { S.value.records = on ? null : [] }
+function setAll(on) { sheet.value.records = on ? null : [] }
 
 const overflowText = computed(() => {
   if (layout.value.outsidePaper) return t('Some labels fall outside the paper (in red in the preview).')
@@ -59,7 +59,7 @@ const overflowText = computed(() => {
 })
 const footprint = computed(() => {
   const vars = { w: fmt(layout.value.usedW, 1), h: fmt(layout.value.usedH, 1), aw: fmt(layout.value.availW, 1), ah: fmt(layout.value.availH, 1) }
-  return S.value.force ? t('Footprint {w} × {h} mm of {aw} × {ah} mm usable', vars)
+  return sheet.value.force ? t('Footprint {w} × {h} mm of {aw} × {ah} mm usable', vars)
     : t('Footprint {w} × {h} mm of {aw} × {ah} mm usable · computed automatically', vars)
 })
 const totalsHtml = computed(() => t('{labels} on {sheets}', {
@@ -71,21 +71,21 @@ const totalsHtml = computed(() => t('{labels} on {sheets}', {
 <template>
   <div>
     <Section :title="t('Paper')">
-      <Segmented v-model="S.paper" :options="PAPER_OPTS" stretch />
-      <div v-if="S.paper === 'custom'" class="g2">
-        <NumField v-model="S.custom.w" :label="t('W')" unit="mm" :step="1" :min="20" :max="1000" :title="t('Paper width')" />
-        <NumField v-model="S.custom.h" :label="t('H')" unit="mm" :step="1" :min="20" :max="1000" :title="t('Paper height')" />
+      <Segmented v-model="sheet.paper" :options="PAPER_OPTS" stretch />
+      <div v-if="sheet.paper === 'custom'" class="g2">
+        <NumField v-model="sheet.custom.w" :label="t('W')" unit="mm" :step="1" :min="20" :max="1000" :title="t('Paper width')" />
+        <NumField v-model="sheet.custom.h" :label="t('H')" unit="mm" :step="1" :min="20" :max="1000" :title="t('Paper height')" />
       </div>
-      <Segmented v-model="S.orientation" :options="ORIENT" stretch />
-      <Check v-model="S.allowPaperChange" :title="t('The “Print labels” screen will then offer A5, A4 or A3')">{{ t('Allow choosing the paper when printing') }}</Check>
+      <Segmented v-model="sheet.orientation" :options="ORIENT" stretch />
+      <Check v-model="sheet.allowPaperChange" :title="t('The “Print labels” screen will then offer A5, A4 or A3')">{{ t('Allow choosing the paper when printing') }}</Check>
     </Section>
 
     <Section :title="t('Sheet margins')">
       <div class="g2">
-        <NumField v-model="S.margins.top" :label="t('Top')" unit="mm" :step="0.5" :min="0" />
-        <NumField v-model="S.margins.bottom" :label="t('Bottom')" unit="mm" :step="0.5" :min="0" />
-        <NumField v-model="S.margins.left" :label="t('Left')" unit="mm" :step="0.5" :min="0" />
-        <NumField v-model="S.margins.right" :label="t('Right')" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="sheet.margins.top" :label="t('Top')" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="sheet.margins.bottom" :label="t('Bottom')" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="sheet.margins.left" :label="t('Left')" unit="mm" :step="0.5" :min="0" />
+        <NumField v-model="sheet.margins.right" :label="t('Right')" unit="mm" :step="0.5" :min="0" />
       </div>
       <button class="btn ghost small" :title="t('Even out the margins to centre the grid of labels')" @click="centerOnPage">
         <Icon name="center" :size="14" /> {{ t('Centre the grid on the page') }}
@@ -94,18 +94,18 @@ const totalsHtml = computed(() => t('{labels} on {sheets}', {
 
     <Section :title="t('Spacing')">
       <div class="g2">
-        <NumField v-model="S.gap.h" :label="t('Horiz.')" unit="mm" :step="0.5" :min="0" :title="t('Space between columns')" />
-        <NumField v-model="S.gap.v" :label="t('Vert.')" unit="mm" :step="0.5" :min="0" :title="t('Space between rows')" />
+        <NumField v-model="sheet.gap.h" :label="t('Horiz.')" unit="mm" :step="0.5" :min="0" :title="t('Space between columns')" />
+        <NumField v-model="sheet.gap.v" :label="t('Vert.')" unit="mm" :step="0.5" :min="0" :title="t('Space between rows')" />
       </div>
     </Section>
 
     <Section :title="t('Grid')">
-      <Check :model-value="S.force" @update:model-value="setForce">{{ t('Force the number of columns and rows') }}</Check>
+      <Check :model-value="sheet.force" @update:model-value="setForce">{{ t('Force the number of columns and rows') }}</Check>
       <div class="g2">
-        <NumField :model-value="S.force ? S.cols : layout.autoCols" :label="t('Cols')" :step="1" :min="1" :max="50" :decimals="0"
-          :disabled="!S.force" @update:model-value="S.cols = $event" />
-        <NumField :model-value="S.force ? S.rows : layout.autoRows" :label="t('Rows')" :step="1" :min="1" :max="100" :decimals="0"
-          :disabled="!S.force" @update:model-value="S.rows = $event" />
+        <NumField :model-value="sheet.force ? sheet.cols : layout.autoCols" :label="t('Cols')" :step="1" :min="1" :max="50" :decimals="0"
+          :disabled="!sheet.force" @update:model-value="sheet.cols = $event" />
+        <NumField :model-value="sheet.force ? sheet.rows : layout.autoRows" :label="t('Rows')" :step="1" :min="1" :max="100" :decimals="0"
+          :disabled="!sheet.force" @update:model-value="sheet.rows = $event" />
       </div>
       <div class="summary">
         <div class="big">{{ layout.cols }} × {{ layout.rows }} <span>{{ t('= {n} labels per sheet', { n: layout.perPage }) }}</span></div>
@@ -121,12 +121,12 @@ const totalsHtml = computed(() => t('{labels} on {sheets}', {
     </Section>
 
     <Section :title="t('Fill order')">
-      <Segmented v-model="S.fill" :options="FILL" stretch />
+      <Segmented v-model="sheet.fill" :options="FILL" stretch />
       <div class="g2">
-        <NumField v-model="S.copies" :label="t('Copies')" :step="1" :min="1" :max="999" :decimals="0"
-          :disabled="S.fill === 'page'" :title="t('Number of labels per record')" />
-        <NumField :model-value="S.start + 1" :label="t('1st cell')" :step="1" :min="1" :max="Math.max(1, layout.perPage)" :decimals="0"
-          :title="t('First free cell on a partly used sheet')" @update:model-value="S.start = $event - 1" />
+        <NumField v-model="sheet.copies" :label="t('Copies')" :step="1" :min="1" :max="999" :decimals="0"
+          :disabled="sheet.fill === 'page'" :title="t('Number of labels per record')" />
+        <NumField :model-value="sheet.start + 1" :label="t('1st cell')" :step="1" :min="1" :max="Math.max(1, layout.perPage)" :decimals="0"
+          :title="t('First free cell on a partly used sheet')" @update:model-value="sheet.start = $event - 1" />
       </div>
       <p class="hint">{{ t('Partly used sheet: enter the first free cell, or click a cell in the preview of sheet 1. The cells before it are left blank.') }}</p>
     </Section>

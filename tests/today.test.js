@@ -1,11 +1,11 @@
-// Printed date of the day (lib/fields.js todayFr): format of the dateFormat setting of the plugin, as in the
+// Printed date of the day (lib/fields.js todayText): format of the dateFormat setting of the plugin, as in the
 // PDF produced by the server; day/month/year by default, whatever the language and region of the interface.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 async function todayWith(boot) {
   window.LABELSTUDIO_BOOT = boot
   vi.resetModules()
-  return (await import('../src/lib/fields.js')).todayFr()
+  return (await import('../src/lib/fields.js')).todayText()
 }
 
 beforeEach(() => {
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.resetModules()
 })
 
-describe('todayFr', () => {
+describe('todayText', () => {
   it('gives day/month/year in French, American and British English', async () => {
     for (const locale of ['fr_FR', 'en_US', 'en_GB']) expect(await todayWith({ locale })).toBe('03/12/2026')
   })

@@ -38,13 +38,13 @@ export function formatDate(date, format) {
 }
 
 /** Today's date as printed on the labels. */
-export function todayFr() {
+export function todayText() {
   return formatDate(new Date(), boot?.settings?.dateFormat || DEFAULT_DATE_FORMAT)
 }
 
 // Sample value of a field for a given record (used by the palette and the renderer)
 export function sampleValue(key, record) {
-  if (key === 'today') return todayFr()
+  if (key === 'today') return todayText()
   if (key === 'free') return t('Entered text')
   return record?.[key] ?? ''
 }

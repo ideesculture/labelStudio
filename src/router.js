@@ -8,7 +8,9 @@ import { apiMode, boot } from './lib/api.js'
 import { selection } from './lib/selection.js'
 import { t } from './lib/i18n.js'
 
-export const route = reactive({ name: 'editor', templateId: null })
+// Parameter of the address, by screen: templateId for #/imprimer/<id> (or “fichier”) and #/editeur/<id>, table for
+// #/configuration/<table>
+export const route = reactive({ name: 'editor', templateId: null, table: null })
 // Demo: simulated origin of the selection (?from=set|search), read by initRouter
 export const ctx = reactive({ from: 'set', fromUrl: false })
 
@@ -25,22 +27,22 @@ export const status = reactive({
 })
 /** Template editing allowed: right granted (D1), not on a tablet, and database not newer than the code. */
 export const editAllowed = () => !device.tablet && status.schema !== 'newer' && !!(status.rights.editTemplates || status.rights.manageShared)
-/** Printing and editing features: schema up to date and PDF engine in working order (§ b.3, EngineState). */
-export const appUsable = () => (status.schema === 'ok' || status.schema === 'newer') && status.engine === 'ok'
 
 function redirect(name, why) {
   route.name = name
   route.templateId = null
+  route.table = null
   history.replaceState(null, '', `${location.pathname}${location.search}#/${PATHS[name]}`)
   if (why) setTimeout(() => toast(why), 0)
 }
 
 function parse() {
   const h = location.hash.replace(/^#\/?/, '')
-  const [path, id] = h.split('/')
+  const [path, param] = h.split('/')
   const def = apiMode ? (boot.route && NAMES[boot.route]) || 'print' : ctx.fromUrl || device.tablet ? 'print' : 'editor'
   route.name = NAMES[path] || def
-  route.templateId = id || null
+  route.templateId = route.name === 'config' ? null : param || null
+  route.table = route.name === 'config' ? param || null : null
   // Schema absent, incomplete or outdated: everything leads to the installation screen
   if (['absent', 'error', 'outdated'].includes(status.schema) || (route.name !== 'install' && route.name !== 'config' && status.engine !== 'ok')) {
     if (route.name !== 'install') redirect('install')
@@ -63,8 +65,9 @@ export function initRouter() {
   return () => window.removeEventListener('hashchange', parse)
 }
 
-export function go(name, templateId = null) {
-  const target = '#/' + (PATHS[name] || 'imprimer') + (templateId ? '/' + templateId : '')
+/** Goes to a screen; param: template id (print, editor) or table (configuration). */
+export function go(name, param = null) {
+  const target = '#/' + (PATHS[name] || 'imprimer') + (param ? '/' + param : '')
   if (location.hash === target) parse()
   else location.hash = target
 }

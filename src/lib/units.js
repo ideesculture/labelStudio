@@ -2,7 +2,6 @@
 import { intlLocale } from './i18n.js'
 
 export const PX_PER_MM = 3.7795 // CSS px per mm at 100 % zoom (96 dpi)
-export const PT_PER_MM = 2.834645669
 
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 export const round = (v, d = 2) => {
@@ -20,7 +19,6 @@ function numberFormat(d) {
 
 /** Number shown in the interface language (decimal comma in French, point in English), without useless zeros. */
 export const fmt = (v, d = 2) => (v == null || Number.isNaN(v) ? '' : numberFormat(d).format(round(v, d) + 0)) // + 0: no "-0"
-export const fmtMm = (v, d = 1) => `${fmt(v, d)} mm`
 
 /**
  * Number typed by the user, whatever the interface language: comma or point as decimal separator, spaces

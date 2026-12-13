@@ -20,7 +20,7 @@ namespace LabelStudio;
 final class Plugin
 {
 	/** Plugin version (SemVer), distinct from the schema version. */
-	public const VERSION = '1.0.0-rc.15';
+	public const VERSION = '1.0.0-rc.16';
 
 	/** Minimum Providence version. */
 	public const MIN_PROVIDENCE = '2.0';

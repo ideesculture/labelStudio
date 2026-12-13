@@ -54,7 +54,7 @@ async function call(method, action, { query = null, body = null } = {}) {
   let res
   try {
     res = await fetch(url, { method, headers, credentials: 'same-origin', body: body === null ? undefined : JSON.stringify(body) })
-  } catch (e) {
+  } catch {
     throw new ApiError('NETWORK', t('The server is not responding.'), 0)
   }
   const type = res.headers.get('Content-Type') || ''

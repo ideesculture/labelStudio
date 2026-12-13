@@ -54,8 +54,6 @@ export const GROUPS = [
 
 export const FIELDS = GROUPS.flatMap((g) => g.fields.map((f) => ({ kind: 'text', ...f, group: g.id })))
 export const FIELD_MAP = Object.fromEntries(FIELDS.map((f) => [f.key, f]))
-// Fields that carry record data (usable as a source for text, barcode or QR elements)
-export const DATA_FIELDS = FIELDS.filter((f) => f.kind === 'text')
 
 export function makeRecord(o) {
   const n = String(o.num)

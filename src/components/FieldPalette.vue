@@ -39,7 +39,7 @@ const groups = computed(() => {
 const count = computed(() => groups.value.reduce((a, g) => a + g.fields.length, 0))
 const isOpen = (g) => !!q.value.trim() || !collapsed[g.id]
 
-// JPEG only, at most 100 KB: checked on type, extension and file signature (FF D8 FF)
+// JPEG only, at most 200 KB (IMAGE_MAX_BYTES): checked on type, extension and file signature (FF D8 FF)
 async function importFiles(files) {
   imgError.value = ''
   for (const file of files) {
@@ -121,7 +121,9 @@ function allToggle() {
             @dragstart="onDragStart(f, $event)" @dblclick="add(f)" @keydown.enter="add(f)">
             <span class="ficon"><Icon :name="KIND_ICON[f.kind || 'text']" :size="13" /></span>
             <span class="ftext">
-              <span class="flabel"><span class="fltxt">{{ f.label }}</span><span v-if="used.has(f.key)" class="used" :aria-label="t('Field already on the label')" :data-tip="t('Field already on the label')"></span></span>
+              <span class="flabel"><span class="fltxt">{{ f.label }}</span><span v-if="used.has(f.key)" class="used"
+                :aria-label="t('Field already on the label')"
+                :data-tip="t('Field already on the label')"></span></span>
               <span class="fsample">{{ sample(f) || '—' }}</span>
             </span>
             <span class="grip"><Icon name="grip" :size="14" :stroke="2.6" /></span>
@@ -145,7 +147,9 @@ function allToggle() {
           @dragstart="onImgDragStart(img, $event)" @dblclick="placeImage(img)">
           <img :src="img.src" alt="" />
           <span class="tn">{{ img.name }}</span>
-          <button class="icon-btn sm" :title="t('Remove the image (and its occurrences on the label)')" :aria-label="t('Remove the image (and its occurrences on the label)')" @click.stop="removeImage(img.id)"><Icon name="x" :size="12" /></button>
+          <button class="icon-btn sm" :title="t('Remove the image (and its occurrences on the label)')"
+            :aria-label="t('Remove the image (and its occurrences on the label)')"
+            @click.stop="removeImage(img.id)"><Icon name="x" :size="12" /></button>
         </li>
       </ul>
     </div>

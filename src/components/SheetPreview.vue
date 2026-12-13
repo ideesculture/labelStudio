@@ -14,12 +14,12 @@ const vp = ref(null)
 const STEPS = [0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8]
 
 const sheet = computed(() => state.template.sheet)
-const L = computed(() => state.template.label)
-const layout = computed(() => computeLayout(sheet.value, L.value))
+const label = computed(() => state.template.label)
+const layout = computed(() => computeLayout(sheet.value, label.value))
 const pages = computed(() => paginate(layout.value, sheet.value, records))
 const z = computed({ get: () => state.ui.sheetZoom, set: (v) => { state.ui.sheetZoom = v } })
 const k = computed(() => PX * z.value)
-const P = computed(() => layout.value.paper)
+const paper = computed(() => layout.value.paper)
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 // Rendering many pages at once is costly: show the first ones, the print includes all
 const MAX_SHOWN = 12
@@ -38,7 +38,7 @@ const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZ
       v.scrollTop = fy * v.scrollHeight - py
     }
   },
-  content: () => ({ w: P.value.w, h: P.value.h }),
+  content: () => ({ w: paper.value.w, h: paper.value.h }),
   fitMargin: { x: 96, y: 110 },
   afterFit: (v) => { v.scrollTop = 0; v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2 },
   panWhen: (e) => state.ui.spaceDown || e.button === 1,
@@ -72,18 +72,18 @@ const mm = (v) => v + 'mm'
             <span class="pname">{{ t('Sheet {n}', { n: pi + 1 }) }}<span class="muted"> / {{ pages.length }}</span></span>
             <span class="muted">{{ tn('{n} label', '{n} labels', page.count) }}</span>
           </div>
-          <div class="page" :style="{ width: P.w * k + 'px', height: P.h * k + 'px' }">
-            <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(P.w), height: mm(P.h) }">
+          <div class="page" :style="{ width: paper.w * k + 'px', height: paper.h * k + 'px' }">
+            <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(paper.w), height: mm(paper.h) }">
               <div class="margins" :style="{
                 left: mm(sheet.margins.left), top: mm(sheet.margins.top),
                 right: mm(sheet.margins.right), bottom: mm(sheet.margins.bottom) }"></div>
               <div v-for="cell in page.cells" :key="cell.index" class="cell"
                 :class="{ used: cell.used, blank: !cell.used && cell.rec === null, out: cell.out, first: pi === 0 }"
-                :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(L.width), height: mm(L.height), borderRadius: mm(L.radius) }"
+                :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(label.width), height: mm(label.height), borderRadius: mm(label.radius) }"
                 :title="pi === 0 ? (cell.used ? t('Cell already used — click to start here') : t('Click to start printing at this cell')) : ''"
                 @click="setStart(pi, cell)">
-                <LabelRender v-if="cell.rec !== null" :label="L" :elements="state.template.elements" :images="state.template.images"
-                  :fields="state.template.fields" :record="records[cell.rec]" :mode="state.ui.mode" :cut="L.showCut" />
+                <LabelRender v-if="cell.rec !== null" :label="label" :elements="state.template.elements" :images="state.template.images"
+                  :fields="state.template.fields" :record="records[cell.rec]" :mode="state.ui.mode" :cut="label.showCut" />
                 <span v-else-if="cell.used" class="used-tag">{{ t('used') }}</span>
               </div>
             </div>
@@ -99,7 +99,7 @@ const mm = (v) => v + 'mm'
       <span class="sep"></span>
       <span class="info">{{ tn('{n} label', '{n} labels', total) }} · {{ tn('{n} sheet', '{n} sheets', pages.length) }}</span>
       <span class="sep"></span>
-      <span class="info">{{ t('Paper {w} × {h} mm', { w: fmt(P.w, 1), h: fmt(P.h, 1) }) }}</span>
+      <span class="info">{{ t('Paper {w} × {h} mm', { w: fmt(paper.w, 1), h: fmt(paper.h, 1) }) }}</span>
       <template v-if="layout.overflowX || layout.overflowY || layout.outsidePaper">
         <span class="sep"></span>
         <span class="warn-chip"><Icon name="warning" :size="13" /> {{ t('Overflow') }}</span>

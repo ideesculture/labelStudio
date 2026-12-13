@@ -17,6 +17,15 @@ import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
 
 const PAD = 56
+// Pointer travel (screen px) before a press on an element or on the background becomes a move or a selection frame
+const DRAG_THRESHOLD_PX = 3
+// Distance (screen px) within which an alignment guide attracts
+const SNAP_DISTANCE_PX = 5
+// Smallest spacing (screen px) at which the 10 mm lines and the step lines of the grid are drawn
+const GRID_MAJOR_MIN_PX = 8
+const GRID_STEP_MIN_PX = 6
+// Delay before the view is fitted again after a change of the label size
+const REFIT_DELAY_MS = 250
 
 const vp = ref(null)
 const layer = ref(null)
@@ -27,12 +36,12 @@ const marquee = ref(null)
 const dropping = ref(false)
 const hoverId = ref(null)
 
-const L = computed(() => state.template.label)
+const label = computed(() => state.template.label)
 const els = computed(() => state.template.elements)
 const z = computed({ get: () => state.ui.zoom, set: (v) => { state.ui.zoom = v } })
 const k = computed(() => PX * z.value) // screen px per mm
-const lw = computed(() => L.value.width * k.value)
-const lh = computed(() => L.value.height * k.value)
+const lw = computed(() => label.value.width * k.value)
+const lh = computed(() => label.value.height * k.value)
 const stageW = computed(() => Math.max(vpSize.value.w, lw.value + PAD * 2))
 const stageH = computed(() => Math.max(vpSize.value.h, lh.value + PAD * 2))
 const offX = computed(() => Math.round((stageW.value - lw.value) / 2))
@@ -44,9 +53,9 @@ const single = computed(() => (selectedEls.value.length === 1 ? selectedEls.valu
 
 // Elements extending beyond the safety margin
 const outside = computed(() => {
-  const s = L.value.safety
-  const W = L.value.width
-  const H = L.value.height
+  const s = label.value.safety
+  const W = label.value.width
+  const H = label.value.height
   return new Set(els.value.filter((e) => !e.hidden && s > 0 && (
     e.x < s - 0.01 || e.y < s - 0.01 || e.x + e.w > W - s + 0.01 || e.y + e.h > H - s + 0.01
   )).map((e) => e.id))
@@ -58,12 +67,12 @@ const gridStyle = computed(() => {
   const major = 10 * k.value
   const layers = []
   const sizes = []
-  if (major >= 8) {
+  if (major >= GRID_MAJOR_MIN_PX) {
     layers.push('linear-gradient(to right, rgba(36,86,214,.22) 1px, transparent 1px)', 'linear-gradient(to bottom, rgba(36,86,214,.22) 1px, transparent 1px)')
     sizes.push(`${major}px ${major}px`, `${major}px ${major}px`)
   }
-  if (step >= 6) {
-    layers.push('linear-gradient(to right, rgba(36,86,214,.09) 1px, transparent 1px)', 'linear-gradient(to bottom, rgba(36,86,214,.09) 1px, transparent 1px)')
+  if (step >= GRID_STEP_MIN_PX) {
+    layers.push('linear-gradient(to right, var(--accent-soft) 1px, transparent 1px)', 'linear-gradient(to bottom, var(--accent-soft) 1px, transparent 1px)')
     sizes.push(`${step}px ${step}px`, `${step}px ${step}px`)
   }
   return { backgroundImage: layers.join(','), backgroundSize: sizes.join(',') }
@@ -89,7 +98,7 @@ const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZ
       v.scrollTop = offY.value + my * k.value - py
     }
   },
-  content: () => ({ w: L.value.width, h: L.value.height }),
+  content: () => ({ w: label.value.width, h: label.value.height }),
   fitMargin: { x: 80, y: 80 },
   afterFit: (v) => {
     v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2
@@ -109,7 +118,7 @@ onMounted(() => {
   vpSize.value = { w: r.width, h: r.height }
 })
 let fitTimer
-watch(() => [L.value.width, L.value.height], () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 250) })
+watch(() => [label.value.width, label.value.height], () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, REFIT_DELAY_MS) })
 // a drag in progress at unmount (view switched by a shortcut…) is ended by usePointerDrag: history resumed
 onBeforeUnmount(() => {
   ro?.disconnect()
@@ -123,8 +132,8 @@ function toMm(e) {
   return { x: (e.clientX - r.left) / k.value, y: (e.clientY - r.top) / k.value }
 }
 
-// Snapping at the current zoom (a guide attracts within 5 screen px) and with the current settings
-const snapOptions = () => ({ threshold: 5 / k.value, guides: state.ui.smartGuides, grid: state.ui.grid.snap ? state.ui.grid.step : 0 })
+// Snapping at the current zoom (a guide attracts within SNAP_DISTANCE_PX screen px) and with the current settings
+const snapOptions = () => ({ threshold: SNAP_DISTANCE_PX / k.value, guides: state.ui.smartGuides, grid: state.ui.grid.snap ? state.ui.grid.step : 0 })
 
 /* ---------- Pointer interactions: move, resize, selection frame (usePointerDrag) ---------- */
 
@@ -183,7 +192,7 @@ function onElDown(el, e) {
     kind: 'move', el, p0: toMm(e), moved: false, shift: e.shiftKey,
     starts: moving.map((x) => ({ el: x, x: x.x, y: x.y })),
     bb: bbox(moving),
-    targets: snapTargets(L.value, els.value, new Set(moving.map((x) => x.id))),
+    targets: snapTargets(label.value, els.value, new Set(moving.map((x) => x.id))),
   }, { pausesHistory: true })
 }
 
@@ -194,7 +203,7 @@ function onHandleDown(dir, e) {
   const el = single.value
   pointer.begin({
     kind: 'resize', el, dir, p0: toMm(e), r0: { x: el.x, y: el.y, w: el.w, h: el.h },
-    targets: snapTargets(L.value, els.value, new Set([el.id])),
+    targets: snapTargets(label.value, els.value, new Set([el.id])),
   }, { pausesHistory: true })
 }
 
@@ -212,7 +221,7 @@ function onMove(drag, e) {
   if (drag.kind === 'move') {
     let dx = p.x - drag.p0.x
     let dy = p.y - drag.p0.y
-    if (!drag.moved && Math.hypot(dx, dy) * k.value < 3) return
+    if (!drag.moved && Math.hypot(dx, dy) * k.value < DRAG_THRESHOLD_PX) return
     drag.moved = true
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0 }
     let g = []
@@ -231,7 +240,7 @@ function onMove(drag, e) {
     const y = Math.min(drag.p0.y, p.y)
     const w = Math.abs(p.x - drag.p0.x)
     const h = Math.abs(p.y - drag.p0.y)
-    if (!drag.moved && Math.hypot(w, h) * k.value < 3) return
+    if (!drag.moved && Math.hypot(w, h) * k.value < DRAG_THRESHOLD_PX) return
     drag.moved = true
     marquee.value = { x, y, w, h }
     const hit = els.value.filter((el) => !el.locked && !el.hidden
@@ -287,11 +296,11 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
   <div class="canvas" :class="{ space: state.ui.spaceDown, panning }">
     <div class="corner" :title="t('Units: millimetres')">mm</div>
     <div class="ruler-h">
-      <Ruler orient="h" :origin="offX - scroll.x" :scale="k" :length="L.width"
+      <Ruler orient="h" :origin="offX - scroll.x" :scale="k" :length="label.width"
         :sel="selBox ? [selBox.x, selBox.x + selBox.w] : null" :cursor="cursorX" />
     </div>
     <div class="ruler-v">
-      <Ruler orient="v" :origin="offY - scroll.y" :scale="k" :length="L.height"
+      <Ruler orient="v" :origin="offY - scroll.y" :scale="k" :length="label.height"
         :sel="selBox ? [selBox.y, selBox.y + selBox.h] : null" :cursor="cursorY" />
     </div>
 
@@ -301,13 +310,13 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
       <div class="stage" :style="{ width: stageW + 'px', height: stageH + 'px' }">
         <div ref="layer" class="layer" :class="{ dropping }"
           :style="{ left: offX + 'px', top: offY + 'px', width: lw + 'px', height: lh + 'px' }">
-          <div class="paper" :class="{ cut: L.showCut }" :style="{ borderRadius: L.radius * k + 'px' }"></div>
+          <div class="paper" :class="{ cut: label.showCut }" :style="{ borderRadius: label.radius * k + 'px' }"></div>
           <div class="scaled" :style="{ transform: `scale(${z})` }">
-            <LabelRender :label="L" :elements="els" :images="state.template.images" :fields="state.template.fields" :record="record" :mode="state.ui.mode" />
+            <LabelRender :label="label" :elements="els" :images="state.template.images" :fields="state.template.fields" :record="record" :mode="state.ui.mode" />
           </div>
-          <div v-if="state.ui.grid.show" class="grid" :style="[gridStyle, { borderRadius: L.radius * k + 'px' }]"></div>
-          <div v-if="L.showSafety && L.safety > 0" class="safety"
-            :style="{ inset: L.safety * k + 'px', borderRadius: Math.max(0, L.radius - L.safety) * k + 'px' }"></div>
+          <div v-if="state.ui.grid.show" class="grid" :style="[gridStyle, { borderRadius: label.radius * k + 'px' }]"></div>
+          <div v-if="label.showSafety && label.safety > 0" class="safety"
+            :style="{ inset: label.safety * k + 'px', borderRadius: Math.max(0, label.radius - label.safety) * k + 'px' }"></div>
 
           <!-- hit boxes -->
           <div v-for="el in els" v-show="!el.hidden" :key="el.id" class="hit"
@@ -332,7 +341,8 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
       <button class="icon-btn sm" :class="{ on: state.ui.grid.show }" :title="t('Show the grid')" :aria-label="t('Show the grid')"
         :aria-pressed="state.ui.grid.show" @click="state.ui.grid.show = !state.ui.grid.show"><Icon name="grid" :size="15" /></button>
       <button class="icon-btn sm" :class="{ on: state.ui.grid.snap }" :title="t('Snap to grid (hold Alt while moving to ignore it)')"
-        :aria-label="t('Snap to grid (hold Alt while moving to ignore it)')" :aria-pressed="state.ui.grid.snap" @click="state.ui.grid.snap = !state.ui.grid.snap"><Icon name="magnet" :size="15" /></button>
+        :aria-label="t('Snap to grid (hold Alt while moving to ignore it)')" :aria-pressed="state.ui.grid.snap"
+        @click="state.ui.grid.snap = !state.ui.grid.snap"><Icon name="magnet" :size="15" /></button>
       <select v-model.number="state.ui.grid.step" class="step" :title="t('Grid step')" :aria-label="t('Grid step')">
         <option v-for="s in STEP_OPTIONS" :key="s" :value="s">{{ fmt(s, 1) }} mm</option>
       </select>
@@ -363,7 +373,7 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
   background: var(--canvas);
 }
 .corner {
-  background: #f7f8fa; border-right: 1px solid #d5d9df; border-bottom: 1px solid #d5d9df;
+  background: var(--panel-2); border-right: 1px solid #d5d9df; border-bottom: 1px solid #d5d9df;
   font-size: 8.5px; color: var(--text-3); display: grid; place-items: center; font-weight: 600;
 }
 .ruler-h, .ruler-v { position: relative; min-width: 0; min-height: 0; overflow: hidden; }

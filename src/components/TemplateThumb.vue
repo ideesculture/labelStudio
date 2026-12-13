@@ -12,7 +12,7 @@ const props = defineProps({
   maxW: { type: Number, default: 220 },
   maxH: { type: Number, default: 130 },
 })
-const L = computed(() => props.template.label)
+const label = computed(() => props.template.label)
 // With the plugin, each template has its own fields: the thumbnail reads the first record for that template
 // (lib/selection.js keeps the answers), whenever the key of that reading changes
 const sample = ref(null)
@@ -26,13 +26,13 @@ watch(() => sampleKey(props.template), (key) => {
   s.promise.then((r) => { if (sampleKey(props.template) === key) sample.value = r })
 }, { immediate: true })
 const rec = computed(() => (apiMode ? sample.value : props.record))
-const scale = computed(() => Math.min(props.maxW / (L.value.width * PX), props.maxH / (L.value.height * PX), 4))
+const scale = computed(() => Math.min(props.maxW / (label.value.width * PX), props.maxH / (label.value.height * PX), 4))
 </script>
 
 <template>
-  <div class="thumb" :style="{ width: L.width * PX * scale + 'px', height: L.height * PX * scale + 'px', borderRadius: L.radius * PX * scale + 'px' }">
+  <div class="thumb" :style="{ width: label.width * PX * scale + 'px', height: label.height * PX * scale + 'px', borderRadius: label.radius * PX * scale + 'px' }">
     <div class="inner" :style="{ transform: `scale(${scale})` }">
-      <LabelRender :label="L" :elements="template.elements" :images="template.images" :fields="template.fields" :record="rec" />
+      <LabelRender :label="label" :elements="template.elements" :images="template.images" :fields="template.fields" :record="rec" />
     </div>
   </div>
 </template>

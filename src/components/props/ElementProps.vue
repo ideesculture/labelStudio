@@ -67,8 +67,12 @@ function moveMulti(axis, v) {
         </div>
         <div class="row">
           <div class="btn-group">
-            <button class="icon-btn" :title="t('Distribute horizontally (3 elements or more)')" :aria-label="t('Distribute horizontally (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('x')"><Icon name="distributeH" :size="15" /></button>
-            <button class="icon-btn" :title="t('Distribute vertically (3 elements or more)')" :aria-label="t('Distribute vertically (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('y')"><Icon name="distributeV" :size="15" /></button>
+            <button class="icon-btn" :title="t('Distribute horizontally (3 elements or more)')"
+              :aria-label="t('Distribute horizontally (3 elements or more)')"
+              :disabled="sel.length < 3" @click="distribute('x')"><Icon name="distributeH" :size="15" /></button>
+            <button class="icon-btn" :title="t('Distribute vertically (3 elements or more)')"
+              :aria-label="t('Distribute vertically (3 elements or more)')"
+              :disabled="sel.length < 3" @click="distribute('y')"><Icon name="distributeV" :size="15" /></button>
           </div>
           <span class="hint">{{ t('Aligned to the bounds of the selection') }}</span>
         </div>

@@ -25,18 +25,18 @@ onMounted(() => {
 })
 onBeforeUnmount(() => ro?.disconnect())
 
-const L = computed(() => props.template.label)
-const layout = computed(() => computeLayout(props.sheet, L.value))
+const label = computed(() => props.template.label)
+const layout = computed(() => computeLayout(props.sheet, label.value))
 // Only the sheets shown are built; their number comes from pageCount (the pagination stops at maxPages)
 const pages = computed(() => paginate(layout.value, props.sheet, props.records, props.maxPages))
 const pageTotal = computed(() => pageCount(props.template, props.sheet, props.records))
-const P = computed(() => layout.value.paper)
+const paper = computed(() => layout.value.paper)
 const vh = ref(window.innerHeight)
 const onResize = () => { vh.value = window.innerHeight }
 window.addEventListener('resize', onResize)
 onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 // Whole page visible: fit both the column width and the window height
-const z = computed(() => Math.min((width.value - 8) / (P.value.w * PX), (vh.value - props.reserve) / (P.value.h * PX), 1.1))
+const z = computed(() => Math.min((width.value - 8) / (paper.value.w * PX), (vh.value - props.reserve) / (paper.value.h * PX), 1.1))
 const mm = (v) => v + 'mm'
 </script>
 
@@ -44,15 +44,15 @@ const mm = (v) => v + 'mm'
   <div ref="box" class="pages">
     <div v-for="(page, pi) in pages" :key="pi" class="pwrap">
       <div class="pcap">{{ tn('Sheet {i} of {total} · {n} label', 'Sheet {i} of {total} · {n} labels', page.count, { i: pi + 1, total: pageTotal }) }}</div>
-      <div class="page" :style="{ width: P.w * PX * z + 'px', height: P.h * PX * z + 'px' }">
-        <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(P.w), height: mm(P.h) }">
+      <div class="page" :style="{ width: paper.w * PX * z + 'px', height: paper.h * PX * z + 'px' }">
+        <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(paper.w), height: mm(paper.h) }">
           <div v-for="cell in page.cells" :key="cell.index" class="cell"
             :class="{ used: cell.used, blank: !cell.used && cell.rec === null, out: cell.out, pick: pickable && pi === 0 }"
-            :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(L.width), height: mm(L.height), borderRadius: mm(L.radius) }"
+            :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(label.width), height: mm(label.height), borderRadius: mm(label.radius) }"
             :title="pickable && pi === 0 ? t('Start printing at this cell') : ''"
             @click="pickable && pi === 0 && emit('start', cell.index)">
-            <LabelRender v-if="cell.rec !== null" :label="L" :elements="template.elements" :images="template.images"
-              :fields="template.fields" :record="records[cell.rec]" :cut="L.showCut" />
+            <LabelRender v-if="cell.rec !== null" :label="label" :elements="template.elements" :images="template.images"
+              :fields="template.fields" :record="records[cell.rec]" :cut="label.showCut" />
           </div>
         </div>
       </div>

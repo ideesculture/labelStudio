@@ -32,8 +32,8 @@ describe('lib/units', () => {
     expect(u.fmt(1.5)).toBe('1,5')
     expect(u.fmt(2)).toBe('2')
     expect(u.fmt(3.14159, 3)).toBe('3,142')
-    expect(u.fmtMm(70)).toBe('70 mm')
-    expect(u.fmtMm(63.54)).toBe('63,5 mm')
+    expect(u.fmt(70, 1)).toBe('70')
+    expect(u.fmt(63.54, 1)).toBe('63,5')
     expect(u.fmt(1234.5)).toBe('1234,5')
   })
 
@@ -41,14 +41,14 @@ describe('lib/units', () => {
     const u = await unitsIn('en_GB')
     expect(u.fmt(1.5)).toBe('1.5')
     expect(u.fmt(3.14159, 3)).toBe('3.142')
-    expect(u.fmtMm(63.54)).toBe('63.5 mm')
+    expect(u.fmt(63.54, 1)).toBe('63.5')
     expect(u.fmt(1234.5)).toBe('1234.5')
   })
 
   it('formats with a decimal point for the locale the host page sends to non-French users (en_US)', async () => {
     const u = await unitsIn('en_US')
     expect(u.fmt(1.5)).toBe('1.5')
-    expect(u.fmtMm(63.54)).toBe('63.5 mm')
+    expect(u.fmt(63.54, 1)).toBe('63.5')
   })
 
   it('never shows a negative zero', async () => {

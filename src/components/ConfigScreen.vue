@@ -17,7 +17,7 @@ const fg = useFieldGroups()
 const { groups, fields, enabledCount, touch, setAll, renameGroup, moveGroup, removeGroup, place } = fg
 const {
   tables, table, type, types, settings, settingsDirty, loading, fieldsError, startError, canSave, start, loadFields, save,
-} = useFieldConfig(fg, route.templateId)
+} = useFieldConfig(fg, route.table)
 onMounted(start)
 
 const q = ref('')
@@ -116,14 +116,18 @@ function step(f, d) {
           :class="{ target: over && over.group === g.id }" @dragover="onGroupOver($event, g)" @drop="onGroupDrop($event, g)"
         >
           <div class="ghead">
-            <input class="input gname" type="text" maxlength="100" :value="g.name" :title="t('Group name')" :aria-label="t('Group name')" @change="renameGroup(g, $event.target.value); $event.target.value = g.name" @keydown.enter="$event.target.blur()" />
+            <input class="input gname" type="text" maxlength="100" :value="g.name"
+              :title="t('Group name')" :aria-label="t('Group name')"
+              @change="renameGroup(g, $event.target.value); $event.target.value = g.name" @keydown.enter="$event.target.blur()" />
             <span class="gcount">{{ g.fields.length }}</span>
             <span class="spacer"></span>
             <button class="link small" @click="setAll(shown(g), true)">{{ t('Check all') }}</button>
             <button class="link small" @click="setAll(shown(g), false)">{{ t('Uncheck all') }}</button>
             <button class="icon-btn sm" :title="t('Move group up')" :aria-label="t('Move group up')" :disabled="gi === 0" @click="moveGroup(g, -1)"><Icon name="chevronUp" :size="13" /></button>
-            <button class="icon-btn sm" :title="t('Move group down')" :aria-label="t('Move group down')" :disabled="gi === groups.length - 1" @click="moveGroup(g, 1)"><Icon name="chevronDown" :size="13" /></button>
-            <button v-if="!g.fields.length" class="icon-btn sm" :title="t('Remove this empty group')" :aria-label="t('Remove this empty group')" @click="removeGroup(g)"><Icon name="close" :size="13" /></button>
+            <button class="icon-btn sm" :title="t('Move group down')" :aria-label="t('Move group down')"
+              :disabled="gi === groups.length - 1" @click="moveGroup(g, 1)"><Icon name="chevronDown" :size="13" /></button>
+            <button v-if="!g.fields.length" class="icon-btn sm" :title="t('Remove this empty group')" :aria-label="t('Remove this empty group')"
+              @click="removeGroup(g)"><Icon name="close" :size="13" /></button>
           </div>
           <div
             v-for="f in shown(g)" :key="f.key" class="row" :data-field="f.key"

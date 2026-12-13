@@ -9,23 +9,23 @@ import Check from '../Check.vue'
 import Section from '../Section.vue'
 import { t, tn } from '../../lib/i18n'
 
-const L = computed(() => state.template.label)
+const label = computed(() => state.template.label)
 // ids of the fields named by the labels of the rows
 const uid = useId()
 const fieldId = (name) => `${uid}-${name}`
-const preset = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.w - L.value.width) < 0.01 && Math.abs(p.h - L.value.height) < 0.01)?.id || '')
-const rotated = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.h - L.value.width) < 0.01 && Math.abs(p.w - L.value.height) < 0.01))
+const preset = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.w - label.value.width) < 0.01 && Math.abs(p.h - label.value.height) < 0.01)?.id || '')
+const rotated = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.h - label.value.width) < 0.01 && Math.abs(p.w - label.value.height) < 0.01))
 
 function applyPreset(id) {
   const p = LABEL_PRESETS.find((x) => x.id === id)
   if (p) setLabelSize(p.w, p.h)
 }
-function swap() { setLabelSize(L.value.height, L.value.width) }
+function swap() { setLabelSize(label.value.height, label.value.width) }
 
 const outside = computed(() => {
-  const s = L.value.safety
+  const s = label.value.safety
   return state.template.elements.filter((e) => !e.hidden && (
-    e.x < s - 0.01 || e.y < s - 0.01 || e.x + e.w > L.value.width - s + 0.01 || e.y + e.h > L.value.height - s + 0.01)).length
+    e.x < s - 0.01 || e.y < s - 0.01 || e.x + e.w > label.value.width - s + 0.01 || e.y + e.h > label.value.height - s + 0.01)).length
 })
 </script>
 
@@ -47,30 +47,30 @@ const outside = computed(() => {
         </select>
       </div>
       <div class="size-row">
-        <NumField :model-value="L.width" :label="t('W')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Width')"
-          @update:model-value="L.width = $event" />
+        <NumField :model-value="label.width" :label="t('W')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Width')"
+          @update:model-value="label.width = $event" />
         <button class="icon-btn" :title="t('Swap width and height')" :aria-label="t('Swap width and height')" @click="swap"><Icon name="swap" :size="15" /></button>
-        <NumField :model-value="L.height" :label="t('H')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Height')"
-          @update:model-value="L.height = $event" />
+        <NumField :model-value="label.height" :label="t('H')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Height')"
+          @update:model-value="label.height = $event" />
       </div>
       <p class="hint">{{ t('From {min} to {max} mm (full A3 page).', { min: LABEL_MIN, max: LABEL_MAX }) }}</p>
     </Section>
 
     <Section :title="t('Appearance')">
-      <div class="prow"><label class="lbl" :for="fieldId('bg')">{{ t('Background') }}</label><ColorField v-model="L.bg" :input-id="fieldId('bg')" /></div>
+      <div class="prow"><label class="lbl" :for="fieldId('bg')">{{ t('Background') }}</label><ColorField v-model="label.bg" :input-id="fieldId('bg')" /></div>
       <div class="prow">
         <label class="lbl" :for="fieldId('radius')">{{ t('Rounded corners') }}</label>
-        <NumField v-model="L.radius" unit="mm" :step="0.5" :min="0" :max="50" :input-id="fieldId('radius')" />
+        <NumField v-model="label.radius" unit="mm" :step="0.5" :min="0" :max="50" :input-id="fieldId('radius')" />
       </div>
-      <Check v-model="L.showCut">{{ t('Show the cut border') }}</Check>
+      <Check v-model="label.showCut">{{ t('Show the cut border') }}</Check>
     </Section>
 
     <Section :title="t('Safety margin')">
       <div class="prow">
         <label class="lbl" :for="fieldId('safety')">{{ t('Margin') }}</label>
-        <NumField v-model="L.safety" unit="mm" :step="0.5" :min="0" :max="50" :input-id="fieldId('safety')" />
+        <NumField v-model="label.safety" unit="mm" :step="0.5" :min="0" :max="50" :input-id="fieldId('safety')" />
       </div>
-      <Check v-model="L.showSafety">{{ t('Show the margin (dotted line)') }}</Check>
+      <Check v-model="label.showSafety">{{ t('Show the margin (dotted line)') }}</Check>
       <div v-if="outside" class="note warn">
         <Icon name="warning" :size="14" />
         <span>{{ tn('{n} element extends beyond the safety margin; trimming may crop it.', '{n} elements extend beyond the safety margin; trimming may crop them.', outside) }}</span>

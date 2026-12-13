@@ -22,11 +22,13 @@ import { t, tn } from '../lib/i18n'
 const LS_LAST = 'labelstudio.print.last'
 const copiesId = useId()
 
-// Template chosen from a file is not in the library: kept in memory only
+// Template chosen from a file is not in the library: kept in memory only, at the address #/imprimer/fichier
+// (route of the documented contract)
+const FROM_FILE = 'fichier'
 const fileTpl = ref(null)
-const entry = computed(() => (route.templateId && route.templateId !== 'fichier' ? getEntry(route.templateId) : null))
-const tpl = computed(() => (route.templateId === 'fichier' ? fileTpl.value : entry.value?.template) || null)
-const scope = computed(() => (route.templateId === 'fichier' ? 'file' : entry.value?.scope))
+const entry = computed(() => (route.templateId && route.templateId !== FROM_FILE ? getEntry(route.templateId) : null))
+const tpl = computed(() => (route.templateId === FROM_FILE ? fileTpl.value : entry.value?.template) || null)
+const scope = computed(() => (route.templateId === FROM_FILE ? 'file' : entry.value?.scope))
 
 const {
   ctx, recs, otherType, shownCount, unavailable, unreadableFields,
@@ -44,7 +46,7 @@ function pick(chosen) {
     go('print', chosen.id)
   } else {
     fileTpl.value = chosen
-    go('print', 'fichier')
+    go('print', FROM_FILE)
   }
 }
 
@@ -161,17 +163,23 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
             <span class="grow">{{ t('The records could not be read: {message}', { message: selection.recordsError.message }) }}
               <button class="link small" @click="loadRecords(tpl)">{{ t('Retry') }}</button></span>
           </div>
-          <div v-if="selection.loading" class="note"><Icon name="clock" :size="15" /><span>{{ t('Reading records… {done} / {total}', { done: selection.progress, total: selection.ids.length }) }}</span></div>
+          <div v-if="selection.loading" class="note"><Icon name="clock" :size="15" /><span>{{ t('Reading records… {done} / {total}',
+            { done: selection.progress, total: selection.ids.length }) }}</span></div>
           <div v-if="unavailable" class="note warn"><Icon name="warning" :size="15" /><span>{{ unavailableText }}</span></div>
           <div v-if="unreadableFields.length" class="note warn">
             <Icon name="warning" :size="15" /><span>{{ t('Fields that cannot be read, printed empty: {list}', { list: unreadableFields.join(', ') }) }}</span>
           </div>
-          <div v-if="otherType" class="note warn"><Icon name="warning" :size="15" /><span>{{ tn('{n} record of another type will not be printed.', '{n} records of another type will not be printed.', otherType) }}</span></div>
+          <div v-if="otherType" class="note warn"><Icon name="warning" :size="15" /><span>{{ tn('{n} record of another type will not be printed.',
+            '{n} records of another type will not be printed.', otherType) }}</span></div>
           <div class="summary">
             <strong>{{ nLabels(total) }}</strong> {{ t('on {sheets} of {paper}', { sheets: nSheets(totalPages), paper: sheet.paper }) }}
           </div>
-          <button class="btn primary big" :disabled="!total || !!busy || selection.loading || !!selection.recordsError" @click="print"><Icon name="print" :size="18" />{{ busy === 'print' ? busyLabel : t('Print') }}</button>
-          <button class="btn big2" :disabled="!total || !!busy || selection.loading || !!selection.recordsError" @click="downloadPdf"><Icon name="download" :size="16" />{{ busy === 'pdf' ? busyLabel : t('Download the PDF') }}</button>
+          <button class="btn primary big"
+            :disabled="!total || !!busy || selection.loading || !!selection.recordsError"
+            @click="print"><Icon name="print" :size="18" />{{ busy === 'print' ? busyLabel : t('Print') }}</button>
+          <button class="btn big2"
+            :disabled="!total || !!busy || selection.loading || !!selection.recordsError"
+            @click="downloadPdf"><Icon name="download" :size="16" />{{ busy === 'pdf' ? busyLabel : t('Download the PDF') }}</button>
           <button v-if="canCancel" class="btn ghost big2" :disabled="cancelling" @click="cancel"><Icon name="close" :size="15" />{{ cancelling ? t('Cancelling…') : t('Cancel printing') }}</button>
           <div v-if="blockedUrl" class="note warn">
             <Icon name="warning" :size="15" />
@@ -226,7 +234,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .mname { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .msub { color: var(--text-2); font-size: 12.5px; }
 .badge { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #eef0f3; }
-.b-national { color: #1c47b8; } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
+.b-national { color: var(--accent-hover); } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
 .field.col { flex-direction: column; align-items: stretch; }
 .flabel { font-weight: 600; }
@@ -238,7 +246,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .mini { display: grid; gap: 3px; padding: 6px; max-height: 260px; align-self: center; width: 150px; background: #fff; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 2px 8px rgba(16,24,40,.08); }
 .mini button { border: 1px solid #cfd5dc; border-radius: 2px; background: #fff; padding: 0; min-height: 6px; }
 .mini button:hover { border-color: var(--accent); background: var(--accent-soft-2); }
-.mini button.used { background: repeating-linear-gradient(-45deg, #dfe3e8 0 2px, #f3f4f6 2px 4px); }
+.mini button.used { background: repeating-linear-gradient(-45deg, #dfe3e8 0 2px, var(--bg) 2px 4px); }
 .mini button.first { background: var(--accent); border-color: var(--accent); }
 .summary { padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-2); text-align: center; }
 .summary strong { color: var(--text); font-size: 16px; }

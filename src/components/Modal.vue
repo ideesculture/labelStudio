@@ -2,8 +2,8 @@
 import { ref, useId, onMounted, onBeforeUnmount } from 'vue'
 import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
-import { openModals } from '../lib/modals'
-defineProps({ title: String, wide: Boolean })
+import { openModals, addModal, removeModal } from '../lib/modals'
+defineProps({ title: { type: String, default: undefined }, wide: Boolean })
 const emit = defineEmits(['close'])
 
 const titleId = useId()
@@ -67,7 +67,7 @@ function onContentChange() {
 }
 
 onMounted(() => {
-  openModals.push(me)
+  addModal(me)
   window.addEventListener('keydown', onKey, true)
   document.addEventListener('focusin', onFocusIn)
   observer = new MutationObserver(onContentChange)
@@ -78,7 +78,7 @@ onMounted(() => {
   else focusInside()
 })
 onBeforeUnmount(() => {
-  openModals.splice(openModals.indexOf(me), 1)
+  removeModal(me)
   window.removeEventListener('keydown', onKey, true)
   document.removeEventListener('focusin', onFocusIn)
   observer?.disconnect()

@@ -1,8 +1,10 @@
 // Modal dialog (Modal.vue): dialog role and name, initial focus, focus kept inside (Tab and Shift+Tab), Escape
-// for the modal on top only, focus given back when it closes.
+// for the modal on top only, focus given back when it closes (to the modal below, or left on the page, when the
+// element it came from is gone); list of the open modals (lib/modals.js).
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, h, ref, nextTick } from 'vue'
 import Modal from '../src/components/Modal.vue'
+import { openModals, addModal, removeModal, modalOpen } from '../src/lib/modals'
 
 let app
 let outer
@@ -132,5 +134,35 @@ describe('Modal', () => {
     await nextTick()
     expect(closes).toEqual(['inner', 'outer'])
     expect(active().id).toBe('opener')
+  })
+
+  it('leaves the focus on the page when the element it came from is gone and no modal is below', async () => {
+    mount()
+    await nextTick()
+    document.getElementById('opener').remove()
+    key('Escape')
+    await nextTick()
+    expect(closes).toEqual(['outer'])
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(openModals).toEqual([])
+    expect(active() === document.body || active() === null).toBe(true)
+  })
+})
+
+describe('lib/modals', () => {
+  it('takes out only a modal that is in the list', () => {
+    const a = {}
+    const b = {}
+    addModal(a)
+    addModal(b)
+    removeModal({})
+    expect(openModals).toEqual([a, b])
+    expect(modalOpen()).toBe(true)
+    removeModal(a)
+    expect(openModals).toEqual([b])
+    removeModal(a)
+    expect(openModals).toEqual([b])
+    removeModal(b)
+    expect(modalOpen()).toBe(false)
   })
 })

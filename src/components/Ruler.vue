@@ -25,6 +25,9 @@ onMounted(() => {
 onBeforeUnmount(() => ro?.disconnect())
 
 const MAJORS = [1, 2, 5, 10, 20, 50, 100, 200, 500]
+// Smallest spacing (px) between two numbered ticks, and between two small ticks
+const MAJOR_MIN_PX = 46
+const MINOR_MIN_PX = 4
 
 watchEffect(() => {
   const c = cv.value
@@ -58,10 +61,10 @@ watchEffect(() => {
     else ctx.fillRect(0, s1, w, s2 - s1)
   }
 
-  const major = MAJORS.find((m) => m * k >= 46) || 1000
+  const major = MAJORS.find((m) => m * k >= MAJOR_MIN_PX) || 1000
   const sub = [1, 10, 100].includes(major) ? 10 : [2, 20, 200].includes(major) ? 4 : 5
   let minor = major / sub
-  if (minor * k < 4) minor = major / 2
+  if (minor * k < MINOR_MIN_PX) minor = major / 2
   const first = Math.floor(-o / k / minor) * minor
   const last = (len - o) / k
 
@@ -76,8 +79,8 @@ watchEffect(() => {
     const p = Math.round(o + v * k) + 0.5
     const isMajor = Math.abs(v / major - Math.round(v / major)) < 1e-6
     const isHalf = !isMajor && Math.abs((v * 2) / major - Math.round((v * 2) / major)) < 1e-6
-    const t = isMajor ? thick : isHalf ? thick * 0.45 : thick * 0.25
-    if (horiz) { ctx.moveTo(p, h); ctx.lineTo(p, h - t) } else { ctx.moveTo(w, p); ctx.lineTo(w - t, p) }
+    const tick = isMajor ? thick : isHalf ? thick * 0.45 : thick * 0.25
+    if (horiz) { ctx.moveTo(p, h); ctx.lineTo(p, h - tick) } else { ctx.moveTo(w, p); ctx.lineTo(w - tick, p) }
     if (isMajor) {
       const label = String(Math.round(v))
       if (horiz) ctx.fillText(label, p + 3, 2)
