@@ -8,6 +8,7 @@ import {
 import { elementName } from '../../lib/template'
 import { round } from '../../lib/units'
 import Icon from '../Icon.vue'
+import TextSlots from '../TextSlots.vue'
 import NumField from '../NumField.vue'
 import Section from '../Section.vue'
 import Layers from './Layers.vue'
@@ -32,7 +33,6 @@ const ALIGN_BTNS = [
   { m: 'bottom', icon: 'alignBottom', t: t('Align bottom'), tl: t('Align bottom on the label') },
 ]
 
-const KBD_ALL = '<span class="kbd">Ctrl A</span>'
 
 const multiBox = computed(() => (sel.value.length > 1 ? bbox(sel.value) : null))
 function moveMulti(axis, v) {
@@ -48,7 +48,7 @@ function moveMulti(axis, v) {
       <div class="empty-ico"><Icon name="cursor" :size="20" /></div>
       <div class="empty-t">{{ t('No element selected') }}</div>
       <div class="hint">{{ t('Click an element on the label, or draw a frame to select several.') }}
-        <span v-html="t('{key} selects everything.', { key: KBD_ALL })"></span></div>
+        <span><TextSlots :text="t('{key} selects everything.')"><template #key><span class="kbd">Ctrl A</span></template></TextSlots></span></div>
     </div>
 
     <!-- Multiple selection -->

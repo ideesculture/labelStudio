@@ -11,6 +11,7 @@ import { renameInLibrary, removeInLibrary } from '../store'
 import { toast } from '../toast'
 import { reportError } from '../errors'
 import Icon from './Icon.vue'
+import TextSlots from './TextSlots.vue'
 import Modal from './Modal.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import { t, tn } from '../lib/i18n'
@@ -209,7 +210,7 @@ async function saveFile() {
           @drop.prevent="onDrop" @click="fileInput.click()" @keydown.enter.prevent="fileInput.click()" @keydown.space.prevent="fileInput.click()">
           <Icon name="fileUp" :size="30" :stroke="1.5" />
           <strong>{{ t('Drop a template file here') }}</strong>
-          <span v-html="t('or <u>choose a file</u> on your computer (.json)')"></span>
+          <span><TextSlots :text="t('or {link} on your computer (.json)')"><template #link><u>{{ t('choose a file') }}</u></template></TextSlots></span>
           <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="loadFile($event.target.files[0]); $event.target.value = ''" />
         </div>
         <div v-if="fileError" class="note warn"><Icon name="warning" :size="15" /><span>{{ fileError }}</span></div>

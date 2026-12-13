@@ -18,6 +18,15 @@ export function userMessage(err, fallback) {
   return own || fallback
 }
 
+// Addresses are reduced to the name of the file, without host, path or query (a URL may carry a record id or a
+// selection key): "https://host/ca/index.php/…/assets/index-AbC.js?x=1:3:14" becomes "index-AbC.js:3:14"
+export function withoutUrls(text) {
+  return String(text).replace(/\b(?:blob:)?(?:https?|file):\/\/[^\s()'"]*/gi, (url) => {
+    const path = url.replace(/[?#][^:]*(?=(?::\d+)*$)|[?#].*$/, '')
+    return path.slice(path.lastIndexOf('/') + 1) || '(url)'
+  })
+}
+
 // First two frames of the stack. Chromium starts the stack with a "Name: message" header, Firefox and
 // Safari with the first frame: only frame lines are kept ("at …" or "function@url")
 export function stackFrames(err) {
@@ -26,17 +35,17 @@ export function stackFrames(err) {
     .map((s) => s.trim())
     .filter(Boolean)
   if (lines.length && (lines[0] === err.name || lines[0].startsWith(err.name + ':'))) lines.shift()
-  return lines
+  return withoutUrls(lines
     .filter((s) => /^at\s|@/.test(s))
     .slice(0, 2)
-    .join(' | ')
+    .join(' | '))
 }
 
 export function describe(err) {
   if (!(err instanceof Error)) return 'Non-error value: ' + typeof err
   const frames = stackFrames(err)
   // A JSON syntax error quotes the text it was parsing: its message is not sent
-  const message = err instanceof SyntaxError ? '(message withheld)' : String(err.message).slice(0, 200)
+  const message = err instanceof SyntaxError ? '(message withheld)' : withoutUrls(err.message).slice(0, 200)
   return `${err.name}: ${message}${frames ? ' @ ' + frames : ''}`
 }
 

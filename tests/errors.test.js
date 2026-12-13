@@ -68,6 +68,17 @@ describe('errors.js', () => {
     })
     const firefox = Object.assign(new Error('m'), { stack: 'save@https://h/app.js:1:2\nrun@https://h/app.js:3:4\n' })
     expect(errors.stackFrames(chromium)).toBe('at save (app.js:1:2) | at run (app.js:3:4)')
-    expect(errors.stackFrames(firefox)).toBe('save@https://h/app.js:1:2 | run@https://h/app.js:3:4')
+    // addresses reduced to the file name (no host, path or query)
+    expect(errors.stackFrames(firefox)).toBe('save@app.js:1:2 | run@app.js:3:4')
+  })
+
+  it('sends no address: the file name only, in the frames and in the message', () => {
+    const err = Object.assign(new TypeError('Failed to load https://h/ca/index.php/labelStudio/LsHost/Index?sel=0123abcd&id=42'), {
+      stack: 'TypeError: m\n    at f (https://h/ca/index.php/labelStudio/LsAssets/Get/assets/index-AbC.js?v=3:1:2)\n    at g (blob:https://h/0f3e:4:5)',
+    })
+    errors.logError(err, 'net')
+    const sent = api.logClientError.mock.calls[0][0]
+    expect(sent).toBe('TypeError: Failed to load Index @ at f (index-AbC.js:1:2) | at g (0f3e:4:5)')
+    expect(sent).not.toMatch(/https?:|sel=|id=42|index\.php/)
   })
 })

@@ -6,6 +6,7 @@
 import { reactive } from 'vue'
 import { normalizeTemplate, createDefaultTemplate } from '../lib/template.js'
 import { apiMode, boot } from '../lib/api.js'
+import { readItem, writeItem, removeItem } from '../lib/storage.js'
 import { selection } from '../lib/selection.js'
 import { state } from './state.js'
 
@@ -19,11 +20,7 @@ const owner = () => (apiMode ? { user: boot.user?.id ?? null, instance: boot.api
 export const origin = reactive({ id: null, serverId: null, revision: null })
 
 function writeOrigin() {
-  try {
-    localStorage.setItem(LS_ORIGIN, JSON.stringify({ ...owner(), id: origin.id, serverId: origin.serverId, revision: origin.revision }))
-  } catch (e) {
-    console.warn(e)
-  }
+  writeItem(LS_ORIGIN, JSON.stringify({ ...owner(), id: origin.id, serverId: origin.serverId, revision: origin.revision }))
 }
 
 /** Sets the origin from a library entry (null: template not linked to the library). */
@@ -34,7 +31,7 @@ export function setOrigin(entry) {
 
 function readOrigin() {
   try {
-    const o = JSON.parse(localStorage.getItem(LS_ORIGIN) || 'null')
+    const o = JSON.parse(readItem(LS_ORIGIN) || 'null')
     return o && typeof o === 'object' ? o : null
   } catch {
     return null
@@ -49,12 +46,19 @@ export function detach(tpl) {
 
 /** Writes the template (JSON text) as the draft; the owner is written with it, so that another account never takes it over. */
 export function writeDraft(json) {
-  try {
-    localStorage.setItem(LS_TPL, json)
-  } catch (e) {
-    console.warn(e)
-  }
+  writeItem(LS_TPL, json)
   writeOrigin()
+}
+
+/**
+ * Removes the draft and its origin from the local storage (plugin: when the user leaves the application with a
+ * template without unsaved changes, see initStore). Never on a session expiry, nor with unsaved changes: the
+ * draft then holds work not saved yet, which the same user finds again, and which another account never loads
+ * (owner check of loadDraft).
+ */
+export function clearDraft() {
+  removeItem(LS_TPL)
+  removeItem(LS_ORIGIN)
 }
 
 /**
@@ -63,7 +67,7 @@ export function writeDraft(json) {
  */
 export function loadDraft() {
   try {
-    const raw = localStorage.getItem(LS_TPL)
+    const raw = readItem(LS_TPL)
     const saved = readOrigin()
     const own = owner()
     const foreign = saved && (saved.user !== own.user || saved.instance !== own.instance)

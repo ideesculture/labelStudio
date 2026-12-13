@@ -12,6 +12,7 @@ import { reportError } from '../errors'
 import { usePrintSession } from '../composables/usePrintSession'
 import { t, tn } from '../lib/i18n'
 import { onTabKeydown } from '../lib/tabs'
+import { readItem, writeItem } from '../lib/storage'
 import Icon from './Icon.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
@@ -41,11 +42,13 @@ const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value
 const {
   ctx, recs, shownCount, unavailable, unreadableFields,
   copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
-  busy, run, canCancel, cancel, cancelling, goBack,
+  busy, run, canCancel, cancel, cancelling, goBack, browserBlocked,
   nLabels, nSheets, nRecords,
 } = usePrintSession({
   template: tpl, entry: computed(() => (useFile.value ? null : getEntry(selectedId.value))), fromFile: useFile,
   device: 'tablet', resetCopies: false, failMessage: t('PDF generation failed'), where: 'TabletScreen.makePdf',
+  // single button: a browser too old to print by itself gets the PDF made by the server
+  serverWhenBlocked: true,
 })
 
 const groups = computed(() => (tab.value === 'shared'
@@ -58,11 +61,11 @@ const groups = computed(() => (tab.value === 'shared'
 function choose(id) {
   selectedId.value = id
   useFile.value = false
-  localStorage.setItem(LS_LAST, id)
+  writeItem(LS_LAST, id)
 }
 
 function initialChoice() {
-  const wanted = [route.templateId, localStorage.getItem(LS_LAST)].find((id) => id && getEntry(id))
+  const wanted = [route.templateId, readItem(LS_LAST)].find((id) => id && getEntry(id))
   const first = wanted || byScope('region')[0]?.id || byScope('national')[0]?.id || library.items[0]?.id
   if (first) {
     selectedId.value = first
@@ -229,6 +232,7 @@ const makePdf = () => run(false)
     <footer class="action">
       <span v-if="tpl" class="summary"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(totalPages) }} {{ sheet.paper }}</span>
       <button v-if="canCancel" type="button" class="tbtn cancel" :disabled="cancelling" @click="cancel"><Icon name="close" :size="20" />{{ cancelling ? t('Cancelling…') : t('Cancel') }}</button>
+      <span v-if="browserBlocked" class="note browser-old" role="status">{{ browserBlocked }}</span>
       <button type="button" class="generate" :disabled="!tpl || !total || !!busy || selection.loading || !!selection.recordsError" @click="makePdf">
         <Icon name="download" :size="24" />{{ busy ? t('Generating…') : t('Generate the PDF') }}
       </button>
@@ -316,6 +320,7 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
   background: var(--panel); border-top: 1px solid var(--border); box-shadow: 0 -4px 16px rgba(16, 24, 40, .06);
 }
 .summary { flex: 1; font-size: 16px; color: var(--text-2); }
+.action .browser-old { flex: 1; font-size: 14px; }
 .summary strong { color: var(--text); font-size: 18px; }
 .generate {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; min-width: 320px; padding: 0 28px;

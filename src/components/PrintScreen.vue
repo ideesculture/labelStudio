@@ -16,8 +16,10 @@ import DemoMenu from './DemoMenu.vue'
 import TemplatePicker from './TemplatePicker.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
+import TextSlots from './TextSlots.vue'
 import { engineFor } from '../lib/printing'
 import { t, tn } from '../lib/i18n'
+import { readItem, writeItem } from '../lib/storage'
 
 const LS_LAST = 'labelstudio.print.last'
 const copiesId = useId()
@@ -33,7 +35,7 @@ const scope = computed(() => (route.templateId === FROM_FILE ? 'file' : entry.va
 const {
   ctx, recs, otherType, shownCount, unavailable, unreadableFields,
   copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
-  busy, busyLabel, run, canCancel, cancel, cancelling, goBack,
+  busy, busyLabel, run, canCancel, cancel, cancelling, goBack, browserBlocked,
   nLabels, nSheets, nRecords,
 } = usePrintSession({
   template: tpl, entry, fromFile: computed(() => scope.value === 'file'), device: 'desktop', resetCopies: true,
@@ -42,7 +44,7 @@ const {
 
 function pick(chosen) {
   if (chosen.id && getEntry(chosen.id)) {
-    localStorage.setItem(LS_LAST, chosen.id)
+    writeItem(LS_LAST, chosen.id)
     go('print', chosen.id)
   } else {
     fileTpl.value = chosen
@@ -70,7 +72,7 @@ async function createTemplate() {
   await newTemplate(ctx.value.table || null)
   go('editor')
 }
-const lastId = localStorage.getItem(LS_LAST)
+const lastId = readItem(LS_LAST)
 // No usable template for the table and types of the selection
 const noTemplate = computed(() => !library.items.some((e) => !apiMode || !e.table || !ctx.value.table || e.table === ctx.value.table))
 const typeNames = computed(() => Object.keys(ctx.value.types || {}).join(', '))
@@ -80,7 +82,7 @@ const chooseHint = computed(() => (ctx.value.kind === 'set'
 const unavailableText = computed(() => tn(
   '{n} record of the selection cannot be read (deleted, or not allowed): it will not be printed.',
   '{n} records of the selection cannot be read (deleted, or not allowed): they will not be printed.', unavailable.value))
-const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell left blank).', 'Printing starts at cell {cell} ({n} cells left blank).', start.value, { cell: `<strong>${start.value + 1}</strong>` }))
+const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell left blank).', 'Printing starts at cell {cell} ({n} cells left blank).', start.value))
 </script>
 
 <template>
@@ -152,7 +154,7 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
                 <button v-for="i in layout.perPage" :key="i" :class="{ used: i - 1 < start, first: i - 1 === start }"
                   :title="t('Cell {n}', { n: i })" :aria-label="t('Cell {n}', { n: i })" :aria-pressed="i - 1 === start" @click="start = i - 1"></button>
               </div>
-              <p class="hint" v-html="startHint"></p>
+              <p class="hint"><TextSlots :text="startHint"><template #cell><strong>{{ start + 1 }}</strong></template></TextSlots></p>
             </template>
           </div>
 
@@ -174,8 +176,9 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
           <div class="summary">
             <strong>{{ nLabels(total) }}</strong> {{ t('on {sheets} of {paper}', { sheets: nSheets(totalPages), paper: sheet.paper }) }}
           </div>
+          <div v-if="browserBlocked" class="note warn browser-old"><Icon name="warning" :size="15" /><span>{{ browserBlocked }}</span></div>
           <button class="btn primary big"
-            :disabled="!total || !!busy || selection.loading || !!selection.recordsError"
+            :disabled="!total || !!busy || selection.loading || !!selection.recordsError || !!browserBlocked"
             @click="print"><Icon name="print" :size="18" />{{ busy === 'print' ? busyLabel : t('Print') }}</button>
           <button class="btn big2"
             :disabled="!total || !!busy || selection.loading || !!selection.recordsError"

@@ -18,7 +18,9 @@ const menu = ref(null)
 const recHint = computed(() => (!apiMode ? t('Sample record used for the preview')
   : selection.ids.length ? t('Record from the selection used for the preview (the first 20)') : t('Record from the database used for the preview (the first 10)')))
 const backLabel = computed(() => (selection.ready && selection.back && selection.back !== t('Close') ? selection.back : t('Back')))
-// No confirmation: the current template is kept by the browser and reopened when returning to the editor
+// Back to Providence: closeApp asks first when the template has unsaved changes (guard of EditorScreen). A template
+// with unsaved changes stays in the browser (draft) and is reopened when returning to the editor; a draft without
+// changes, a mere copy of a saved template, is removed (plugin, see initStore)
 function goBack() { closeApp() }
 defineExpose({ onKey: (e) => menu.value?.onKey(e) })
 const VIEWS = [

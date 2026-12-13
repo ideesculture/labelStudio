@@ -2,6 +2,7 @@
 // The template is replaced at start-up by the local draft (editor/draft.js, initStore in store.js).
 import { reactive, watch } from 'vue'
 import { createDefaultTemplate } from '../lib/template.js'
+import { readItem, writeItem } from '../lib/storage.js'
 
 const LS_UI = 'labelstudio.ui.v1'
 
@@ -29,7 +30,7 @@ export const state = reactive({
 export function initUiPrefs() {
   let saved
   try {
-    saved = JSON.parse(localStorage.getItem(LS_UI) || '{}') || {}
+    saved = JSON.parse(readItem(LS_UI) || '{}') || {}
   } catch {
     saved = {}
   }
@@ -42,7 +43,7 @@ export function initUiPrefs() {
     () => [ui.view, ui.mode, ui.grid, ui.smartGuides],
     () => {
       const { view, mode, grid, smartGuides } = ui
-      localStorage.setItem(LS_UI, JSON.stringify({ view, mode, grid, smartGuides }))
+      writeItem(LS_UI, JSON.stringify({ view, mode, grid, smartGuides }))
     },
     { deep: true },
   )

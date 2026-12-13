@@ -8,6 +8,7 @@ import { DEMO_STATUS } from '../data/demo'
 import { closeApp } from '../lib/host'
 import { t, intlLocale } from '../lib/i18n'
 import Icon from './Icon.vue'
+import TextSlots from './TextSlots.vue'
 
 // Start-up state of the plugin (refreshed here by Status), or the simulated state of the demo
 const startState = computed(() => (apiMode ? boot : DEMO_STATUS))
@@ -49,7 +50,7 @@ const usable = computed(() => !needsInstall.value && engine.value.state === 'ok'
 const STATE = { ok: t('in service'), missing: t('not found'), misconfigured: t('misconfigured'), unsupported: t('unsupported version'), failing: t('failing its test run') }
 const SOURCE = { setting: t('wkhtmltopdfPath setting'), providence: t('Providence external_applications.conf'), path: t('server PATH') }
 const fmtDate = (d) => (d ? new Date(d).toLocaleString(intlLocale) : '')
-const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt” build, on the web server. Install the wkhtmltox 0.12.6.1 package that matches your system, published at https://github.com/wkhtmltopdf/packaging/releases (for example {command}), then click “Check again”. The wkhtmltopdf package shipped by Debian and Ubuntu does not have the patched Qt and is not suitable. If the program is installed outside the PATH, give its path below.', { command: '<code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code>' })
+const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt” build, on the web server. Install the wkhtmltox 0.12.6.1 package that matches your system, published at https://github.com/wkhtmltopdf/packaging/releases (for example {command}), then click “Check again”. The wkhtmltopdf package shipped by Debian and Ubuntu does not have the patched Qt and is not suitable. If the program is installed outside the PATH, give its path below.')
 </script>
 
 <template>
@@ -103,7 +104,7 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
             <dt v-if="engine.reason">{{ t('Reason') }}</dt><dd v-if="engine.reason">{{ engine.reason }}</dd>
           </dl>
           <template v-if="engine.state !== 'ok'">
-            <p class="msg" v-html="wkHelp"></p>
+            <p class="msg"><TextSlots :text="wkHelp"><template #command><code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code></template></TextSlots></p>
             <label class="field">{{ t('Path to wkhtmltopdf (wkhtmltopdfPath)') }}
               <input v-model="path" class="input" type="text" placeholder="/usr/local/bin/wkhtmltopdf" maxlength="500" />
             </label>

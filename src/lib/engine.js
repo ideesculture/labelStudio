@@ -2,11 +2,13 @@
 // The same file is used for the editor preview, the print screen and the wkhtmltopdf PDF:
 // it is not rewritten here, it is loaded as is (global script LabelStudioPrint).
 import { ref } from 'vue'
-import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
-import renderSource from '../../providencePlugin/labelStudio/print/render.js?raw'
+import { PRINT_SOURCES } from '../data/printSources.js'
+import { boot } from './api.js'
+import { t } from './i18n.js'
 import '../../providencePlugin/labelStudio/print/print.css'
 
-function loadScript(code, id) {
+// Demo and development only (data/printSources.js): engine bundled as text, run by an inline script
+function inlineScript(code, id) {
   if (document.getElementById(id)) return
   const s = document.createElement('script')
   s.id = id
@@ -14,15 +16,48 @@ function loadScript(code, id) {
   document.head.appendChild(s)
 }
 
+/** Absolute URL of a file of the plugin's print directory (LABELSTUDIO_BOOT.printBase, LsAssets/Get/print). */
+export function printFileUrl(base, name) {
+  return new URL(String(base).replace(/\/?$/, '/') + name, location.href).href
+}
+
+/**
+ * Loads print/vendor/qrcode.js (unless already there) then print/render.js into a document, by URL from the plugin
+ * (no script given as text: allowed by a strict Content Security Policy). Resolves once render.js has run.
+ * @param {Document} doc
+ * @param {string} base printBase of the start-up data
+ */
+export function loadPrintScripts(doc, base) {
+  const names = doc.defaultView?.qrcode ? ['render.js'] : ['qrcode.js', 'render.js']
+  return Promise.all(names.map((name) => new Promise((resolve, reject) => {
+    const s = doc.createElement('script')
+    s.src = printFileUrl(base, name)
+    s.async = false // run in order: render.js uses qrcode
+    s.onload = () => resolve(undefined)
+    s.onerror = () => reject(new Error(t('The print engine could not be loaded.')))
+    doc.head.appendChild(s)
+  }))).then(() => undefined)
+}
+
+let engineLoad = Promise.resolve()
+
 /**
  * Loads the engine (startup.js). The plugin host page already loads print/qrcode.js and print/render.js
- * (LsAssets): they are kept. Otherwise (development, demo), the copy bundled with the application is loaded.
+ * (LsAssets): they are kept. Otherwise the plugin loads them by URL (printBase), and the demo and the development
+ * server run the copy bundled with the application. engineReady() tells when it is there.
  */
 export function initEngine() {
   if (window.LabelStudioPrint) return
-  if (!window.qrcode) loadScript(qrSource, 'ls-qrcode')
-  loadScript(renderSource, 'ls-render')
+  if (boot && boot.printBase) {
+    engineLoad = loadPrintScripts(document, boot.printBase)
+  } else if (PRINT_SOURCES) {
+    if (!window.qrcode) inlineScript(PRINT_SOURCES.qrcode, 'ls-qrcode')
+    inlineScript(PRINT_SOURCES.render, 'ls-render')
+  }
 }
+
+/** Resolves once the engine is loaded (at once when the host page or the bundled copy provided it). */
+export const engineReady = () => engineLoad
 
 /** Global object of the engine (LabelStudioPrint), once loaded by the host page or by initEngine. */
 export const lsp = () => window.LabelStudioPrint
@@ -36,18 +71,67 @@ let fontBase = null
 // Longest wait for the fonts: past it, text is measured with whatever has loaded
 const FONTS_TIMEOUT_MS = 8000
 
-/** Font base URL: the plugin's (LABELSTUDIO_BOOT.assetsBase) or the mock-up's. */
+/** Font base URL: the plugin's (LABELSTUDIO_BOOT.fontsBase) or the mock-up's. */
 export function defaultFontBase() {
-  const boot = window.LABELSTUDIO_BOOT
   if (boot && boot.fontsBase) return boot.fontsBase.replace(/\/?$/, '/')
   return import.meta.env.BASE_URL + 'fonts/ttf/'
 }
 
-/** Declares all the shipped fonts and waits for them to load (FONTS_TIMEOUT_MS at most). */
+/**
+ * Faces of all the shipped fonts for the window win, built with the FontFace API: unlike the <style> element
+ * written by LabelStudioPrint.injectFontFaces, it needs no 'unsafe-inline' in the Content Security Policy (only
+ * font-src). Null when the browser has no FontFace API; the faces still have to be added to win.document.fonts.
+ * @param {Window} win
+ * @param {string} base
+ */
+export function fontFacesFor(win, base) {
+  const FontFaceOf = /** @type {any} */ (win).FontFace
+  if (typeof FontFaceOf !== 'function' || !win.document.fonts || typeof win.document.fonts.add !== 'function') return null
+  const faces = []
+  for (const [family, def] of Object.entries(lsp().fontFaces)) {
+    for (const [key, name] of Object.entries(def.files)) {
+      const src = 'url("' + String(base + name).replace(/["\\\n]/g, encodeURIComponent) + '") format("truetype")'
+      faces.push(new FontFaceOf(family, src, { weight: String(parseInt(key, 10)), style: key.endsWith('i') ? 'italic' : 'normal' }))
+    }
+  }
+  return faces
+}
+
+/**
+ * Plugin: message when this browser lacks what showing and printing the labels needs under a strict Content
+ * Security Policy (constructed style sheets with adoptedStyleSheets, FontFace API); null when it has it, and in the
+ * demo (which runs inline copies). Old browsers are not supported: no fallback that would need 'unsafe-inline'.
+ * The PDF made by the server does not depend on it.
+ * @param {Window} [win]
+ */
+export function browserTooOld(win = window) {
+  if (!(boot && boot.apiBase)) return null
+  const w = /** @type {any} */ (win)
+  const ok = typeof w.CSSStyleSheet === 'function' && typeof w.CSSStyleSheet.prototype.replaceSync === 'function'
+    && typeof w.Document === 'function' && 'adoptedStyleSheets' in w.Document.prototype
+    && typeof w.FontFace === 'function' && !!w.document.fonts && typeof w.document.fonts.add === 'function'
+  return ok ? null : t('This browser is too old to show and print the labels directly: update it. The PDF made by the server is still available.')
+}
+
+let declaredFaces = []
+
+/**
+ * Declares all the shipped fonts and waits for them to load (FONTS_TIMEOUT_MS at most). Plugin: FontFace API only;
+ * a browser without it gets no fonts here, and is told it is too old only where printing by the browser is offered
+ * (see browserTooOld). Demo: the <style> of the engine otherwise.
+ */
 export function initFonts(base = defaultFontBase()) {
   if (fontBase === base) return
   fontBase = base
-  lsp().injectFontFaces(base, [])
+  const tooOld = browserTooOld()
+  const fontFaces = tooOld ? null : fontFacesFor(window, base)
+  if (fontFaces) {
+    for (const f of declaredFaces) document.fonts.delete(f)
+    for (const f of fontFaces) document.fonts.add(f)
+    declaredFaces = fontFaces
+  } else if (!tooOld) {
+    lsp().injectFontFaces(base, [])
+  }
   const faces = []
   for (const fam of Object.keys(lsp().fontFaces)) {
     for (const key of Object.keys(lsp().fontFaces[fam].files)) {

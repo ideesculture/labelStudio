@@ -62,6 +62,16 @@ describe('French dictionary', () => {
     expect(missing).toEqual([])
   })
 
+  // Translations are shown as text, never as HTML (components/TextSlots.vue places markup around the {parts})
+  it('holds no HTML markup', () => {
+    const markup = /<\/?[a-z][^>]*>/i
+    const withMarkup = Object.entries(fr)
+      .filter(([k, v]) => markup.test(k) || markup.test(JSON.stringify(v)))
+      .map(([k]) => k)
+    expect(withMarkup).toEqual([])
+    expect([...strings.keys()].filter((s) => markup.test(s))).toEqual([])
+  })
+
   it('keeps the same placeholders in every translation', () => {
     const diverging = Object.entries(fr)
       .filter(([k, v]) => placeholders(k) !== placeholders(v))

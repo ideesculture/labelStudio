@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { state, records, printSheet } from '../../store'
 import { PAPERS } from '../../data/presets'
-import { computeLayout, paginate, selectedRecordIds } from '../../lib/engine'
+import { computeLayout, paginate, selectedRecordIds, browserTooOld } from '../../lib/engine'
+import { engineFor } from '../../lib/printing'
 import { recordTitle } from '../../lib/fields'
 import { describeDemoRecord } from '../../data/demo'
 import { fmt, round } from '../../lib/units'
@@ -11,6 +12,7 @@ import NumField from '../NumField.vue'
 import Segmented from '../Segmented.vue'
 import Check from '../Check.vue'
 import Section from '../Section.vue'
+import TextSlots from '../TextSlots.vue'
 import { t, tn } from '../../lib/i18n'
 
 const sheet = computed(() => state.template.sheet)
@@ -19,6 +21,9 @@ const layout = computed(() => computeLayout(sheet.value, label.value))
 const pages = computed(() => paginate(layout.value, sheet.value, records))
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const ids = computed(() => selectedRecordIds(sheet.value, records))
+// Test sheet that the browser would print but is too old for (plugin): printed as a PDF by the server instead
+// (printSheet), said here before the click
+const browserBlocked = computed(() => (engineFor(pages.value.length) === 'browser' ? browserTooOld() : null))
 // Demo records: identifier and summary of their fields
 const demoLines = computed(() => records.map(describeDemoRecord))
 
@@ -62,10 +67,9 @@ const footprint = computed(() => {
   return sheet.value.force ? t('Footprint {w} × {h} mm of {aw} × {ah} mm usable', vars)
     : t('Footprint {w} × {h} mm of {aw} × {ah} mm usable · computed automatically', vars)
 })
-const totalsHtml = computed(() => t('{labels} on {sheets}', {
-  labels: tn('<strong>{n}</strong> label', '<strong>{n}</strong> labels', total.value),
-  sheets: tn('<strong>{n}</strong> sheet', '<strong>{n}</strong> sheets', pages.value.length),
-}))
+// Totals: the numbers in bold, placed by the translated sentences ({count})
+const labelsText = computed(() => tn('{count} label', '{count} labels', total.value))
+const sheetsText = computed(() => tn('{count} sheet', '{count} sheets', pages.value.length))
 </script>
 
 <template>
@@ -151,9 +155,15 @@ const totalsHtml = computed(() => t('{labels} on {sheets}', {
     </Section>
 
     <div class="print-box">
-      <div class="totals" v-html="totalsHtml"></div>
+      <div class="totals">
+        <TextSlots :text="t('{labels} on {sheets}')">
+          <template #labels><TextSlots :text="labelsText"><template #count><strong>{{ total }}</strong></template></TextSlots></template>
+          <template #sheets><TextSlots :text="sheetsText"><template #count><strong>{{ pages.length }}</strong></template></TextSlots></template>
+        </TextSlots>
+      </div>
+      <p v-if="browserBlocked" class="note browser-old" role="status">{{ browserBlocked }}</p>
       <button class="btn primary" :disabled="!total" @click="printSheet"><Icon name="print" :size="15" /> {{ t('Print the sheet') }}</button>
-      <p class="hint">{{ t('In the print dialog: 100% scale, no margins or headers.') }}</p>
+      <p class="hint">{{ browserBlocked ? t('The PDF opens in a new tab: print it at 100%, without fit-to-page.') : t('In the print dialog: 100% scale, no margins or headers.') }}</p>
     </div>
   </div>
 </template>

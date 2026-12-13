@@ -36,9 +36,10 @@ function engineFonts(mode) {
 
 // Plugin build: the demonstration modules of src/data/ are replaced by their <name>.greffon.js counterpart, which
 // has the same exports and no data (context.js: simulated selections; demo.js: fictitious catalogue, vocabulary,
-// simulated installation and configuration; examples.js: example templates of the library). The fictitious
-// catalogue (data/catalog.js) is only imported by them. Nothing from public/ is copied.
-const DEMO_MODULES = ['context', 'demo', 'examples']
+// simulated installation and configuration; examples.js: example templates of the library; printSources.js: text
+// of the rendering engine, injected as inline scripts and styles, which the plugin loads by URL instead). The
+// fictitious catalogue (data/catalog.js) is only imported by them. Nothing from public/ is copied.
+const DEMO_MODULES = ['context', 'demo', 'examples', 'printSources']
 function pluginBuildOnly(command, mode) {
   const dataDir = path.resolve(__dirname, 'src/data')
   return {
@@ -77,6 +78,10 @@ export default defineConfig(({ command, mode }) => ({
   base: command === 'serve' ? '/labelstudio-dev/' : './',
   publicDir: command === 'build' && mode !== 'demo' ? false : 'public',
   plugins: [pluginBuildOnly(command, mode), vue(), engineFonts(mode)],
+  // Plugin build: no console.log, console.debug or console.info (marked as pure, removed by the minifier) and no
+  // debugger statement. console.error and console.warn are kept: an error stays visible in the browser console
+  // (errors.js reports it to the plugin log too, and prevents the default report of unhandled rejections).
+  esbuild: command === 'build' && mode !== 'demo' ? { pure: ['console.log', 'console.debug', 'console.info'], drop: ['debugger'] } : {},
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -95,6 +100,8 @@ export default defineConfig(({ command, mode }) => ({
     emptyOutDir: true,
     target: 'es2020',
     manifest: mode !== 'demo',
+    // no source map: the sources are not published with the plugin
+    sourcemap: false,
     assetsDir: 'assets',
     assetsInlineLimit: (file) => (file.endsWith('.ttf') ? false : undefined),
     chunkSizeWarningLimit: 800,

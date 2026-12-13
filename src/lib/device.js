@@ -1,18 +1,23 @@
 // Tablet detection, aligned with the Comodo tablet theme:
-// - ?appareil=tablette | ordinateur forces the mode (demo, tests);
-// - cookie comodo_appareil=tablette | ordinateur;
+// - ?appareil=tablette | ordinateur forces the mode (demo, development; not in the plugin build: the host page never
+//   sets it);
+// - cookie comodo_appareil=tablette | ordinateur, written by the Comodo theme of the Providence instance (contract);
 // - user agent of the Samsung Galaxy Tab Active5 (SM-X30x), or its client hint model.
 import { reactive } from 'vue'
 
 const TABLET_MODEL = /SM-X30\d/i
 
 function readCookie(name) {
-  const c = document.cookie.split(';').map((s) => s.trim()).find((s) => s.startsWith(name + '='))
-  return c ? decodeURIComponent(c.slice(name.length + 1)) : null
+  try {
+    const c = document.cookie.split(';').map((s) => s.trim()).find((s) => s.startsWith(name + '='))
+    return c ? decodeURIComponent(c.slice(name.length + 1)) : null
+  } catch {
+    return null // cookies refused (sandboxed frame) or badly encoded value
+  }
 }
 
 function detect() {
-  const forced = new URLSearchParams(location.search).get('appareil')
+  const forced = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('appareil') : null
   if (forced === 'tablette' || forced === 'ordinateur') return { tablet: forced === 'tablette', source: 'parameter' }
   const cookie = readCookie('comodo_appareil')
   if (cookie === 'tablette' || cookie === 'ordinateur') return { tablet: cookie === 'tablette', source: 'cookie' }

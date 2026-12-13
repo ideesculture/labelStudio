@@ -4,6 +4,7 @@
 // generic code reaches the demonstration only through these exports. Demo data stays in French on purpose.
 import { reactive, watch } from 'vue'
 import { GROUPS, FIELD_MAP } from './catalog.js'
+import { readItem, writeItem } from '../lib/storage.js'
 
 /* ---------- Fictitious field catalogue (keys op_*, ct_*, mo_*, lo_*) ---------- */
 
@@ -70,6 +71,6 @@ export const demoSession = reactive({ admin: false })
 
 /** Restores the switch of the previous session and keeps it saved (startup.js). */
 export function initDemo() {
-  demoSession.admin = localStorage.getItem(LS_ADMIN) === '1'
-  watch(() => demoSession.admin, (v) => localStorage.setItem(LS_ADMIN, v ? '1' : '0'))
+  demoSession.admin = readItem(LS_ADMIN) === '1'
+  watch(() => demoSession.admin, (v) => writeItem(LS_ADMIN, v ? '1' : '0'))
 }

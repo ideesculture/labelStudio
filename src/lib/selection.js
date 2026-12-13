@@ -72,13 +72,14 @@ function fieldsRequest(template) {
   return { key: 'f' + JSON.stringify(fields), body: { fields } }
 }
 
-async function fetchValues(table, ids, body, onBatch) {
+// priority: of the Records requests in the POST queue (lib/api.js PRIORITIES)
+async function fetchValues(table, ids, body, onBatch, priority = 'user') {
   const per = (boot.limits && boot.limits.recordsPerRequest) || 1000
   const out = []
   let errors = {}
   let missing = 0
   for (let i = 0; i < ids.length; i += per) {
-    const { data } = await api.post('Records', { table, ids: ids.slice(i, i + per), ...body })
+    const { data } = await api.post('Records', { table, ids: ids.slice(i, i + per), ...body }, { priority })
     for (const r of data.records) out.push(flatten(r))
     errors = { ...errors, ...(data.fieldErrors || {}) }
     missing += (data.missing || []).length + (data.denied || []).length
@@ -157,7 +158,8 @@ export function readSample(template) {
   } else {
     const { body } = fieldsRequest(template)
     s = { record: null, promise: null }
-    s.promise = fetchValues(selection.table, selection.ids.slice(0, 1), body)
+    // thumbnail: after the actions of the user waiting with it
+    s.promise = fetchValues(selection.table, selection.ids.slice(0, 1), body, null, 'background')
       .then((r) => (s.record = r.records[0] || null))
       .catch(() => null)
     if (samples.size >= SAMPLES_MAX) samples.delete(samples.keys().next().value)

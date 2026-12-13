@@ -3,15 +3,17 @@
 // source string. The language is fixed at load time: the Providence UI locale given by the plugin host page
 // (LABELSTUDIO_BOOT.locale, e.g. "fr_FR"), otherwise the browser language (stand-alone demo).
 import { DICTIONARIES } from '../locale/index.js'
+import { readHostBoot } from './hostBoot.js'
 
 // English is the source language: no dictionary. Its Intl locale when no region is known.
 const SOURCE_LANG = 'en'
 const SOURCE_INTL = 'en-GB'
 
 function detect() {
-  const boot = typeof window !== 'undefined' ? window.LABELSTUDIO_BOOT || null : null
-  // ?lang=xx in the address forces a language (demo, checks)
-  const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null
+  const boot = readHostBoot()
+  // ?lang=xx in the address forces a language (demo, checks); not in the plugin build, whose language is that of
+  // the Providence user (the host page never sets it)
+  const forced = import.meta.env.MODE !== 'production' && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null
   return String(forced || (boot && boot.locale) || (typeof navigator !== 'undefined' && navigator.language) || SOURCE_LANG)
 }
 

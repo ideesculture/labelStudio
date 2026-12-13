@@ -9,6 +9,7 @@ import { demoLibrarySeed, migrateDemoTemplate } from '../data/examples.js'
 import { api, apiMode, boot } from './api.js'
 import { t } from './i18n.js'
 import { firstFreeName } from './text.js'
+import { readItem, writeItem } from './storage.js'
 import { demoSession, DEMO_GROUP, DEMO_WORDING } from '../data/demo.js'
 
 const LS_LIB = 'labelstudio.library.v1'
@@ -74,14 +75,14 @@ export const SCOPES = reactive({
 export const localStorageAdapter = {
   async list() {
     try {
-      const raw = localStorage.getItem(LS_LIB)
+      const raw = readItem(LS_LIB)
       return raw === null ? null : JSON.parse(raw)
     } catch {
       return []
     }
   },
   async writeAll(entries) {
-    localStorage.setItem(LS_LIB, JSON.stringify(entries))
+    if (!writeItem(LS_LIB, JSON.stringify(entries))) throw new Error(t('The templates could not be saved in this browser (storage full or unavailable).'))
   },
 }
 
@@ -111,8 +112,12 @@ function replaceEntry(entry, oldId = entry.id) {
   else library.items.push(entry)
 }
 
+// Table of the last reading of the library (plugin)
+let loadedTable = null
+
 /** Reloads the library from the API (table of the current selection, if known). */
 async function loadFromApi(table) {
+  loadedTable = table
   const items = []
   let offset = 0
   for (;;) {
@@ -126,6 +131,26 @@ async function loadFromApi(table) {
   library.items = items
   library.ready = true
   return items
+}
+
+/**
+ * Change of the library on the server (plugin). When it got no answer in time, it may have been carried out all
+ * the same (ApiError details.maybeDone): the library is read again before the error is reported, so that what
+ * the user sees, and tries again, is the state of the server (a template saved twice, a revision gone by).
+ */
+async function change(action, body) {
+  try {
+    return await api.post(action, body)
+  } catch (e) {
+    if (e?.details?.maybeDone) {
+      try {
+        await loadFromApi(loadedTable)
+      } catch {
+        // the error reported is that of the change
+      }
+    }
+    throw e
+  }
 }
 
 function entryOf(tpl, scope) {
@@ -183,7 +208,7 @@ export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = n
     if (same) body.revision = baseRevision ?? cur.revision
     // group: the chosen one, otherwise that of the already saved template, otherwise the user's only group
     if (scope === 'region') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? spaces.myGroups[0]?.id ?? null
-    const { data } = await api.post('TemplateSave', body)
+    const { data } = await change('TemplateSave', body)
     const entry = entryFromRecord(data)
     replaceEntry(entry, same ? cur.id : entry.id)
     tpl.id = entry.id
@@ -205,7 +230,7 @@ export async function renameEntry(id, name, baseRevision = null) {
   const e = getEntry(id)
   if (!e || !canWrite(e.scope)) return
   if (apiMode) {
-    const { data } = await api.post('TemplateSave', { id: e.serverId, revision: baseRevision ?? e.revision, scope: scopeToV2(e.scope),
+    const { data } = await change('TemplateSave', { id: e.serverId, revision: baseRevision ?? e.revision, scope: scopeToV2(e.scope),
       groupId: e.group?.id ?? null, template: toSchemaV2({ ...e.template, name }) })
     replaceEntry(entryFromRecord(data), id)
     return
@@ -220,7 +245,7 @@ export async function duplicateEntry(id) {
   const e = getEntry(id)
   if (!e) return null
   if (apiMode) {
-    const { data } = await api.post('TemplateDuplicate', { id: e.serverId, name: uniqueName(t('{name} (copy)', { name: e.name })) })
+    const { data } = await change('TemplateDuplicate', { id: e.serverId, name: uniqueName(t('{name} (copy)', { name: e.name })) })
     const entry = entryFromRecord(data)
     replaceEntry(entry)
     return entry
@@ -234,7 +259,7 @@ export async function duplicateEntry(id) {
 export async function removeFromLibrary(id) {
   const e = getEntry(id)
   if (!e || !canWrite(e.scope)) return
-  if (apiMode) await api.post('TemplateDelete', { id: e.serverId, revision: e.revision })
+  if (apiMode) await change('TemplateDelete', { id: e.serverId, revision: e.revision })
   library.items = library.items.filter((x) => x.id !== id)
   await persist()
 }

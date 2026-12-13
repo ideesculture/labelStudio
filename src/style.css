@@ -139,3 +139,8 @@ button { cursor: pointer; }
 .btn-group { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; background: var(--panel); }
 .btn-group .icon-btn { border-radius: 0; height: 24px; width: 28px; }
 .btn-group .icon-btn + .icon-btn { border-left: 1px solid var(--border); }
+
+/* Start-up error screen (startup.js showStartError): the application could not start */
+.start-error { max-width: 560px; margin: 15vh auto 0; padding: 20px 24px; background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--danger); border-radius: var(--radius); font-family: var(--font); color: var(--text); font-size: 14px; line-height: 1.5; }
+.start-error p { margin: 0; }
+.start-error .start-error-detail { margin-top: 10px; color: var(--text-3); font-family: var(--mono); font-size: 12px; }

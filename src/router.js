@@ -58,7 +58,8 @@ function parse() {
  * returns the function that stops following them.
  */
 export function initRouter() {
-  const from = new URLSearchParams(location.search).get('from')
+  // simulated origin of the selection: demo only (the plugin reads the real selection of the host page)
+  const from = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('from') : null
   Object.assign(ctx, { from: CONTEXTS[from] ? from : 'set', fromUrl: !!CONTEXTS[from] })
   parse()
   window.addEventListener('hashchange', parse)

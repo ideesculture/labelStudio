@@ -5,9 +5,9 @@ import { ref, computed, watch } from 'vue'
 import { context } from '../router'
 import { navigateTo, closeApp } from '../lib/host'
 import { apiMode } from '../lib/api'
-import { computeLayout, pageCount, labelCount } from '../lib/engine'
+import { computeLayout, pageCount, labelCount, browserTooOld } from '../lib/engine'
 import { loadRecords, selection } from '../lib/selection'
-import { printLabels } from '../lib/printing'
+import { printLabels, engineFor } from '../lib/printing'
 import { toast } from '../toast'
 import { reportError } from '../errors'
 import { t, tn } from '../lib/i18n'
@@ -19,6 +19,8 @@ import { t, tn } from '../lib/i18n'
  * o.device: 'desktop' or 'tablet' (sent with the job)
  * o.resetCopies: number of copies back to 1 when the template changes
  * o.failMessage, o.where: message and place of a failed print, for reportError
+ * o.serverWhenBlocked: when the browser is too old to print by itself, print through the server (PDF) instead of
+ *   disabling the printing (tablet: its only button)
  */
 export function usePrintSession(o) {
   const tpl = o.template
@@ -81,6 +83,12 @@ export function usePrintSession(o) {
   const total = computed(() => (tpl.value ? labelCount(layout.value, sheet.value, recs.value) : 0))
 
   /* ---------- Printing ---------- */
+  // Plugin, printing by the browser (singlePageEngine = browser, single sheet) in a browser too old for it: message
+  // shown before anything starts, and printing button disabled (the PDF download stays available), or printing
+  // through the server with o.serverWhenBlocked
+  const browserBlocked = computed(() => (tpl.value && engineFor(totalPages.value) === 'browser' ? browserTooOld() : null))
+  const viaServer = computed(() => !!(o.serverWhenBlocked && browserBlocked.value))
+
   // '' when idle, otherwise 'print' or 'pdf' (download)
   const busy = ref('')
   // last state of the server job (null before the job is created, and on the browser path)
@@ -93,7 +101,7 @@ export function usePrintSession(o) {
   // for a single sheet
   async function run(download = false) {
     // same conditions as the buttons (Ctrl+P included): records read completely
-    if (!total.value || busy.value || selection.loading || selection.recordsError) return
+    if (!total.value || busy.value || selection.loading || selection.recordsError || (!download && browserBlocked.value && !viaServer.value)) return
     busy.value = download ? 'pdf' : 'print'
     progress.value = null
     blockedUrl.value = null
@@ -105,6 +113,7 @@ export function usePrintSession(o) {
         template: tpl.value, templateId: entry?.serverId ?? null, revision: entry?.revision ?? null,
         sheet: sheet.value, records: recs.value, table: ctx.value.table, sel: ctx.value.sel ?? null,
         context: o.fromFile.value ? 'file' : ctx.value.kind, device: o.device, download,
+        engine: viaServer.value ? 'server' : undefined,
         onProgress: (job) => { progress.value = job }, signal: controller.signal,
       })
       if (res.blockedUrl) blockedUrl.value = res.blockedUrl
@@ -113,6 +122,8 @@ export function usePrintSession(o) {
       if (err?.code === 'CANCELLED') toast(t('Printing cancelled.'))
       // cancellation asked but not confirmed by the server: said as it is, not as a cancelled print
       else if (err?.code === 'CANCEL_UNCONFIRMED') toast(err.message, 'error')
+      // browser too old to print by itself: nothing was started, nothing to log
+      else if (err?.code === 'BROWSER_TOO_OLD') toast(err.message, 'error')
       else reportError(err, o.failMessage, o.where)
     } finally {
       busy.value = ''
@@ -150,7 +161,7 @@ export function usePrintSession(o) {
   return {
     ctx, recs, otherType, shownCount, unavailable, unreadableFields,
     copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
-    busy, progress, busyLabel, run, canCancel, cancel, cancelling, goBack,
+    busy, progress, busyLabel, run, canCancel, cancel, cancelling, goBack, browserBlocked,
     nLabels, nPages, nSheets, nRecords,
   }
 }

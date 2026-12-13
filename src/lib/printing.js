@@ -3,12 +3,10 @@
 // browser any more. The setting singlePageEngine = browser keeps browser printing for a
 // single sheet; the server-less demo uses it too. Both paths render with render.js.
 import { api, apiMode, boot } from './api'
-import { lsp, defaultFontBase } from './engine'
+import { lsp, defaultFontBase, fontFacesFor, loadPrintScripts, printFileUrl, browserTooOld } from './engine'
 import { t, lang } from './i18n'
 import { todayText } from './fields'
-import printCss from '../../providencePlugin/labelStudio/print/print.css?raw'
-import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
-import renderSource from '../../providencePlugin/labelStudio/print/render.js?raw'
+import { PRINT_SOURCES } from '../data/printSources.js'
 
 /**
  * Following of a server job:
@@ -45,6 +43,8 @@ function wait(ms, signal) {
 const RENDER_TIMEOUT_MS = 30000
 const RENDER_POLL_MS = 50
 const FRAME_REMOVE_DELAY_MS = 1000
+/** Longest wait for the printing frame to be ready (frame loaded, print.css and engine loaded), in ms. */
+export const FRAME_READY = { timeoutMs: 30000 }
 
 const cancelledError = (job = null) => Object.assign(new Error(t('Printing cancelled.')), { code: 'CANCELLED', job })
 
@@ -97,7 +97,8 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
   // Asks the server to cancel the job; returns the job as the server answers it, or null if it did not answer
   const cancelOnServer = async () => {
     try {
-      return (await api.post('JobCancel', { id: job.id })).data || null
+      // first in the POST queue: a cancellation never waits behind readings (lib/api.js PRIORITIES)
+      return (await api.post('JobCancel', { id: job.id }, { priority: 'cancel' })).data || null
     } catch {
       return null
     }
@@ -125,10 +126,13 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
     await wait(intervalMs * 2 ** Math.min(networkErrors, 4), signal)
     if (signal && signal.aborted) continue
     try {
-      job = (await api.get('Job', { id: job.id })).data
+      // the reading is abandoned when the signal aborts: the cancellation is then asked at once (loop start)
+      job = (await api.get('Job', { id: job.id }, { signal })).data
       networkErrors = 0
       track()
     } catch (e) {
+      if (signal && signal.aborted) continue
+      // NETWORK: no answer, or none in time (lib/api.js TIMEOUTS)
       if (e?.code !== 'NETWORK' || ++networkErrors > maxNetworkErrors) throw e
       continue
     }
@@ -171,6 +175,63 @@ export function deliver(job, download) {
   return true
 }
 
+// Style sheet of a document, resolved once loaded; a sheet that cannot be loaded stops the printing
+function linkStylesheet(d, href) {
+  return new Promise((resolve, reject) => {
+    const link = d.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = href
+    link.onload = () => resolve(undefined)
+    link.onerror = () => reject(new Error(t('The print engine could not be loaded.')))
+    d.head.appendChild(link)
+  })
+}
+
+// Adds a CSS rule through the CSS object model (constructed style sheet), which a strict Content Security Policy
+// allows, unlike a <style> element. The browser has it (browserTooOld, checked before printing): no fallback.
+function adoptRule(w, rule) {
+  const sheet = new w.CSSStyleSheet()
+  sheet.replaceSync(rule)
+  w.document.adoptedStyleSheets = [...w.document.adoptedStyleSheets, sheet]
+}
+
+/**
+ * Prepares the printing frame: title, language, print.css, page size, engine, fonts. Plugin: files loaded by URL
+ * from the plugin, page size and fonts through the CSS object model and the FontFace API, so that nothing is
+ * injected as text (strict CSP). Demo and development server: copies bundled with the application (inline).
+ * Resolves the PrintDocument to give to the engine.
+ */
+export async function prepareFrame(w, full, paper) {
+  const d = w.document
+  d.documentElement.lang = lang
+  d.title = t('Labels')
+  const pageRule = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0; }`
+  const printBase = boot && boot.printBase
+  if (printBase) {
+    await Promise.all([linkStylesheet(d, printFileUrl(printBase, 'print.css')), loadPrintScripts(d, printBase)])
+    adoptRule(w, pageRule)
+    const faces = fontFacesFor(w, full.fontBase)
+    if (!faces) throw new Error(browserTooOld(w) || t('The labels could not be rendered.'))
+    for (const f of faces) d.fonts.add(f)
+    // fonts declared here: the engine does not write its <style> of @font-face rules
+    const { fontBase, ...withoutFontBase } = full
+    return withoutFontBase
+  }
+  if (PRINT_SOURCES) {
+    const style = d.createElement('style')
+    style.textContent = PRINT_SOURCES.css + '\n' + pageRule
+    d.head.appendChild(style)
+    for (const code of [PRINT_SOURCES.qrcode, PRINT_SOURCES.render]) {
+      const s = d.createElement('script')
+      s.textContent = code
+      d.head.appendChild(s)
+    }
+    // demo, development server: the engine writes its @font-face rules itself (fontBase)
+    return full
+  }
+  throw new Error(t('The print engine could not be loaded.'))
+}
+
 /**
  * Browser printing: document rendered by render.js (screen mode) in a hidden frame,
  * then the browser's print dialog. doc: PrintDocument without fontBase or mode.
@@ -180,55 +241,69 @@ export function browserPrint(doc) {
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
-    document.body.appendChild(frame)
-    const w = frame.contentWindow
-    const d = frame.contentDocument
     const fontBase = new URL(defaultFontBase(), location.href).href
     const full = { v: 1, inputs: {}, today: todayText(), pageRange: { from: 1, to: null }, limits: { maxPages: 2000 }, ...doc, mode: 'screen', fontBase }
     const paper = lsp().paperSize(full.sheet)
-    d.open()
-    d.write(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title></title></head><body></body></html>`)
-    d.title = t('Labels')
-    d.close()
-    const style = d.createElement('style')
-    style.textContent = printCss + `\n@page { size: ${paper.w}mm ${paper.h}mm; margin: 0; }`
-    d.head.appendChild(style)
-    for (const code of [qrSource, renderSource]) {
-      const s = d.createElement('script')
-      s.textContent = code
-      d.head.appendChild(s)
-    }
-    const started = Date.now()
+    let started = 0
+    let settled = false
     const done = () => { setTimeout(() => frame.remove(), FRAME_REMOVE_DELAY_MS) }
-    const poll = () => {
-      const r = w.LS_RESULT
-      if (!r && Date.now() - started < RENDER_TIMEOUT_MS) { setTimeout(poll, RENDER_POLL_MS); return }
-      if (!r || !r.ok) {
-        done()
-        reject(Object.assign(new Error((r && r.message) || t('The labels could not be rendered.')), { code: (r && r.code) || 'RENDER' }))
-        return
-      }
-      w.addEventListener('afterprint', done)
-      w.focus()
-      w.print()
-      resolve({ pages: r.pages, labels: r.labels })
+    const fail = (err) => {
+      if (settled) return
+      settled = true
+      clearTimeout(readyTimer)
+      done()
+      reject(Object.assign(err instanceof Error ? err : new Error(t('The labels could not be rendered.')), { code: err?.code || 'RENDER' }))
     }
-    w.LabelStudioPrint.run(full)
-    poll()
+    // frame, print.css and engine: never an endless wait
+    const readyTimer = setTimeout(() => {
+      fail(Object.assign(new Error(t('Printing could not be prepared: reload the page and try again.')), { code: 'FRAME_TIMEOUT' }))
+    }, FRAME_READY.timeoutMs)
+    const start = () => {
+      const w = frame.contentWindow
+      prepareFrame(w, full, paper).then((printDoc) => {
+        if (settled) return
+        clearTimeout(readyTimer)
+        started = Date.now()
+        const poll = () => {
+          const r = w.LS_RESULT
+          if (!r && Date.now() - started < RENDER_TIMEOUT_MS) { setTimeout(poll, RENDER_POLL_MS); return }
+          if (!r || !r.ok) {
+            fail(Object.assign(new Error((r && r.message) || t('The labels could not be rendered.')), { code: (r && r.code) || 'RENDER' }))
+            return
+          }
+          settled = true
+          w.addEventListener('afterprint', done)
+          w.focus()
+          w.print()
+          resolve({ pages: r.pages, labels: r.labels })
+        }
+        w.LabelStudioPrint.run(printDoc)
+        poll()
+      }, fail)
+    }
+    // The empty document of the frame is used once loaded (no document.write)
+    frame.addEventListener('load', start, { once: true })
+    frame.src = 'about:blank'
+    document.body.appendChild(frame)
   })
 }
 
 /**
  * Prints or downloads the labels of the print screen.
- * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, inputs, onProgress, signal}
+ * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, inputs, onProgress, signal,
+ *   engine}; engine 'server' (plugin): PDF made by the server even where the browser would print (see browserTooOld)
  * signal (AbortSignal, server path): aborting it cancels the job (error with code CANCELLED).
  * Returns {pages, labels, engine}; server path also {job, blockedUrl}: blockedUrl is the URL of the PDF
  * when the browser blocked its new tab (to offer as a link), otherwise null.
  */
 export async function printLabels(o) {
   const pages = lsp().pageCount({ template: o.template, sheet: o.sheet, records: o.records })
-  const engine = o.download ? (apiMode ? 'server' : 'browser') : engineFor(pages)
+  // o.engine 'server': PDF made by the server even for a single sheet (browser too old to print by itself)
+  const engine = o.download || (o.engine === 'server' && apiMode) ? (apiMode ? 'server' : 'browser') : engineFor(pages)
   if (engine === 'browser') {
+    // checked before anything is prepared (the print screens also disable their button, see usePrintSession)
+    const tooOld = browserTooOld()
+    if (tooOld) throw Object.assign(new Error(tooOld), { code: 'BROWSER_TOO_OLD' })
     const t0 = Date.now()
     const res = await browserPrint({ template: o.template, sheet: o.sheet, records: o.records.map(toPrintRecord), inputs: o.inputs || {} })
     if (apiMode) {
@@ -236,7 +311,7 @@ export async function printLabels(o) {
         templateId: o.templateId ?? null, templateName: o.template.name || '', table: o.table, sel: o.sel ?? null,
         context: o.context, records: o.records.length, labels: res.labels, pages: res.pages,
         copies: Math.max(1, o.sheet.copies || 1), durationMs: Date.now() - t0, device: o.device || 'desktop',
-      } }).catch(() => {})
+      } }, { priority: 'background' }).catch(() => {})
     }
     return { ...res, engine }
   }

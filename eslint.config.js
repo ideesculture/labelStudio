@@ -5,7 +5,7 @@ import pluginVue from 'eslint-plugin-vue'
 import globals from 'globals'
 
 // Rules that the Vue recommended set reports as warnings ('warn' or 1): errors, now that the code base passes all
-// of them (vue/no-v-html stays a warning below, until the security plan reviews each use)
+// of them
 const isWarning = (level) => {
   const severity = Array.isArray(level) ? level[0] : level
   return severity === 'warn' || severity === 1
@@ -40,8 +40,8 @@ export default [
       'no-shadow': ['error', { builtinGlobals: false, hoist: 'functions' }],
       'vue/no-template-shadow': 'error',
       'no-unused-vars': ['error', { ignoreRestSiblings: true }],
-      // Inner HTML: kept as a warning until the security plan reviews each use
-      'vue/no-v-html': 'warn',
+      // No inner HTML: translated sentences with markup use components/TextSlots.vue
+      'vue/no-v-html': 'error',
       // Layout rules owned by Prettier
       'vue/max-attributes-per-line': 'off',
       'vue/singleline-html-element-content-newline': 'off',

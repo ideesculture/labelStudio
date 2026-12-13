@@ -18,6 +18,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Known vulnerabilities (moderate and above) of the dependencies shipped with the plugin: blocking
+      - run: npm audit --omit=dev --audit-level=moderate
+      # The same for the development tools: reported, not blocking
+      - run: npm audit --audit-level=moderate
+        continue-on-error: true
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

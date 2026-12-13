@@ -7,6 +7,7 @@ import { checkpoint } from './history.js'
 import { isFieldKey } from '../lib/template.js'
 import { CONTEXTS } from '../data/context.js'
 import { printLabels } from '../lib/printing.js'
+import { browserTooOld } from '../lib/engine.js'
 import { api, apiMode } from '../lib/api.js'
 import { selection } from '../lib/selection.js'
 import { toast } from '../toast.js'
@@ -31,7 +32,8 @@ export function initPreviewRecords() {
       .map(([key, definition]) => ({ key, definition }))
     const table = ids.length ? selection.table : (state.template.table || selection.table || 'ca_objects')
     try {
-      const { data } = await api.post('Records', { table, ...(ids.length ? { ids } : { sample: EDITOR_SAMPLE }), fields })
+      // preview: after the actions of the user waiting with it (lib/api.js PRIORITIES)
+      const { data } = await api.post('Records', { table, ...(ids.length ? { ids } : { sample: EDITOR_SAMPLE }), fields }, { priority: 'background' })
       if (n !== seq) return
       const list = data.records.map((r) => ({ ...r.values, _id: r.id, _type: r.type, _title: r.title }))
       records.splice(0, records.length, ...(list.length ? list : [{}]))
@@ -44,7 +46,8 @@ export function initPreviewRecords() {
 }
 
 // Test sheet of the editor: current template (not saved), preview records.
-// PDF made by the server (Q13); printed by the browser in the demo.
+// PDF made by the server (Q13); printed by the browser in the demo, or with singlePageEngine = browser for a single
+// sheet, unless the browser is too old for it (browserTooOld): the PDF of the server then (SheetProps tells it).
 export async function printSheet() {
   if (state.ui.printing) return
   checkpoint()
@@ -53,7 +56,7 @@ export async function printSheet() {
     const tpl = JSON.parse(JSON.stringify(state.template))
     const res = await printLabels({
       template: tpl, templateId: null, sheet: tpl.sheet, records, table: tpl.table || 'ca_objects', sel: null,
-      context: 'editor', device: 'desktop', download: false,
+      context: 'editor', device: 'desktop', download: false, engine: browserTooOld() ? 'server' : undefined,
     })
     if (res.blockedUrl) toast(t('The browser blocked the new tab.'), 'error', { href: res.blockedUrl, label: t('Open the PDF') })
     else if (res.engine === 'server') toast(t('Test sheet ready: {labels} label(s), {pages} page(s)', { labels: res.labels, pages: res.pages }))

@@ -53,15 +53,19 @@ describe('lib/selection readSample', () => {
     expect(requests).toHaveLength(1)
   })
 
+  // POST requests leave one at a time (lib/api.js): they are counted once all have left
   it('keeps the answers of the last 50 templates', async () => {
     await mod.readSample(tpl(0)).promise
     for (let n = 1; n <= 49; n++) mod.readSample(tpl(n))
     mod.readSample(tpl(0)) // used again: now the most recent
     mod.readSample(tpl(50))
+    await flush()
     expect(requests).toHaveLength(51)
     mod.readSample(tpl(0))
+    await flush()
     expect(requests).toHaveLength(51)
     mod.readSample(tpl(1)) // the oldest, dropped
+    await flush()
     expect(requests).toHaveLength(52)
   })
 })

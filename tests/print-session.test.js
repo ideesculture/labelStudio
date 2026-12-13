@@ -7,7 +7,7 @@ import { createApp, ref, computed, nextTick } from 'vue'
 // The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
-vi.mock('../src/lib/printing.js', () => ({ printLabels: vi.fn() }))
+vi.mock('../src/lib/printing.js', () => ({ printLabels: vi.fn(), engineFor: () => 'browser' }))
 
 const { printLabels } = await import('../src/lib/printing.js')
 const { usePrintSession } = await import('../src/composables/usePrintSession.js')
