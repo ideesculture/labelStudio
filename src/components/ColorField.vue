@@ -4,6 +4,9 @@ import { t } from '../lib/i18n'
 const props = defineProps({
   modelValue: { type: String, default: '' },
   allowNone: { type: Boolean, default: false },
+  // id of the hexadecimal field, for a <label for> placed outside; otherwise label names it
+  inputId: { type: String, default: null },
+  label: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -25,11 +28,11 @@ function onHex(e) {
   <div class="color">
     <label class="swatch" :class="{ none: !modelValue }" :title="modelValue || t('No colour')">
       <span class="chip" :style="{ background: modelValue || 'transparent' }"></span>
-      <input type="color" :value="modelValue || '#ffffff'" @input="emit('update:modelValue', $event.target.value)" />
+      <input type="color" :value="modelValue || '#ffffff'" :aria-label="t('Choose a colour')" @input="emit('update:modelValue', $event.target.value)" />
     </label>
-    <input class="hex" :value="modelValue ? modelValue.toUpperCase() : t('None')" spellcheck="false"
+    <input :id="inputId" class="hex" :aria-label="inputId ? null : label || t('Colour')" :value="modelValue ? modelValue.toUpperCase() : t('None')" spellcheck="false"
       @change="onHex" @keydown.enter="$event.target.blur()" />
-    <button v-if="allowNone && modelValue" type="button" class="icon-btn sm" :title="t('No colour')"
+    <button v-if="allowNone && modelValue" type="button" class="icon-btn sm" :title="t('No colour')" :aria-label="t('No colour')"
       @click="emit('update:modelValue', '')"><Icon name="x" :size="13" /></button>
   </div>
 </template>

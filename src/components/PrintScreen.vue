@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, useId } from 'vue'
 import { route, go, editAllowed } from '../router'
 import { library, getEntry, SCOPES } from '../lib/library'
 import { computeLayout } from '../lib/engine'
@@ -20,6 +20,7 @@ import { engineFor } from '../lib/printing'
 import { t, tn } from '../lib/i18n'
 
 const LS_LAST = 'labelstudio.print.last'
+const copiesId = useId()
 
 // Template chosen from a file is not in the library: kept in memory only
 const fileTpl = ref(null)
@@ -28,7 +29,7 @@ const tpl = computed(() => (route.templateId === 'fichier' ? fileTpl.value : ent
 const scope = computed(() => (route.templateId === 'fichier' ? 'file' : entry.value?.scope))
 
 const {
-  ctx, recs, otherType, shownCount,
+  ctx, recs, otherType, shownCount, unavailable, unreadableFields,
   copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
   busy, busyLabel, run, canCancel, cancel, cancelling, goBack,
   nLabels, nSheets, nRecords,
@@ -74,6 +75,9 @@ const typeNames = computed(() => Object.keys(ctx.value.types || {}).join(', '))
 const chooseHint = computed(() => (ctx.value.kind === 'set'
   ? tn('Choose a label template for the {n} record of the set.', 'Choose a label template for the {n} records of the set.', shownCount.value)
   : tn('Choose a label template for the {n} result of the search.', 'Choose a label template for the {n} results of the search.', shownCount.value)))
+const unavailableText = computed(() => tn(
+  '{n} record of the selection cannot be read (deleted, or not allowed): it will not be printed.',
+  '{n} records of the selection cannot be read (deleted, or not allowed): they will not be printed.', unavailable.value))
 const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell left blank).', 'Printing starts at cell {cell} ({n} cells left blank).', start.value, { cell: `<strong>${start.value + 1}</strong>` }))
 </script>
 
@@ -98,6 +102,7 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
           <h1>{{ t('Print labels') }}</h1>
           <p>{{ chooseHint }} {{ t('The preview shows the first record.') }}</p>
         </header>
+        <div v-if="unavailable" class="note warn"><Icon name="warning" :size="15" /><span>{{ unavailableText }}</span></div>
         <div v-if="route.templateId && library.ready" class="note warn"><Icon name="warning" :size="15" /><span>{{ t('This template no longer exists. Choose another one.') }}</span></div>
         <div v-if="library.ready && noTemplate" class="empty">
           <Icon name="label" :size="28" />
@@ -124,17 +129,17 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
           </div>
 
           <div class="field">
-            <span class="flabel">{{ t('Copies per record') }}</span>
+            <label class="flabel" :for="copiesId">{{ t('Copies per record') }}</label>
             <div class="stepper">
-              <button :disabled="copies <= 1" :title="t('Fewer copies')" @click="copies--"><Icon name="minus" :size="15" /></button>
-              <input v-model.number="copies" inputmode="numeric" @change="copies = Math.min(99, Math.max(1, Math.round(copies) || 1))" />
-              <button :disabled="copies >= 99" :title="t('More copies')" @click="copies++"><Icon name="plus" :size="15" /></button>
+              <button :disabled="copies <= 1" :title="t('Fewer copies')" :aria-label="t('Fewer copies')" @click="copies--"><Icon name="minus" :size="15" /></button>
+              <input :id="copiesId" v-model.number="copies" inputmode="numeric" @change="copies = Math.min(99, Math.max(1, Math.round(copies) || 1))" />
+              <button :disabled="copies >= 99" :title="t('More copies')" :aria-label="t('More copies')" @click="copies++"><Icon name="plus" :size="15" /></button>
             </div>
           </div>
 
           <div v-if="tpl.sheet.allowPaperChange" class="field col">
             <span class="flabel">{{ t('Paper') }}</span>
-            <Segmented v-model="paper" :options="paperOpts.filter(o => fits(o.value))" stretch />
+            <Segmented v-model="paper" :options="paperOpts.filter(o => fits(o.value))" stretch :aria-label="t('Paper')" />
           </div>
 
           <div class="field col">
@@ -143,7 +148,7 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
               <p class="hint">{{ t('Click the first free cell, here or on the preview.') }}</p>
               <div class="mini" :style="{ gridTemplateColumns: `repeat(${layout.cols}, 1fr)`, aspectRatio: `${layout.paper.w} / ${layout.paper.h}` }">
                 <button v-for="i in layout.perPage" :key="i" :class="{ used: i - 1 < start, first: i - 1 === start }"
-                  :title="t('Cell {n}', { n: i })" @click="start = i - 1"></button>
+                  :title="t('Cell {n}', { n: i })" :aria-label="t('Cell {n}', { n: i })" :aria-pressed="i - 1 === start" @click="start = i - 1"></button>
               </div>
               <p class="hint" v-html="startHint"></p>
             </template>
@@ -157,6 +162,10 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
               <button class="link small" @click="loadRecords(tpl)">{{ t('Retry') }}</button></span>
           </div>
           <div v-if="selection.loading" class="note"><Icon name="clock" :size="15" /><span>{{ t('Reading records… {done} / {total}', { done: selection.progress, total: selection.ids.length }) }}</span></div>
+          <div v-if="unavailable" class="note warn"><Icon name="warning" :size="15" /><span>{{ unavailableText }}</span></div>
+          <div v-if="unreadableFields.length" class="note warn">
+            <Icon name="warning" :size="15" /><span>{{ t('Fields that cannot be read, printed empty: {list}', { list: unreadableFields.join(', ') }) }}</span>
+          </div>
           <div v-if="otherType" class="note warn"><Icon name="warning" :size="15" /><span>{{ tn('{n} record of another type will not be printed.', '{n} records of another type will not be printed.', otherType) }}</span></div>
           <div class="summary">
             <strong>{{ nLabels(total) }}</strong> {{ t('on {sheets} of {paper}', { sheets: nSheets(totalPages), paper: sheet.paper }) }}

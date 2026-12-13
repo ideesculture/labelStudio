@@ -94,6 +94,53 @@ describe('LabelCanvas', () => {
     expect(state.template.elements[1]).toMatchObject({ x: 40, y: 7, w: 26, h: 26 })
   })
 
+  it('makes each visible element reachable with Tab, named, and selected when reached', async () => {
+    await mount()
+    const hits = [...document.querySelectorAll('.hit')]
+    expect(hits.map((hit) => [hit.getAttribute('tabindex'), hit.getAttribute('role')])).toEqual([['0', 'button'], ['0', 'button']])
+    expect(hits[0].getAttribute('aria-label')).toBe(hits[0].title)
+    hits[1].focus()
+    expect(state.ui.selected).toEqual(['q'])
+    await nextTick()
+    expect(hits[1].getAttribute('aria-pressed')).toBe('true')
+    // reached again while part of a multiple selection: the selection is kept
+    state.ui.selected = ['a', 'q']
+    hits[0].focus()
+    expect(state.ui.selected).toEqual(['a', 'q'])
+  })
+
+  it('selects with Enter, Shift + Enter adding or taking out', async () => {
+    await mount()
+    const hits = [...document.querySelectorAll('.hit')]
+    hits[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(state.ui.selected).toEqual(['a'])
+    hits[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))
+    expect(state.ui.selected).toEqual(['a', 'q'])
+    hits[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))
+    expect(state.ui.selected).toEqual(['a'])
+  })
+
+  it('takes the focus on a click without the focus changing the selection made by the pointer', async () => {
+    state.ui.selected = ['a', 'q']
+    await mount()
+    const hit = document.querySelectorAll('.hit')[1]
+    // Shift + click takes q out of the selection: getting the focus must not select it again
+    hit.dispatchEvent(pointer('pointerdown', { clientX: px(45), clientY: px(15), shiftKey: true }))
+    window.dispatchEvent(pointer('pointerup'))
+    expect(document.activeElement).toBe(hit)
+    expect(state.ui.selected).toEqual(['a'])
+  })
+
+  it('adds an element that was not selected with Shift + click, the focus not changing the selection', async () => {
+    state.ui.selected = ['a']
+    await mount()
+    const hit = document.querySelectorAll('.hit')[1]
+    hit.dispatchEvent(pointer('pointerdown', { clientX: px(45), clientY: px(15), shiftKey: true }))
+    window.dispatchEvent(pointer('pointerup'))
+    expect(document.activeElement).toBe(hit)
+    expect(state.ui.selected).toEqual(['a', 'q'])
+  })
+
   it('shows the handles of a single unlocked element, and the frame of a multiple selection', async () => {
     state.ui.selected = ['a']
     await mount()

@@ -195,4 +195,9 @@ export default {
   'Cancelling…': 'Annulation…',
   'The configuration could not be read: {message}': 'La configuration n\'a pas pu être lue : {message}',
   'The fields could not be read: {message}': 'Les champs n\'ont pas pu être lus : {message}',
+  'Offer {key} in the editor': 'Proposer {key} dans l\'éditeur',
+  'Label of {key}': 'Libellé de {key}',
+  'Fields that cannot be read, printed empty: {list}': 'Champs illisibles, imprimés vides : {list}',
+  '{n} record of the selection cannot be read (deleted, or not allowed): it will not be printed.': '{n} fiche de la sélection ne peut pas être lue (supprimée ou non autorisée) : elle ne sera pas imprimée.',
+  '{n} records of the selection cannot be read (deleted, or not allowed): they will not be printed.': '{n} fiches de la sélection ne peuvent pas être lues (supprimées ou non autorisées) : elles ne seront pas imprimées.',
 }

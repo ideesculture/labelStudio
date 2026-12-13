@@ -1,20 +1,21 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import Icon from './Icon.vue'
 const props = defineProps({ title: String, collapsed: Boolean })
 const open = ref(!props.collapsed)
+const bodyId = useId()
 </script>
 
 <template>
   <section class="sec" :class="{ closed: !open }">
     <header class="sec-head">
-      <button type="button" class="sec-toggle" @click="open = !open">
+      <button type="button" class="sec-toggle" :aria-expanded="open" :aria-controls="bodyId" @click="open = !open">
         <Icon :name="open ? 'chevronDown' : 'chevronRight'" :size="13" :stroke="2" />
         <span>{{ title }}</span>
       </button>
       <div class="sec-actions"><slot name="actions" /></div>
     </header>
-    <div v-show="open" class="sec-body"><slot /></div>
+    <div v-show="open" :id="bodyId" class="sec-body"><slot /></div>
   </section>
 </template>
 

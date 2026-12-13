@@ -58,7 +58,7 @@ const mm = (v) => v + 'mm'
 
 <template>
   <div class="sheetview" :class="{ space: state.ui.spaceDown, panning }">
-    <div ref="vp" class="viewport scroll" @wheel="onWheel" @pointerdown="onDown">
+    <div ref="vp" class="viewport scroll" data-space-pan @wheel="onWheel" @pointerdown="onDown">
       <div class="pages">
         <div v-if="!layout.perPage" class="empty">
           <Icon name="warning" :size="18" />

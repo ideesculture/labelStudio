@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { demoSession as session } from '../data/demo'
 import { apiMode } from '../lib/api'
 import { ctx, setContext } from '../router'
@@ -10,6 +10,15 @@ import Segmented from './Segmented.vue'
 
 // Demo-only controls: simulated origin of the selection and administrator role
 const open = ref(false)
+const button = ref(null)
+const popId = useId()
+// Escape closes the panel and gives the focus back to its button (and does not clear the editor selection)
+function onEscape(e) {
+  if (!open.value) return
+  e.stopPropagation()
+  open.value = false
+  button.value?.focus()
+}
 const ORIGINS = [
   { value: 'set', label: t('Set') },
   { value: 'search', label: t('Search') },
@@ -17,11 +26,12 @@ const ORIGINS = [
 </script>
 
 <template>
-  <div v-if="!apiMode" class="demo" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
-    <button class="dbtn" :class="{ on: open, admin: session.admin }" :title="t('Demo settings')" @click="open = !open">
+  <div v-if="!apiMode" class="demo" @keydown.esc="onEscape" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
+    <button ref="button" class="dbtn" :class="{ on: open, admin: session.admin }" :title="t('Demo settings')" :aria-expanded="open"
+      :aria-controls="open ? popId : null" @click="open = !open">
       <Icon name="flask" :size="14" />{{ t('Demo') }}<span v-if="session.admin" class="adm">{{ t('admin') }}</span>
     </button>
-    <div v-if="open" class="pop" tabindex="-1">
+    <div v-if="open" :id="popId" class="pop" tabindex="-1">
       <div class="ph">{{ t('Simulation (demo)') }}</div>
       <div class="row2"><span>{{ t('Coming from') }}</span><Segmented :model-value="ctx.from" :options="ORIGINS" @update:model-value="setContext" /></div>
       <Check v-model="session.admin">{{ t('I am an administrator') }}</Check>

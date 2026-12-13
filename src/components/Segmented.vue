@@ -13,7 +13,7 @@ const emit = defineEmits(['update:modelValue'])
   <div class="seg" :class="{ stretch }" role="radiogroup">
     <button v-for="o in options" :key="String(o.value)" type="button" role="radio"
       :aria-checked="modelValue === o.value" :class="{ on: modelValue === o.value }"
-      :title="o.title || o.label" @click="emit('update:modelValue', o.value)">
+      :title="o.title || o.label" :aria-label="iconOnly || !o.label ? o.title || o.label : null" @click="emit('update:modelValue', o.value)">
       <Icon v-if="o.icon" :name="o.icon" :size="15" />
       <span v-if="o.label && !iconOnly">{{ o.label }}</span>
     </button>

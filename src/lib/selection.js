@@ -97,6 +97,9 @@ export async function loadRecords(template) {
   selection.loading = true
   selection.progress = 0
   selection.recordsError = null
+  // what the server reports for the previous template no longer applies
+  selection.fieldErrors = {}
+  selection.missing = 0
   // pending is set before the work starts: without fields to read, the work ends synchronously and its
   // finally block must already find it
   const job = { key, p: null }

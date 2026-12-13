@@ -76,6 +76,10 @@ onMounted(async () => {
 })
 watch(usable, (now, before) => { if (apiMode && now && !before && !started.value) start() })
 // Title of the parent document (optional, § g.5)
+// Toast announced by screen readers: errors at once (assertive), other messages when idle (polite). Both live
+// regions stay in the page, so that the message inserted into them is announced
+const LIVE = ['polite', 'assertive']
+const liveOf = (toast) => (toast.kind === 'error' ? 'assertive' : 'polite')
 const TITLES = { print: t('Print labels'), editor: t('Label editor'), config: t('labelStudio configuration'), install: t('labelStudio installation') }
 watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); postToParent('title', { title: document.title }) }, { immediate: true })
 </script>
@@ -94,12 +98,14 @@ watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); post
     <Icon name="warning" :size="18" />{{ t('The template library could not be loaded: {message}', { message: libraryError.message }) }}
     <button class="btn" @click="start">{{ t('Retry') }}</button>
   </div>
-  <transition name="toast">
-    <div v-if="activeToast" class="toast" :class="activeToast.kind">
-      <Icon :name="activeToast.kind === 'error' ? 'warning' : 'check'" :size="14" />{{ activeToast.msg }}
-      <a v-if="activeToast.link" :href="activeToast.link.href" target="_blank" rel="noopener" @click="closeToast">{{ activeToast.link.label }}</a>
-    </div>
-  </transition>
+  <div v-for="live in LIVE" :key="live" :aria-live="live" aria-atomic="true">
+    <transition name="toast">
+      <div v-if="activeToast && liveOf(activeToast) === live" class="toast" :class="activeToast.kind">
+        <Icon :name="activeToast.kind === 'error' ? 'warning' : 'check'" :size="14" />{{ activeToast.msg }}
+        <a v-if="activeToast.link" :href="activeToast.link.href" target="_blank" rel="noopener" @click="closeToast">{{ activeToast.link.label }}</a>
+      </div>
+    </transition>
+  </div>
 </template>
 
 <style scoped>

@@ -36,6 +36,18 @@ export function usePrintSession(o) {
   // (they depend on the template); the number then comes from the selection itself
   const shownCount = computed(() => (apiMode && !tpl.value ? selection.count : recs.value.length))
 
+  /* ---------- What the server could not read (plugin) ---------- */
+  // Records of the selection left out because they were deleted or are not readable by the user: when the
+  // selection was frozen or read again (Selection, denied), then when their values were read (Records, missing
+  // and denied). The two counts concern different records: the second reading only covers the readable ones.
+  const unavailable = computed(() => (apiMode ? (selection.denied || 0) + (selection.missing || 0) : 0))
+  // Fields of the chosen template that the server cannot read for the user (Records, fieldErrors): printed empty
+  const unreadableFields = computed(() => {
+    if (!apiMode || !tpl.value) return []
+    const defs = tpl.value.fields || {}
+    return Object.keys(selection.fieldErrors || {}).map((key) => defs[key]?.label || key)
+  })
+
   /* ---------- Simple print settings ---------- */
   const copies = ref(1)
   const started = ref(false)
@@ -136,7 +148,7 @@ export function usePrintSession(o) {
   const nRecords = (n) => (ctx.value.kind === 'set' ? tn('{n} record', '{n} records', n) : tn('{n} result', '{n} results', n))
 
   return {
-    ctx, recs, otherType, shownCount,
+    ctx, recs, otherType, shownCount, unavailable, unreadableFields,
     copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
     busy, progress, busyLabel, run, canCancel, cancel, cancelling, goBack,
     nLabels, nPages, nSheets, nRecords,

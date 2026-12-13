@@ -16,6 +16,7 @@ import { unknownFields } from '../lib/template'
 import { setCloseGuard } from '../lib/host'
 import { dirty as isDirty } from '../store'
 import { t } from '../lib/i18n'
+import { modalOpen } from '../lib/modals'
 
 // Template fields missing from its field list (demo keys, old files): rendered empty (§ d.1)
 const unknown = computed(() => (apiMode ? unknownFields(state.template) : []))
@@ -28,6 +29,15 @@ const isTyping = (e) => {
   return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
+// Space held pans the view (label canvas or sheet preview), but only when the key is not meant for something else:
+// focus on nothing in particular (page body) or in the view itself (data-space-pan), never on a button, a check
+// box or a field of the panels, which keep the space bar
+function spacePans(e) {
+  const el = e.target
+  if (!(el instanceof Element) || el === document.body || el === document.documentElement) return true
+  return !!el.closest('[data-space-pan]')
+}
+
 const toolbar = ref(null)
 // View shown (label canvas or sheet preview): its zoom commands (defineExpose)
 const view = ref(null)
@@ -37,14 +47,19 @@ function onKey(e) {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
   if (mod && key === 's') { toolbar.value?.onKey(e); return }
   if (mod && key === 'p') { e.preventDefault(); printSheet(); return }
-  if (isTyping(e)) return
+  // a modal dialog is open (Modal.vue): the editor shortcuts do not apply to the template behind it, wherever
+  // the focus is (it may have fallen on the page body)
+  if (isTyping(e) || modalOpen()) return
   if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
   if (mod && key === 'y') { e.preventDefault(); redo(); return }
   if (mod && (key === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) { e.preventDefault(); view.value?.fit(); return }
   if (mod && (key === '1' || e.code === 'Digit1' || e.code === 'Numpad1')) { e.preventDefault(); view.value?.actual(); return }
   if (mod && (key === '=' || key === '+' || e.code === 'NumpadAdd')) { e.preventDefault(); view.value?.zoomIn(); return }
   if (mod && (key === '-' || e.code === 'NumpadSubtract')) { e.preventDefault(); view.value?.zoomOut(); return }
-  if (key === ' ') { e.preventDefault(); state.ui.spaceDown = true; return }
+  if (key === ' ') {
+    if (spacePans(e)) { e.preventDefault(); state.ui.spaceDown = true }
+    return
+  }
   if (state.ui.view !== 'label') return
   if (mod && key === 'd') { e.preventDefault(); duplicateSelected(); return }
   if (mod && key === 'a') { e.preventDefault(); selectAll(); return }

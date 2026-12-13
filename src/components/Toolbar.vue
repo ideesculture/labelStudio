@@ -53,7 +53,7 @@ function rec(d) {
       <span class="bname">labelStudio</span>
     </div>
     <nav class="screens">
-      <button class="scr on" :title="t('Template editor')">{{ t('Editor') }}</button>
+      <button class="scr on" :title="t('Template editor')" aria-current="page">{{ t('Editor') }}</button>
       <button class="scr" :title="t('Print labels from a selection')" @click="go('print')">{{ t('Print labels') }}</button>
     </nav>
     <span class="sep"></span>
@@ -64,22 +64,22 @@ function rec(d) {
     <Segmented v-model="state.ui.mode" :options="MODES" />
 
     <div class="recnav" :title="recHint">
-      <button class="icon-btn sm" :title="t('Previous record')" @click="rec(-1)"><Icon name="chevronLeft" :size="14" /></button>
-      <select v-model.number="state.ui.record" class="recsel">
+      <button class="icon-btn sm" :title="t('Previous record')" :aria-label="t('Previous record')" @click="rec(-1)"><Icon name="chevronLeft" :size="14" /></button>
+      <select v-model.number="state.ui.record" class="recsel" :aria-label="recHint">
         <option v-for="(r, i) in records" :key="i" :value="i">{{ apiMode ? t('Record {i}/{n} · {title}', { i: i + 1, n: records.length, title: recordTitle(r) }) : t('Sample {i}/{n} · {title}', { i: i + 1, n: records.length, title: recordTitle(r) }) }}</option>
       </select>
-      <button class="icon-btn sm" :title="t('Next record')" @click="rec(1)"><Icon name="chevronRight" :size="14" /></button>
+      <button class="icon-btn sm" :title="t('Next record')" :aria-label="t('Next record')" @click="rec(1)"><Icon name="chevronRight" :size="14" /></button>
     </div>
 
     <span class="sep"></span>
-    <button class="icon-btn" :disabled="!history.canUndo" :title="t('Undo (Ctrl Z)')" @click="undo"><Icon name="undo" /></button>
-    <button class="icon-btn" :disabled="!history.canRedo" :title="t('Redo (Shift Ctrl Z)')" @click="redo"><Icon name="redo" /></button>
+    <button class="icon-btn" :disabled="!history.canUndo" :title="t('Undo (Ctrl Z)')" :aria-label="t('Undo (Ctrl Z)')" @click="undo"><Icon name="undo" /></button>
+    <button class="icon-btn" :disabled="!history.canRedo" :title="t('Redo (Shift Ctrl Z)')" :aria-label="t('Redo (Shift Ctrl Z)')" @click="redo"><Icon name="redo" /></button>
 
     <span class="spacer"></span>
     <DemoMenu />
     <button class="btn" :title="t('Print a test sheet with the sample records (Ctrl P)')" @click="printSheet"><Icon name="print" :size="15" />{{ t('Test sheet') }}</button>
-    <button class="icon-btn" :class="{ on: state.ui.panelOpen }" :title="t('Show / hide properties')"
-      @click="state.ui.panelOpen = !state.ui.panelOpen"><Icon name="panel" /></button>
+    <button class="icon-btn" :class="{ on: state.ui.panelOpen }" :title="t('Show / hide properties')" :aria-label="t('Show / hide properties')"
+      :aria-pressed="state.ui.panelOpen" @click="state.ui.panelOpen = !state.ui.panelOpen"><Icon name="panel" /></button>
   </header>
 </template>
 

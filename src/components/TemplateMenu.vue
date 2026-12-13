@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick, useId } from 'vue'
 import {
   state, records, dirty, canSaveInPlace, saveCurrent, saveAs, renameCurrent, removeInLibrary, openTemplate, newTemplate, importTemplate,
   exportTemplate,
@@ -14,6 +14,9 @@ import TemplatePicker from './TemplatePicker.vue'
 import { t } from '../lib/i18n'
 
 const open = ref(false)
+const button = ref(null)
+const menu = ref(null)
+const menuId = useId()
 const dialog = ref(null) // 'save' | 'saveas' | 'rename' | 'open'
 const renameText = ref('')
 const fileInput = ref(null)
@@ -22,7 +25,51 @@ const T = computed(() => state.template)
 const scopeInfo = computed(() => (T.value.scope ? SCOPES[T.value.scope] : null))
 const writable = computed(() => canSaveInPlace.value)
 
-function close() { open.value = false }
+// Menu closed; the focus goes back to its button when it was in the menu (an item chosen, Escape), so that a
+// dialog opened by the item gives the focus back to the button when it closes
+function close() {
+  const inMenu = !!menu.value && menu.value.contains(document.activeElement)
+  open.value = false
+  if (inMenu) button.value?.focus()
+}
+
+/* ---------- Keyboard of the menu (WAI-ARIA menu button pattern) ---------- */
+const menuItems = () => (menu.value ? [...menu.value.querySelectorAll('[role="menuitem"]:not(:disabled)')] : [])
+async function openMenu(at = 'first') {
+  open.value = true
+  await nextTick()
+  const items = menuItems()
+  items[at === 'last' ? items.length - 1 : 0]?.focus()
+}
+function toggle() {
+  if (open.value) close()
+  else openMenu()
+}
+// Arrows on the button open the menu on its first (down) or last (up) item
+function onButtonKey(e) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  e.preventDefault()
+  e.stopPropagation()
+  openMenu(e.key === 'ArrowUp' ? 'last' : 'first')
+}
+// In the menu: arrows (wrapping), Home and End move between the items; Escape closes. These keys do not reach
+// the shortcuts of the editor (arrows move the selected elements, Escape clears the selection)
+function onMenuKey(e) {
+  const items = menuItems()
+  const i = items.indexOf(document.activeElement)
+  // focus on no item (menu container): down goes to the first one, up to the last one
+  const to = { ArrowDown: i + 1, ArrowUp: i === -1 ? items.length - 1 : i - 1, Home: 0, End: items.length - 1 }[e.key]
+  if (to !== undefined && items.length) {
+    e.preventDefault()
+    e.stopPropagation()
+    items[(to + items.length) % items.length].focus()
+  }
+}
+function onEscape(e) {
+  if (!open.value) return
+  e.stopPropagation()
+  close()
+}
 function confirmDiscard() {
   return !dirty.value || confirm(t('The current template has unsaved changes. Continue anyway?'))
 }
@@ -126,27 +173,31 @@ defineExpose({ onKey })
 </script>
 
 <template>
-  <div class="tmenu" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
-    <button class="tbtn" :class="{ on: open }" :title="t('Template: open, save, rename…')" @click="open = !open">
+  <div class="tmenu" @keydown.esc="onEscape" @focusout="(e) => { if (!e.currentTarget.contains(e.relatedTarget)) open = false }">
+    <button ref="button" class="tbtn" :class="{ on: open }" :title="t('Template: open, save, rename…')" aria-haspopup="menu"
+      :aria-expanded="open" :aria-controls="open ? menuId : null" @click="toggle" @keydown="onButtonKey">
       <Icon name="folder" :size="15" />
       <span class="tn">{{ T.name }}</span>
       <span v-if="scopeInfo" class="sb" :class="'b-' + T.scope">{{ scopeInfo.badge }}</span>
-      <span v-if="dirty" class="dot" :title="t('Unsaved changes')"></span>
+      <span v-if="dirty" class="dot" role="img" :title="t('Unsaved changes')" :aria-label="t('Unsaved changes')"></span>
       <Icon name="chevronDown" :size="13" />
     </button>
-    <div v-if="open" class="menu" tabindex="-1">
-      <button @click="save"><Icon name="save" :size="15" />{{ t('Save') }}<span class="k">Ctrl S</span></button>
-      <button @click="saveAsDialog"><Icon name="copy" :size="15" />{{ t('Save as…') }}<span class="k">{{ t('Shift Ctrl S') }}</span></button>
-      <button @click="renameDialog"><Icon name="edit" :size="15" />{{ t('Rename…') }}</button>
-      <button @click="duplicate"><Icon name="copy" :size="15" />{{ t('Duplicate into my templates…') }}</button>
-      <button :disabled="!writable" @click="remove"><Icon name="trash" :size="15" />{{ t('Delete from the library') }}</button>
-      <hr />
-      <button @click="openDialog"><Icon name="folder" :size="15" />{{ t('Open a template…') }}</button>
-      <button @click="onNew"><Icon name="fileNew" :size="15" />{{ t('New template') }}</button>
-      <hr />
-      <button @click="close(); fileInput.click()"><Icon name="upload" :size="15" />{{ t('Load a JSON file…') }}</button>
-      <button @click="close(); exportTemplate()"><Icon name="download" :size="15" />{{ t('Export as a JSON file') }}</button>
-      <p v-if="T.scope && !writable && T.scope !== 'file'" class="mnote">
+    <div v-if="open" class="menu" tabindex="-1" @keydown="onMenuKey">
+      <div :id="menuId" ref="menu" class="items" role="menu" :aria-label="t('Template')"
+          :aria-describedby="T.scope && !writable && T.scope !== 'file' ? menuId + '-note' : null">
+        <button role="menuitem" tabindex="-1" @click="save"><Icon name="save" :size="15" />{{ t('Save') }}<span class="k">Ctrl S</span></button>
+        <button role="menuitem" tabindex="-1" @click="saveAsDialog"><Icon name="copy" :size="15" />{{ t('Save as…') }}<span class="k">{{ t('Shift Ctrl S') }}</span></button>
+        <button role="menuitem" tabindex="-1" @click="renameDialog"><Icon name="edit" :size="15" />{{ t('Rename…') }}</button>
+        <button role="menuitem" tabindex="-1" @click="duplicate"><Icon name="copy" :size="15" />{{ t('Duplicate into my templates…') }}</button>
+        <button role="menuitem" tabindex="-1" :disabled="!writable" @click="remove"><Icon name="trash" :size="15" />{{ t('Delete from the library') }}</button>
+        <hr role="separator" />
+        <button role="menuitem" tabindex="-1" @click="openDialog"><Icon name="folder" :size="15" />{{ t('Open a template…') }}</button>
+        <button role="menuitem" tabindex="-1" @click="onNew"><Icon name="fileNew" :size="15" />{{ t('New template') }}</button>
+        <hr role="separator" />
+        <button role="menuitem" tabindex="-1" @click="close(); fileInput.click()"><Icon name="upload" :size="15" />{{ t('Load a JSON file…') }}</button>
+        <button role="menuitem" tabindex="-1" @click="close(); exportTemplate()"><Icon name="download" :size="15" />{{ t('Export as a JSON file') }}</button>
+      </div>
+      <p v-if="T.scope && !writable && T.scope !== 'file'" :id="menuId + '-note'" class="mnote">
         {{ t('Read-only shared template: “Save” will create a copy in your templates.') }}
       </p>
     </div>
@@ -156,7 +207,7 @@ defineExpose({ onKey })
       :title="dialog === 'save' ? t('Save template') : t('Save as…')" @save="doSave" @close="dialog = null" />
 
     <Modal v-if="dialog === 'rename'" :title="t('Rename template')" @close="dialog = null">
-      <input v-model="renameText" class="input" style="height:34px;font-size:13px" autofocus @keydown.enter="doRename" />
+      <input v-model="renameText" class="input" style="height:34px;font-size:13px" :aria-label="t('Template name')" autofocus @keydown.enter="doRename" />
       <p v-if="T.scope && !writable" class="hint" style="margin-top:8px">{{ t('This shared template cannot be edited: the new name will apply to your copy when you save.') }}</p>
       <template #footer>
         <button class="btn ghost" @click="dialog = null">{{ t('Cancel') }}</button>
@@ -185,6 +236,7 @@ defineExpose({ onKey })
   position: absolute; left: 0; top: 34px; z-index: 150; width: 290px; padding: 6px; display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-pop); outline: none;
 }
+.items { display: flex; flex-direction: column; }
 .menu button {
   display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px;
   background: transparent; text-align: left; font-size: 12.5px;

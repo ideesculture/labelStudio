@@ -142,9 +142,33 @@ const pointer = usePointerDrag({
   },
 })
 
+/* ---------- Keyboard: each element on the label is reachable with Tab; reaching it selects it (unless it is
+   already selected), Enter selects it alone (Shift or Ctrl: added to or taken out of the selection). The arrows,
+   Delete and the other shortcuts of the editor screen then apply to the selection. ---------- */
+
+// true while the focus is given to an element by the pointer, which has already changed the selection
+let pointerFocus = false
+function onElFocus(el) {
+  if (pointerFocus || state.ui.selected.includes(el.id)) return
+  state.ui.selected = [el.id]
+  state.ui.panelTab = 'element'
+}
+function onElEnter(el, e) {
+  if (e.shiftKey || e.ctrlKey || e.metaKey) toggleSelect(el.id)
+  else state.ui.selected = [el.id]
+  state.ui.panelTab = 'element'
+}
+
 function onElDown(el, e) {
   if (e.button !== 0) return
   e.stopPropagation()
+  // the element takes the focus (the default one is prevented on mousedown: no scrolling of the view to show
+  // the whole element), so that the keyboard shortcuts apply after a click as before
+  pointerFocus = true
+  // focusVisible false: no focus ring after a click, even when the last input came from the keyboard (where
+  // the browser supports the option)
+  e.currentTarget.focus({ preventScroll: true, focusVisible: false })
+  pointerFocus = false
   pointer.end() // a drag whose release was never received is closed first
   if (e.shiftKey || e.ctrlKey || e.metaKey) {
     toggleSelect(el.id)
@@ -271,7 +295,7 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
         :sel="selBox ? [selBox.y, selBox.y + selBox.h] : null" :cursor="cursorY" />
     </div>
 
-    <div ref="vp" class="viewport scroll" @scroll="onScroll" @wheel="onWheel" @pointerdown.capture="onDownCapture"
+    <div ref="vp" class="viewport scroll" data-space-pan @scroll="onScroll" @wheel="onWheel" @pointerdown.capture="onDownCapture"
       @pointerdown="onBgDown" @pointermove="onHover" @pointerleave="state.ui.cursor = null"
       @dragover="onDragOver" @dragleave="dropping = false" @drop="onDrop">
       <div class="stage" :style="{ width: stageW + 'px', height: stageH + 'px' }">
@@ -288,8 +312,10 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
           <!-- hit boxes -->
           <div v-for="el in els" v-show="!el.hidden" :key="el.id" class="hit"
             :class="{ sel: state.ui.selected.includes(el.id), locked: el.locked, warn: outside.has(el.id), hover: hoverId === el.id, thin: el.type === 'line' }"
-            :style="pxBox(el, k)" :title="elementName(el, state.template.fields)"
-            @pointerdown="onElDown(el, $event)" @pointerenter="hoverId = el.id" @pointerleave="hoverId = null"></div>
+            :style="pxBox(el, k)" :title="elementName(el, state.template.fields)" tabindex="0" role="button"
+            :aria-label="elementName(el, state.template.fields)" :aria-pressed="state.ui.selected.includes(el.id)"
+            @pointerdown="onElDown(el, $event)" @mousedown.prevent @focus="onElFocus(el)" @keydown.enter="onElEnter(el, $event)"
+            @pointerenter="hoverId = el.id" @pointerleave="hoverId = null"></div>
 
           <SelectionOverlay :scale="k" :box="selectedEls.length > 1 ? selBox : null"
             :element="single && !single.locked ? single : null" :guides="guides" :marquee="marquee"
@@ -303,15 +329,15 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
     </div>
 
     <ViewFooter class="foot" :zoom="z" @zoom="zoomTo" @step="stepZoom" @fit="fit" @actual="zoomTo(1)">
-      <button class="icon-btn sm" :class="{ on: state.ui.grid.show }" :title="t('Show the grid')"
-        @click="state.ui.grid.show = !state.ui.grid.show"><Icon name="grid" :size="15" /></button>
+      <button class="icon-btn sm" :class="{ on: state.ui.grid.show }" :title="t('Show the grid')" :aria-label="t('Show the grid')"
+        :aria-pressed="state.ui.grid.show" @click="state.ui.grid.show = !state.ui.grid.show"><Icon name="grid" :size="15" /></button>
       <button class="icon-btn sm" :class="{ on: state.ui.grid.snap }" :title="t('Snap to grid (hold Alt while moving to ignore it)')"
-        @click="state.ui.grid.snap = !state.ui.grid.snap"><Icon name="magnet" :size="15" /></button>
-      <select v-model.number="state.ui.grid.step" class="step" :title="t('Grid step')">
+        :aria-label="t('Snap to grid (hold Alt while moving to ignore it)')" :aria-pressed="state.ui.grid.snap" @click="state.ui.grid.snap = !state.ui.grid.snap"><Icon name="magnet" :size="15" /></button>
+      <select v-model.number="state.ui.grid.step" class="step" :title="t('Grid step')" :aria-label="t('Grid step')">
         <option v-for="s in STEP_OPTIONS" :key="s" :value="s">{{ fmt(s, 1) }} mm</option>
       </select>
-      <button class="icon-btn sm" :class="{ on: state.ui.smartGuides }" :title="t('Alignment guides')"
-        @click="state.ui.smartGuides = !state.ui.smartGuides"><Icon name="guides" :size="15" /></button>
+      <button class="icon-btn sm" :class="{ on: state.ui.smartGuides }" :title="t('Alignment guides')" :aria-label="t('Alignment guides')"
+        :aria-pressed="state.ui.smartGuides" @click="state.ui.smartGuides = !state.ui.smartGuides"><Icon name="guides" :size="15" /></button>
       <span class="sep"></span>
       <span class="coord">{{ cursorText }}</span>
       <template v-if="selBox">
@@ -364,6 +390,8 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
 .hit.sel { outline: 1px solid var(--accent); background: rgba(36, 86, 214, .05); }
 .hit.warn:not(.sel) { outline: 1px dashed #e08a00; }
 .hit.locked { cursor: default; }
+/* focus reached with the keyboard: drawn over the selection outline */
+.hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .empty-hint {
   position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 6px;

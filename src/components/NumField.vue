@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { pauseHistory, resumeHistory } from '../store'
-import { fmt as fmtNumber } from '../lib/units'
+import { fmt as fmtNumber, parseNumber } from '../lib/units'
 
 const props = defineProps({
   modelValue: { type: Number, default: 0 },
@@ -13,16 +13,16 @@ const props = defineProps({
   label: { type: String, default: '' },
   title: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
+  // id of the input, for a <label for> placed outside the field
+  inputId: { type: String, default: null },
 })
 const emit = defineEmits(['update:modelValue'])
 
 const fmt = (v) => fmtNumber(v, props.decimals)
 const roundD = (v) => Math.round(v * 10 ** props.decimals) / 10 ** props.decimals
 const clampR = (v) => roundD(Math.min(props.max, Math.max(props.min, v)))
-const parse = (s) => {
-  const v = parseFloat(String(s).replace(/\s/g, '').replace(',', '.'))
-  return Number.isNaN(v) ? null : v
-}
+// Comma or point accepted whatever the language; the value emitted is always a number
+const parse = parseNumber
 
 const text = ref(fmt(props.modelValue))
 const focused = ref(false)
@@ -91,7 +91,7 @@ onBeforeUnmount(scrubEnd)
 <template>
   <label class="num" :class="{ disabled, focused }" :title="title">
     <span v-if="label" class="num-label" @pointerdown="scrubStart">{{ label }}</span>
-    <input :value="text" inputmode="decimal" spellcheck="false" :disabled="disabled"
+    <input :id="inputId" :value="text" inputmode="decimal" spellcheck="false" :disabled="disabled" :aria-label="!inputId && title ? title : null"
       @input="onInput" @focus="focused = true; $event.target.select()" @blur="commit" @keydown="onKey" />
     <span v-if="unit" class="num-unit">{{ unit }}</span>
   </label>

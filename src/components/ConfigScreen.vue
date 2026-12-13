@@ -101,7 +101,7 @@ function step(f, d) {
           <label>{{ t('Type') }}
             <select v-model="type" class="select"><option value="">{{ t('All types') }}</option><option v-for="ty in types" :key="ty.code" :value="ty.code">{{ ty.name }}</option></select>
           </label>
-          <input v-model="q" class="input search" type="search" :placeholder="t('Search for a field')" />
+          <input v-model="q" class="input search" type="search" :placeholder="t('Search for a field')" :aria-label="t('Search for a field')" />
           <span class="count">{{ t('{n} / {total} fields offered', { n: enabledCount, total: fields.length }) }}</span>
         </div>
         <p class="hint">{{ t('The settings of a type add to those of “All types”. A saved template keeps its own copy of the fields: it can still be printed identically.') }}</p>
@@ -116,22 +116,23 @@ function step(f, d) {
           :class="{ target: over && over.group === g.id }" @dragover="onGroupOver($event, g)" @drop="onGroupDrop($event, g)"
         >
           <div class="ghead">
-            <input class="input gname" type="text" maxlength="100" :value="g.name" :title="t('Group name')" @change="renameGroup(g, $event.target.value); $event.target.value = g.name" @keydown.enter="$event.target.blur()" />
+            <input class="input gname" type="text" maxlength="100" :value="g.name" :title="t('Group name')" :aria-label="t('Group name')" @change="renameGroup(g, $event.target.value); $event.target.value = g.name" @keydown.enter="$event.target.blur()" />
             <span class="gcount">{{ g.fields.length }}</span>
             <span class="spacer"></span>
             <button class="link small" @click="setAll(shown(g), true)">{{ t('Check all') }}</button>
             <button class="link small" @click="setAll(shown(g), false)">{{ t('Uncheck all') }}</button>
-            <button class="icon-btn sm" :title="t('Move group up')" :disabled="gi === 0" @click="moveGroup(g, -1)"><Icon name="chevronUp" :size="13" /></button>
-            <button class="icon-btn sm" :title="t('Move group down')" :disabled="gi === groups.length - 1" @click="moveGroup(g, 1)"><Icon name="chevronDown" :size="13" /></button>
-            <button v-if="!g.fields.length" class="icon-btn sm" :title="t('Remove this empty group')" @click="removeGroup(g)"><Icon name="close" :size="13" /></button>
+            <button class="icon-btn sm" :title="t('Move group up')" :aria-label="t('Move group up')" :disabled="gi === 0" @click="moveGroup(g, -1)"><Icon name="chevronUp" :size="13" /></button>
+            <button class="icon-btn sm" :title="t('Move group down')" :aria-label="t('Move group down')" :disabled="gi === groups.length - 1" @click="moveGroup(g, 1)"><Icon name="chevronDown" :size="13" /></button>
+            <button v-if="!g.fields.length" class="icon-btn sm" :title="t('Remove this empty group')" :aria-label="t('Remove this empty group')" @click="removeGroup(g)"><Icon name="close" :size="13" /></button>
           </div>
           <div
             v-for="f in shown(g)" :key="f.key" class="row" :data-field="f.key"
             :class="{ off: !f.enabled, dragging: drag === f, before: over && over.key === f.key && over.pos === 'before', after: over && over.key === f.key && over.pos === 'after' }"
             @dragover="onRowOver($event, f)" @drop="onRowDrop($event, g, f)"
           >
-            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? t('Offered in the editor') : t('Hidden in the editor')" @change="touch" />
-            <input v-model="f.label" class="input lbl" type="text" maxlength="255" @input="touch" />
+            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? t('Offered in the editor') : t('Hidden in the editor')"
+              :aria-label="t('Offer {key} in the editor', { key: f.key })" @change="touch" />
+            <input v-model="f.label" class="input lbl" type="text" maxlength="255" :aria-label="t('Label of {key}', { key: f.key })" @input="touch" />
             <code class="key" :title="f.kind === 'template' ? f.template : f.bundle">{{ f.key }}</code>
             <span v-if="f.source === 'custom'" class="src">{{ t('added') }}</span>
             <button

@@ -1,6 +1,6 @@
 <script setup>
 // Content of a text, barcode or QR code element: data source, free text, prefix, rendering.
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { state, selectedEl as el, setElementType } from '../../../store'
 import { apiMode } from '../../../lib/api'
 import { paletteGroups, fieldDefinition } from '../../../lib/catalog'
@@ -31,6 +31,9 @@ function onSource() {
   if (def) state.template.fields[key] = def
 }
 
+const uid = useId()
+const id = (name) => `${uid}-${name}`
+
 const PREFIX_HINT = { text: t('e.g. “OA”, “Dep.”'), barcode: t('e.g. “INV-”'), qr: t('e.g. “https://…”') }
 const PREFIX_TITLE = {
   text: t('Text placed before the value'),
@@ -47,17 +50,17 @@ const RENDER = [
 <template>
   <Section :title="t('Content')">
     <div class="prow">
-      <span class="lbl">{{ t('Source') }}</span>
-      <select v-model="el.source" class="select" @change="onSource">
+      <label class="lbl" :for="id('source')">{{ t('Source') }}</label>
+      <select :id="id('source')" v-model="el.source" class="select" @change="onSource">
         <optgroup v-for="g in SOURCES" :key="g.label" :label="g.label">
           <option v-for="f in g.fields" :key="f.key" :value="f.key">{{ f.label }}</option>
         </optgroup>
       </select>
     </div>
-    <textarea v-if="el.source === 'free'" v-model="el.text" class="textarea" rows="2" :placeholder="t('Enter the text')"></textarea>
+    <textarea v-if="el.source === 'free'" v-model="el.text" class="textarea" rows="2" :placeholder="t('Enter the text')" :aria-label="t('Free text')"></textarea>
     <div class="prow">
-      <span class="lbl">{{ t('Prefix') }}</span>
-      <input v-model="el.prefix" class="input" :placeholder="PREFIX_HINT[el.type]" :title="PREFIX_TITLE[el.type]" spellcheck="false" />
+      <label class="lbl" :for="id('prefix')">{{ t('Prefix') }}</label>
+      <input :id="id('prefix')" v-model="el.prefix" class="input" :placeholder="PREFIX_HINT[el.type]" :title="PREFIX_TITLE[el.type]" spellcheck="false" />
     </div>
     <Segmented :model-value="el.type" :options="RENDER" stretch :title="t('Rendering')" @update:model-value="setElementType(el, $event)" />
   </Section>

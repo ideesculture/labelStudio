@@ -321,5 +321,9 @@ export default {
   'This template was changed by someone else since you opened it. Save your version under another name.': 'Ce modèle a été modifié par quelqu\'un d\'autre depuis son ouverture. Enregistrez votre version sous un autre nom.',
   'This template was changed by someone else since you opened it: open it again before renaming it.': 'Ce modèle a été modifié par quelqu\'un d\'autre depuis son ouverture : rouvrez-le avant de le renommer.',
   'Loading the fields…': 'Chargement des champs…',
+  'Choose a colour': 'Choisir une couleur',
+  'Border colour': 'Couleur de la bordure',
+  'Text colour': 'Couleur du texte',
+  'Layers': 'Calques',
   'The fields could not be loaded: {message}': 'Les champs n\'ont pas pu être chargés : {message}',
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { state, setLabelSize } from '../../store'
 import { LABEL_PRESETS, LABEL_MIN, LABEL_MAX } from '../../data/presets'
 import Icon from '../Icon.vue'
@@ -10,6 +10,9 @@ import Section from '../Section.vue'
 import { t, tn } from '../../lib/i18n'
 
 const L = computed(() => state.template.label)
+// ids of the fields named by the labels of the rows
+const uid = useId()
+const fieldId = (name) => `${uid}-${name}`
 const preset = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.w - L.value.width) < 0.01 && Math.abs(p.h - L.value.height) < 0.01)?.id || '')
 const rotated = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.h - L.value.width) < 0.01 && Math.abs(p.w - L.value.height) < 0.01))
 
@@ -30,15 +33,15 @@ const outside = computed(() => {
   <div>
     <Section :title="t('Template')">
       <div class="prow">
-        <span class="lbl">{{ t('Name') }}</span>
-        <input v-model="state.template.name" class="input" spellcheck="false" />
+        <label class="lbl" :for="fieldId('name')">{{ t('Name') }}</label>
+        <input :id="fieldId('name')" v-model="state.template.name" class="input" spellcheck="false" />
       </div>
     </Section>
 
     <Section :title="t('Label size')">
       <div class="prow">
-        <span class="lbl">{{ t('Preset') }}</span>
-        <select class="select" :value="preset" @change="applyPreset($event.target.value)">
+        <label class="lbl" :for="fieldId('preset')">{{ t('Preset') }}</label>
+        <select :id="fieldId('preset')" class="select" :value="preset" @change="applyPreset($event.target.value)">
           <option value="" disabled>{{ rotated ? t('{name} (rotated)', { name: rotated.label }) : t('Custom size') }}</option>
           <option v-for="p in LABEL_PRESETS" :key="p.id" :value="p.id">{{ p.label }}</option>
         </select>
@@ -46,7 +49,7 @@ const outside = computed(() => {
       <div class="size-row">
         <NumField :model-value="L.width" :label="t('W')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Width')"
           @update:model-value="L.width = $event" />
-        <button class="icon-btn" :title="t('Swap width and height')" @click="swap"><Icon name="swap" :size="15" /></button>
+        <button class="icon-btn" :title="t('Swap width and height')" :aria-label="t('Swap width and height')" @click="swap"><Icon name="swap" :size="15" /></button>
         <NumField :model-value="L.height" :label="t('H')" unit="mm" :step="1" :min="LABEL_MIN" :max="LABEL_MAX" :title="t('Height')"
           @update:model-value="L.height = $event" />
       </div>
@@ -54,13 +57,19 @@ const outside = computed(() => {
     </Section>
 
     <Section :title="t('Appearance')">
-      <div class="prow"><span class="lbl">{{ t('Background') }}</span><ColorField v-model="L.bg" /></div>
-      <div class="prow"><span class="lbl">{{ t('Rounded corners') }}</span><NumField v-model="L.radius" unit="mm" :step="0.5" :min="0" :max="50" /></div>
+      <div class="prow"><label class="lbl" :for="fieldId('bg')">{{ t('Background') }}</label><ColorField v-model="L.bg" :input-id="fieldId('bg')" /></div>
+      <div class="prow">
+        <label class="lbl" :for="fieldId('radius')">{{ t('Rounded corners') }}</label>
+        <NumField v-model="L.radius" unit="mm" :step="0.5" :min="0" :max="50" :input-id="fieldId('radius')" />
+      </div>
       <Check v-model="L.showCut">{{ t('Show the cut border') }}</Check>
     </Section>
 
     <Section :title="t('Safety margin')">
-      <div class="prow"><span class="lbl">{{ t('Margin') }}</span><NumField v-model="L.safety" unit="mm" :step="0.5" :min="0" :max="50" /></div>
+      <div class="prow">
+        <label class="lbl" :for="fieldId('safety')">{{ t('Margin') }}</label>
+        <NumField v-model="L.safety" unit="mm" :step="0.5" :min="0" :max="50" :input-id="fieldId('safety')" />
+      </div>
       <Check v-model="L.showSafety">{{ t('Show the margin (dotted line)') }}</Check>
       <div v-if="outside" class="note warn">
         <Icon name="warning" :size="14" />

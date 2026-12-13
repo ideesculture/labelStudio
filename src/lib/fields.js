@@ -1,7 +1,8 @@
 // Palette fields common to the demo and the plugin (group “Other”: special sources and shapes), and the helpers
 // giving a field its label, a sample value and a record its title. The fictitious catalogue of the demo is only
 // reached through the demonstration adapter (data/demo.js).
-import { t, intlLocale } from './i18n.js'
+import { t } from './i18n.js'
+import { boot } from './api.js'
 import { demoField, describeDemoRecord } from '../data/demo.js'
 
 export const OTHER_GROUP = {
@@ -24,8 +25,21 @@ export function fieldLabel(key) {
   return paletteField(key)?.label || key
 }
 
+// Format of the printed date of the day: setting dateFormat of the plugin (start-up data), the one used by the
+// server for the PDF, so that the preview and the browser printing show the same date; default of the setting
+// otherwise (demo). Independent of the language and of the region of the interface.
+const DEFAULT_DATE_FORMAT = 'dd/MM/yyyy'
+
+/** Date in a dateFormat pattern: yyyy, yy, MM and dd are replaced, as by the server (formatToday). */
+export function formatDate(date, format) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const parts = { yyyy: String(date.getFullYear()), yy: pad(date.getFullYear() % 100), MM: pad(date.getMonth() + 1), dd: pad(date.getDate()) }
+  return String(format).replace(/yyyy|yy|MM|dd/g, (token) => parts[token])
+}
+
+/** Today's date as printed on the labels. */
 export function todayFr() {
-  return new Date().toLocaleDateString(intlLocale)
+  return formatDate(new Date(), boot?.settings?.dateFormat || DEFAULT_DATE_FORMAT)
 }
 
 // Sample value of a field for a given record (used by the palette and the renderer)

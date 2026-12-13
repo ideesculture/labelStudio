@@ -56,19 +56,19 @@ function moveMulti(axis, v) {
       <div class="ehead">
         <span class="eico"><Icon name="layers" :size="15" /></span>
         <div class="ename"><strong>{{ t('{n} elements', { n: sel.length }) }}</strong><span class="hint">{{ t('Multiple selection') }}</span></div>
-        <button class="icon-btn" :title="t('Duplicate (Ctrl D)')" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
-        <button class="icon-btn danger" :title="t('Delete (Del)')" @click="removeSelected"><Icon name="trash" :size="15" /></button>
+        <button class="icon-btn" :title="t('Duplicate (Ctrl D)')" :aria-label="t('Duplicate (Ctrl D)')" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
+        <button class="icon-btn danger" :title="t('Delete (Del)')" :aria-label="t('Delete (Del)')" @click="removeSelected"><Icon name="trash" :size="15" /></button>
       </div>
       <Section :title="t('Align and distribute')">
         <div class="row">
           <div class="btn-group">
-            <button v-for="b in ALIGN_BTNS" :key="b.m" class="icon-btn" :title="b.t" @click="align(b.m)"><Icon :name="b.icon" :size="15" /></button>
+            <button v-for="b in ALIGN_BTNS" :key="b.m" class="icon-btn" :title="b.t" :aria-label="b.t" @click="align(b.m)"><Icon :name="b.icon" :size="15" /></button>
           </div>
         </div>
         <div class="row">
           <div class="btn-group">
-            <button class="icon-btn" :title="t('Distribute horizontally (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('x')"><Icon name="distributeH" :size="15" /></button>
-            <button class="icon-btn" :title="t('Distribute vertically (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('y')"><Icon name="distributeV" :size="15" /></button>
+            <button class="icon-btn" :title="t('Distribute horizontally (3 elements or more)')" :aria-label="t('Distribute horizontally (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('x')"><Icon name="distributeH" :size="15" /></button>
+            <button class="icon-btn" :title="t('Distribute vertically (3 elements or more)')" :aria-label="t('Distribute vertically (3 elements or more)')" :disabled="sel.length < 3" @click="distribute('y')"><Icon name="distributeV" :size="15" /></button>
           </div>
           <span class="hint">{{ t('Aligned to the bounds of the selection') }}</span>
         </div>
@@ -89,17 +89,17 @@ function moveMulti(axis, v) {
           <strong :title="elementName(el, state.template.fields)">{{ elementName(el, state.template.fields) }}</strong>
           <span class="hint">{{ { text: t('Text box'), barcode: t('Barcode'), qr: t('QR code'), line: t('Line'), rect: t('Rectangle'), image: t('Image') }[el.type] }}</span>
         </div>
-        <button class="icon-btn" :title="t('Duplicate (Ctrl D)')" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
-        <button class="icon-btn danger" :title="t('Delete (Del)')" @click="removeSelected"><Icon name="trash" :size="15" /></button>
+        <button class="icon-btn" :title="t('Duplicate (Ctrl D)')" :aria-label="t('Duplicate (Ctrl D)')" @click="duplicateSelected"><Icon name="copy" :size="15" /></button>
+        <button class="icon-btn danger" :title="t('Delete (Del)')" :aria-label="t('Delete (Del)')" @click="removeSelected"><Icon name="trash" :size="15" /></button>
       </div>
 
       <div class="quick">
         <div class="btn-group">
-          <button v-for="b in ALIGN_BTNS" :key="b.m" class="icon-btn" :title="b.tl" @click="align(b.m)"><Icon :name="b.icon" :size="15" /></button>
+          <button v-for="b in ALIGN_BTNS" :key="b.m" class="icon-btn" :title="b.tl" :aria-label="b.tl" @click="align(b.m)"><Icon :name="b.icon" :size="15" /></button>
         </div>
         <div class="btn-group">
-          <button class="icon-btn" :title="t('Bring to front')" @click="reorder('front')"><Icon name="front" :size="15" /></button>
-          <button class="icon-btn" :title="t('Send to back')" @click="reorder('back')"><Icon name="back" :size="15" /></button>
+          <button class="icon-btn" :title="t('Bring to front')" :aria-label="t('Bring to front')" @click="reorder('front')"><Icon name="front" :size="15" /></button>
+          <button class="icon-btn" :title="t('Send to back')" :aria-label="t('Send to back')" @click="reorder('back')"><Icon name="back" :size="15" /></button>
         </div>
       </div>
 

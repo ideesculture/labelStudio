@@ -1,6 +1,6 @@
 <script setup>
 // Tablet mode (Galaxy Tab Active5): generate labels only, never edit templates.
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, useId } from 'vue'
 import { route } from '../router'
 import { library, byScope, getEntry, SCOPES, spaces, readTemplateFile, saveFileToMine } from '../lib/library'
 import { computeLayout } from '../lib/engine'
@@ -10,7 +10,8 @@ import { fmt } from '../lib/units'
 import { toast } from '../toast'
 import { reportError } from '../errors'
 import { usePrintSession } from '../composables/usePrintSession'
-import { t } from '../lib/i18n'
+import { t, tn } from '../lib/i18n'
+import { onTabKeydown } from '../lib/tabs'
 import Icon from './Icon.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
@@ -23,6 +24,11 @@ const TABS = [
   { id: 'file', icon: 'fileUp', label: t('File') },
 ]
 const tab = ref('shared')
+const tabIds = TABS.map((tb) => tb.id)
+const uid = useId()
+const tabId = (id) => `${uid}-tab-${id}`
+const panelId = `${uid}-panel`
+const selectTab = (id) => { tab.value = id }
 
 /* ---------- Template choice ---------- */
 const selectedId = ref(null)
@@ -33,7 +39,7 @@ const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value
 
 // Settings, totals and PDF; the number of copies is kept when another template is chosen
 const {
-  ctx, recs, shownCount,
+  ctx, recs, shownCount, unavailable, unreadableFields,
   copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
   busy, run, canCancel, cancel, cancelling, goBack,
   nLabels, nSheets, nRecords,
@@ -122,13 +128,14 @@ const makePdf = () => run(false)
       <!-- Left (landscape) / top (portrait): choice and settings -->
       <section class="choose">
         <h1>{{ t('Labels to generate') }}</h1>
-        <div class="tabs" role="tablist">
-          <button v-for="tb in TABS" :key="tb.id" type="button" role="tab" :aria-selected="tab === tb.id" :class="{ on: tab === tb.id }" @click="tab = tb.id">
+        <div class="tabs" role="tablist" :aria-label="t('Labels to generate')" @keydown="onTabKeydown($event, tabIds, tab, selectTab)">
+          <button v-for="tb in TABS" :id="tabId(tb.id)" :key="tb.id" type="button" role="tab" :aria-selected="tab === tb.id" :aria-controls="panelId"
+            :tabindex="tab === tb.id ? 0 : -1" :class="{ on: tab === tb.id }" @click="selectTab(tb.id)">
             <Icon :name="tb.icon" :size="20" />{{ tb.label }}
           </button>
         </div>
 
-        <div v-if="tab !== 'file'" class="models">
+        <div v-if="tab !== 'file'" :id="panelId" class="models" role="tabpanel" :aria-labelledby="tabId(tab)">
           <template v-for="g in groups" :key="g.id">
             <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span v-if="g.id === 'region' && spaces.groupCode" class="muted"> · {{ spaces.groupCode }}</span></div>
             <button v-for="e in g.items" :key="e.id" type="button" class="model" :class="{ sel: !useFile && e.id === selectedId }" @click="choose(e.id)">
@@ -143,7 +150,7 @@ const makePdf = () => run(false)
           </template>
         </div>
 
-        <div v-else class="file">
+        <div v-else :id="panelId" class="file" role="tabpanel" :aria-labelledby="tabId(tab)">
           <button type="button" class="pick-file" @click="fileInput.click()">
             <Icon name="fileUp" :size="24" />
             <span><strong>{{ t('Choose a template file') }}</strong><small>{{ t('.json file exported from the editor on a computer') }}</small></span>
@@ -197,6 +204,14 @@ const makePdf = () => run(false)
           <Icon name="warning" :size="18" />
           <span class="grow">{{ t('The records could not be read: {message}', { message: selection.recordsError.message }) }}</span>
           <button type="button" class="tbtn" @click="loadRecords(tpl)">{{ t('Retry') }}</button>
+        </div>
+        <div v-if="unavailable" class="err">
+          <Icon name="warning" :size="18" />
+          <span class="grow">{{ tn('{n} record of the selection cannot be read (deleted, or not allowed): it will not be printed.', '{n} records of the selection cannot be read (deleted, or not allowed): they will not be printed.', unavailable) }}</span>
+        </div>
+        <div v-if="tpl && unreadableFields.length" class="err">
+          <Icon name="warning" :size="18" />
+          <span class="grow">{{ t('Fields that cannot be read, printed empty: {list}', { list: unreadableFields.join(', ') }) }}</span>
         </div>
         <div v-if="blockedUrl" class="err">
           <Icon name="warning" :size="18" />

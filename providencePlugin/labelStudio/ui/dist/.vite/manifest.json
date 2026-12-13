@@ -1,40 +1,36 @@
 {
-  "_DemoMenu-DrHrGlvy.js": {
-    "file": "assets/DemoMenu-DrHrGlvy.js",
+  "_DemoMenu-3uO7tnmv.js": {
+    "file": "assets/DemoMenu-3uO7tnmv.js",
     "name": "DemoMenu",
     "imports": [
       "index.html",
-      "_TemplateThumb-GTU4JZQt.js"
+      "_TemplateThumb-D4X-TDr3.js"
     ],
     "css": [
-      "assets/DemoMenu-f10zFzPF.css"
+      "assets/DemoMenu-BmfYeJqR.css"
     ]
   },
-  "_DemoMenu-f10zFzPF.css": {
-    "file": "assets/DemoMenu-f10zFzPF.css",
-    "src": "_DemoMenu-f10zFzPF.css"
+  "_DemoMenu-BmfYeJqR.css": {
+    "file": "assets/DemoMenu-BmfYeJqR.css",
+    "src": "_DemoMenu-BmfYeJqR.css"
   },
   "_SheetPages-BqXE_8ht.css": {
     "file": "assets/SheetPages-BqXE_8ht.css",
     "src": "_SheetPages-BqXE_8ht.css"
   },
-  "_SheetPages-BtbPm8fc.js": {
-    "file": "assets/SheetPages-BtbPm8fc.js",
+  "_SheetPages-DOm95cD9.js": {
+    "file": "assets/SheetPages-DOm95cD9.js",
     "name": "SheetPages",
     "imports": [
       "index.html",
-      "_TemplateThumb-GTU4JZQt.js"
+      "_TemplateThumb-D4X-TDr3.js"
     ],
     "css": [
       "assets/SheetPages-BqXE_8ht.css"
     ]
   },
-  "_TemplateThumb-DIJihNoG.css": {
-    "file": "assets/TemplateThumb-DIJihNoG.css",
-    "src": "_TemplateThumb-DIJihNoG.css"
-  },
-  "_TemplateThumb-GTU4JZQt.js": {
-    "file": "assets/TemplateThumb-GTU4JZQt.js",
+  "_TemplateThumb-D4X-TDr3.js": {
+    "file": "assets/TemplateThumb-D4X-TDr3.js",
     "name": "TemplateThumb",
     "imports": [
       "index.html"
@@ -43,8 +39,12 @@
       "assets/TemplateThumb-DIJihNoG.css"
     ]
   },
+  "_TemplateThumb-DIJihNoG.css": {
+    "file": "assets/TemplateThumb-DIJihNoG.css",
+    "src": "_TemplateThumb-DIJihNoG.css"
+  },
   "index.html": {
-    "file": "assets/index-CtVLVwnr.js",
+    "file": "assets/index-1mvDdVY8.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -56,7 +56,7 @@
       "src/components/ConfigScreen.vue"
     ],
     "css": [
-      "assets/index-B0k9n0aL.css"
+      "assets/index-CQeLi2rm.css"
     ],
     "assets": [
       "assets/Inter-ui-D4uV83Rx.ttf"
@@ -67,7 +67,7 @@
     "src": "src/assets/fonts/Inter-ui.ttf"
   },
   "src/components/ConfigScreen.vue": {
-    "file": "assets/ConfigScreen-B64lGefk.js",
+    "file": "assets/ConfigScreen-Dz-kBaKh.js",
     "name": "ConfigScreen",
     "src": "src/components/ConfigScreen.vue",
     "isDynamicEntry": true,
@@ -75,25 +75,25 @@
       "index.html"
     ],
     "css": [
-      "assets/ConfigScreen-CZnMd_I5.css"
+      "assets/ConfigScreen-C81DMllq.css"
     ]
   },
   "src/components/EditorScreen.vue": {
-    "file": "assets/EditorScreen-2ibcj9J7.js",
+    "file": "assets/EditorScreen-BYmxhW74.js",
     "name": "EditorScreen",
     "src": "src/components/EditorScreen.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_TemplateThumb-GTU4JZQt.js",
-      "_DemoMenu-DrHrGlvy.js"
+      "_TemplateThumb-D4X-TDr3.js",
+      "_DemoMenu-3uO7tnmv.js"
     ],
     "css": [
-      "assets/EditorScreen-CUjLA9GD.css"
+      "assets/EditorScreen-DuPwqSJV.css"
     ]
   },
   "src/components/InstallScreen.vue": {
-    "file": "assets/InstallScreen-CBS3Ouis.js",
+    "file": "assets/InstallScreen-B5XnAaM-.js",
     "name": "InstallScreen",
     "src": "src/components/InstallScreen.vue",
     "isDynamicEntry": true,
@@ -105,32 +105,32 @@
     ]
   },
   "src/components/PrintScreen.vue": {
-    "file": "assets/PrintScreen-BsasCpPC.js",
+    "file": "assets/PrintScreen-BRiNUF5c.js",
     "name": "PrintScreen",
     "src": "src/components/PrintScreen.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_TemplateThumb-GTU4JZQt.js",
-      "_SheetPages-BtbPm8fc.js",
-      "_DemoMenu-DrHrGlvy.js"
+      "_TemplateThumb-D4X-TDr3.js",
+      "_SheetPages-DOm95cD9.js",
+      "_DemoMenu-3uO7tnmv.js"
     ],
     "css": [
-      "assets/PrintScreen-CP7GYYnL.css"
+      "assets/PrintScreen-Uqmc24SZ.css"
     ]
   },
   "src/components/TabletScreen.vue": {
-    "file": "assets/TabletScreen-BE5MdlYr.js",
+    "file": "assets/TabletScreen-ff_5vi63.js",
     "name": "TabletScreen",
     "src": "src/components/TabletScreen.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_TemplateThumb-GTU4JZQt.js",
-      "_SheetPages-BtbPm8fc.js"
+      "_TemplateThumb-D4X-TDr3.js",
+      "_SheetPages-DOm95cD9.js"
     ],
     "css": [
-      "assets/TabletScreen-CIcQTic1.css"
+      "assets/TabletScreen-lvhQfPbl.css"
     ]
   }
 }

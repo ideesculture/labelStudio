@@ -104,6 +104,24 @@ describe('App start-up', () => {
     expect(await readyPost()).toEqual({ type: 'ready', screen: 'install' })
   })
 
+  it('announces the messages: errors at once, the others when idle', async () => {
+    await start('ok', '#/imprimer')
+    expect(await shownSoon('pscreen')).toBe(true)
+    const { toast } = await import('../src/toast.js')
+    const polite = document.querySelector('[aria-live="polite"]')
+    const assertive = document.querySelector('[aria-live="assertive"]')
+    expect(polite.getAttribute('aria-atomic')).toBe('true')
+    toast('Template saved')
+    await flush()
+    expect(polite.textContent).toContain('Template saved')
+    expect(assertive.textContent).not.toContain('Template saved')
+    toast('The template could not be saved.', 'error')
+    await flush()
+    expect(assertive.textContent).toContain('The template could not be saved.')
+    // the live regions stay in the page, so that the next message is announced
+    expect(document.querySelector('[aria-live="polite"]')).toBe(polite)
+  })
+
   it('goes from the installation to the print screen without reloading the page', async () => {
     await start('absent', '#/imprimer')
     const install = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Install')

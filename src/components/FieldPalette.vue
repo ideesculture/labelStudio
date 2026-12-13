@@ -92,12 +92,12 @@ function allToggle() {
         <span>{{ t('Fields') }}</span>
         <span class="count">{{ count }}</span>
         <span class="spacer"></span>
-        <button class="icon-btn sm" :title="t('Collapse / expand all')" @click="allToggle"><Icon name="layers" :size="14" /></button>
+        <button class="icon-btn sm" :title="t('Collapse / expand all')" :aria-label="t('Collapse / expand all')" @click="allToggle"><Icon name="layers" :size="14" /></button>
       </div>
       <label class="search">
         <Icon name="search" :size="14" />
-        <input v-model="q" :placeholder="t('Search for a field or a value')" spellcheck="false" @keydown.esc="q = ''" />
-        <button v-if="q" class="icon-btn sm" :title="t('Clear')" @click="q = ''"><Icon name="x" :size="12" /></button>
+        <input v-model="q" :placeholder="t('Search for a field or a value')" :aria-label="t('Search for a field or a value')" spellcheck="false" @keydown.esc="q = ''" />
+        <button v-if="q" class="icon-btn sm" :title="t('Clear')" :aria-label="t('Clear')" @click="q = ''"><Icon name="x" :size="12" /></button>
       </label>
     </div>
 
@@ -109,7 +109,7 @@ function allToggle() {
           <button class="link-btn" @click="reloadCatalog">{{ t('Retry') }}</button></span>
       </div>
       <div v-for="g in groups" :key="g.id" class="group">
-        <button class="ghead" @click="collapsed[g.id] = !collapsed[g.id]">
+        <button class="ghead" :aria-expanded="isOpen(g)" @click="collapsed[g.id] = !collapsed[g.id]">
           <Icon :name="isOpen(g) ? 'chevronDown' : 'chevronRight'" :size="12" :stroke="2.2" class="chev" />
           <Icon :name="g.icon" :size="14" class="gicon" />
           <span class="gname">{{ g.label }}</span>
@@ -145,7 +145,7 @@ function allToggle() {
           @dragstart="onImgDragStart(img, $event)" @dblclick="placeImage(img)">
           <img :src="img.src" alt="" />
           <span class="tn">{{ img.name }}</span>
-          <button class="icon-btn sm" :title="t('Remove the image (and its occurrences on the label)')" @click.stop="removeImage(img.id)"><Icon name="x" :size="12" /></button>
+          <button class="icon-btn sm" :title="t('Remove the image (and its occurrences on the label)')" :aria-label="t('Remove the image (and its occurrences on the label)')" @click.stop="removeImage(img.id)"><Icon name="x" :size="12" /></button>
         </li>
       </ul>
     </div>

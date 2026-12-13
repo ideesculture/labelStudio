@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import { canWrite, spaces } from '../lib/library'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
@@ -9,6 +9,7 @@ const props = defineProps({ name: { type: String, default: '' }, title: { type: 
 const emit = defineEmits(['save', 'close'])
 
 const nm = ref(props.name)
+const uid = useId()
 const scope = ref('personal')
 // Several groups: the recipient group is chosen here
 const groupId = ref(spaces.myGroups[0]?.id ?? null)
@@ -29,10 +30,10 @@ function submit() {
 <template>
   <Modal :title="title" @close="emit('close')">
     <div class="form">
-      <label class="fl">{{ t('Template name') }}</label>
-      <input v-model="nm" class="input big" autofocus spellcheck="false" @keydown.enter="submit" />
-      <label class="fl">{{ t('Save to') }}</label>
-      <div class="dests">
+      <label class="fl" :for="uid + '-name'">{{ t('Template name') }}</label>
+      <input :id="uid + '-name'" v-model="nm" class="input big" autofocus spellcheck="false" @keydown.enter="submit" />
+      <div :id="uid + '-dest'" class="fl">{{ t('Save to') }}</div>
+      <div class="dests" role="radiogroup" :aria-labelledby="uid + '-dest'">
         <label v-for="d in DESTS" :key="d.id" class="dest" :class="{ on: scope === d.id }">
           <input v-model="scope" type="radio" name="dest" :value="d.id" />
           <span class="dico"><Icon :name="d.icon" :size="16" /></span>
@@ -64,6 +65,8 @@ function submit() {
 .dests { display: flex; flex-direction: column; gap: 6px; }
 .dest { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer; }
 .dest:hover { border-color: #aeb6c0; }
+/* the radio button itself is invisible: the focus is shown on its card */
+.dest:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dest.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .dest input { position: absolute; opacity: 0; }
 .dico { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; background: #eef0f3; color: var(--text-2); flex: none; }

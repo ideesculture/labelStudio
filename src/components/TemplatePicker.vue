@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import {
   byScope, SCOPES, spaces, canWrite, duplicateEntry, readTemplateFile, saveFileToMine,
 } from '../lib/library'
@@ -14,6 +14,7 @@ import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import { t, tn } from '../lib/i18n'
+import { onTabKeydown } from '../lib/tabs'
 
 const props = defineProps({
   record: { type: Object, default: null },
@@ -32,6 +33,14 @@ const TABS = [
 ]
 const tab = ref(props.initialTab)
 const q = ref('')
+const tabIds = TABS.map((tb) => tb.id)
+const uid = useId()
+const tabId = (id) => `${uid}-tab-${id}`
+const panelId = `${uid}-panel`
+function selectTab(id) {
+  tab.value = id
+  q.value = ''
+}
 
 const filter = (list) => {
   const n = norm(q.value.trim())
@@ -131,8 +140,9 @@ async function saveFile() {
 
 <template>
   <div class="picker">
-    <div class="tabs" role="tablist">
-      <button v-for="tb in TABS" :key="tb.id" role="tab" class="tab" :class="{ on: tab === tb.id }" :aria-selected="tab === tb.id" @click="tab = tb.id; q = ''">
+    <div class="tabs" role="tablist" @keydown="onTabKeydown($event, tabIds, tab, selectTab)">
+      <button v-for="tb in TABS" :id="tabId(tb.id)" :key="tb.id" type="button" role="tab" class="tab" :class="{ on: tab === tb.id }"
+        :aria-selected="tab === tb.id" :aria-controls="panelId" :tabindex="tab === tb.id ? 0 : -1" @click="selectTab(tb.id)">
         <span class="tico"><Icon :name="tb.icon" :size="18" /></span>
         <span class="ttxt">
           <span class="tlabel">{{ tb.label }}<span v-if="tb.id !== 'file'" class="tcount">{{ counts[tb.id] }}</span></span>
@@ -141,75 +151,78 @@ async function saveFile() {
       </button>
     </div>
 
-    <label v-if="showSearch" class="search">
-      <Icon name="search" :size="15" />
-      <input v-model="q" :placeholder="t('Filter templates by name')" spellcheck="false" />
-    </label>
+    <div :id="panelId" class="panel" role="tabpanel" :aria-labelledby="tabId(tab)">
+      <label v-if="showSearch" class="search">
+        <Icon name="search" :size="15" />
+        <input v-model="q" :placeholder="t('Filter templates by name')" :aria-label="t('Filter templates by name')" spellcheck="false" />
+      </label>
 
-    <!-- Shared / personal -->
-    <template v-if="tab !== 'file'">
-      <section v-for="s in sections" :key="s.id" class="section">
-        <h3 v-if="s.title"><Icon :name="SCOPES[s.id].icon" :size="15" />{{ s.title }}<span v-if="s.sub" class="muted"> · {{ s.sub }}</span></h3>
-        <div class="grid">
-          <article v-for="e in s.items" :key="e.id" class="card" :class="{ sel: e.id === selectedId }" tabindex="0"
-            @click="emit('pick', e.template)" @keydown.enter="emit('pick', e.template)">
-            <div class="preview"><TemplateThumb :template="e.template" :record="record" :max-w="236" :max-h="128" /></div>
-            <div class="meta">
-              <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ e.scope === 'region' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge }}</span></div>
-              <div class="sub">{{ t('{size} · {paper} · {per} per sheet', { size: info(e.template).size, paper: info(e.template).paper, per: info(e.template).per }) }}</div>
-            </div>
-            <div class="actions" @click.stop>
-              <button class="icon-btn sm" :title="SCOPES[e.scope].shared ? t('Duplicate into my templates to adapt it') : t('Duplicate')" @click="dup(e)"><Icon name="copy" :size="14" /></button>
-              <template v-if="canWrite(e.scope)">
-                <button class="icon-btn sm" :title="t('Rename')" @click="startRename(e)"><Icon name="edit" :size="14" /></button>
-                <button class="icon-btn sm danger" :title="t('Delete')" @click="del(e)"><Icon name="trash" :size="14" /></button>
-              </template>
-            </div>
-          </article>
-          <button v-if="s.id === 'personal' && !q && canCreate" class="card create" @click="emit('create')">
-            <span class="cplus"><Icon name="plus" :size="20" /></span>
-            <span class="name">{{ t('Create a template') }}</span>
-            <span class="sub">{{ t('Opens the editor with a blank template') }}</span>
-          </button>
-        </div>
-        <p v-if="!s.items.length && (s.id !== 'personal' || q)" class="empty">
-          {{ q ? t('No template matches this filter.') : t('No template in this category yet.') }}
+      <!-- Shared / personal -->
+      <template v-if="tab !== 'file'">
+        <section v-for="s in sections" :key="s.id" class="section">
+          <h3 v-if="s.title"><Icon :name="SCOPES[s.id].icon" :size="15" />{{ s.title }}<span v-if="s.sub" class="muted"> · {{ s.sub }}</span></h3>
+          <div class="grid">
+            <article v-for="e in s.items" :key="e.id" class="card" :class="{ sel: e.id === selectedId }" tabindex="0"
+              @click="emit('pick', e.template)" @keydown.enter="emit('pick', e.template)">
+              <div class="preview"><TemplateThumb :template="e.template" :record="record" :max-w="236" :max-h="128" /></div>
+              <div class="meta">
+                <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ e.scope === 'region' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge }}</span></div>
+                <div class="sub">{{ t('{size} · {paper} · {per} per sheet', { size: info(e.template).size, paper: info(e.template).paper, per: info(e.template).per }) }}</div>
+              </div>
+              <div class="actions" @click.stop>
+                <button class="icon-btn sm" :title="SCOPES[e.scope].shared ? t('Duplicate into my templates to adapt it') : t('Duplicate')"
+                  :aria-label="SCOPES[e.scope].shared ? t('Duplicate into my templates to adapt it') : t('Duplicate')" @click="dup(e)"><Icon name="copy" :size="14" /></button>
+                <template v-if="canWrite(e.scope)">
+                  <button class="icon-btn sm" :title="t('Rename')" :aria-label="t('Rename')" @click="startRename(e)"><Icon name="edit" :size="14" /></button>
+                  <button class="icon-btn sm danger" :title="t('Delete')" :aria-label="t('Delete')" @click="del(e)"><Icon name="trash" :size="14" /></button>
+                </template>
+              </div>
+            </article>
+            <button v-if="s.id === 'personal' && !q && canCreate" class="card create" @click="emit('create')">
+              <span class="cplus"><Icon name="plus" :size="20" /></span>
+              <span class="name">{{ t('Create a template') }}</span>
+              <span class="sub">{{ t('Opens the editor with a blank template') }}</span>
+            </button>
+          </div>
+          <p v-if="!s.items.length && (s.id !== 'personal' || q)" class="empty">
+            {{ q ? t('No template matches this filter.') : t('No template in this category yet.') }}
+          </p>
+        </section>
+        <p v-if="tab === 'shared'" class="foot-hint">
+          <Icon name="info" :size="13" />
+          {{ t('Shared templates cannot be edited here: duplicate them into “My templates” to adapt them.') }}
+          <template v-if="canWrite('national')">{{ ' ' + t('Administrator mode is on: you can rename or delete them.') }}</template>
         </p>
-      </section>
-      <p v-if="tab === 'shared'" class="foot-hint">
-        <Icon name="info" :size="13" />
-        {{ t('Shared templates cannot be edited here: duplicate them into “My templates” to adapt them.') }}
-        <template v-if="canWrite('national')">{{ ' ' + t('Administrator mode is on: you can rename or delete them.') }}</template>
-      </p>
-    </template>
+      </template>
 
-    <!-- File -->
-    <section v-else class="section file">
-      <div v-if="!fileTpl" class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop"
-        @click="fileInput.click()">
-        <Icon name="fileUp" :size="30" :stroke="1.5" />
-        <strong>{{ t('Drop a template file here') }}</strong>
-        <span v-html="t('or <u>choose a file</u> on your computer (.json)')"></span>
-        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="loadFile($event.target.files[0]); $event.target.value = ''" />
-      </div>
-      <div v-if="fileError" class="note warn"><Icon name="warning" :size="15" /><span>{{ fileError }}</span></div>
-      <div v-if="fileTpl" class="fpreview">
-        <div class="fthumb"><TemplateThumb :template="fileTpl" :record="record" :max-w="420" :max-h="260" /></div>
-        <div class="finfo">
-          <span class="badge b-file">{{ t('File') }}</span>
-          <div class="fname">{{ fileTpl.name }}</div>
-          <div class="sub">{{ tn('{size} · {paper} · {per} per sheet · {n} element', '{size} · {paper} · {per} per sheet · {n} elements', fileTpl.elements.length, { size: info(fileTpl).size, paper: info(fileTpl).paper, per: info(fileTpl).per }) }}</div>
-          <div class="fbtns">
-            <button class="btn primary" @click="emit('pick', fileTpl)"><Icon name="check" :size="15" />{{ t('{action} this template', { action: pickLabel }) }}</button>
-            <button class="btn" @click="saveFile"><Icon name="save" :size="15" />{{ t('Save to My templates') }}</button>
-            <button class="btn ghost" @click="fileTpl = null">{{ t('Choose another file') }}</button>
+      <!-- File -->
+      <section v-else class="section file">
+        <div v-if="!fileTpl" class="drop" :class="{ over }" role="button" tabindex="0" @dragover.prevent="over = true" @dragleave="over = false"
+          @drop.prevent="onDrop" @click="fileInput.click()" @keydown.enter.prevent="fileInput.click()" @keydown.space.prevent="fileInput.click()">
+          <Icon name="fileUp" :size="30" :stroke="1.5" />
+          <strong>{{ t('Drop a template file here') }}</strong>
+          <span v-html="t('or <u>choose a file</u> on your computer (.json)')"></span>
+          <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="loadFile($event.target.files[0]); $event.target.value = ''" />
+        </div>
+        <div v-if="fileError" class="note warn"><Icon name="warning" :size="15" /><span>{{ fileError }}</span></div>
+        <div v-if="fileTpl" class="fpreview">
+          <div class="fthumb"><TemplateThumb :template="fileTpl" :record="record" :max-w="420" :max-h="260" /></div>
+          <div class="finfo">
+            <span class="badge b-file">{{ t('File') }}</span>
+            <div class="fname">{{ fileTpl.name }}</div>
+            <div class="sub">{{ tn('{size} · {paper} · {per} per sheet · {n} element', '{size} · {paper} · {per} per sheet · {n} elements', fileTpl.elements.length, { size: info(fileTpl).size, paper: info(fileTpl).paper, per: info(fileTpl).per }) }}</div>
+            <div class="fbtns">
+              <button class="btn primary" @click="emit('pick', fileTpl)"><Icon name="check" :size="15" />{{ t('{action} this template', { action: pickLabel }) }}</button>
+              <button class="btn" @click="saveFile"><Icon name="save" :size="15" />{{ t('Save to My templates') }}</button>
+              <button class="btn ghost" @click="fileTpl = null">{{ t('Choose another file') }}</button>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <Modal v-if="renaming" :title="t('Rename template')" @close="renaming = null">
-      <input v-model="renaming.name" class="input big" autofocus @keydown.enter="confirmRename" />
+      <input v-model="renaming.name" class="input big" :aria-label="t('Template name')" autofocus @keydown.enter="confirmRename" />
       <template #footer>
         <button class="btn ghost" @click="renaming = null">{{ t('Cancel') }}</button>
         <button class="btn primary" @click="confirmRename">{{ t('Rename') }}</button>
@@ -220,6 +233,7 @@ async function saveFile() {
 
 <style scoped>
 .picker { display: flex; flex-direction: column; gap: 16px; }
+.panel { display: flex; flex-direction: column; gap: 16px; }
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .tab {
   display: flex; align-items: flex-start; gap: 12px; text-align: left; padding: 12px 14px;
