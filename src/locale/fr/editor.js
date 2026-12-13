@@ -320,4 +320,6 @@ export default {
   'The image could not be added.': 'L\'image n\'a pas pu être ajoutée.',
   'This template was changed by someone else since you opened it. Save your version under another name.': 'Ce modèle a été modifié par quelqu\'un d\'autre depuis son ouverture. Enregistrez votre version sous un autre nom.',
   'This template was changed by someone else since you opened it: open it again before renaming it.': 'Ce modèle a été modifié par quelqu\'un d\'autre depuis son ouverture : rouvrez-le avant de le renommer.',
+  'Loading the fields…': 'Chargement des champs…',
+  'The fields could not be loaded: {message}': 'Les champs n\'ont pas pu être chargés : {message}',
 }

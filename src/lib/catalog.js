@@ -9,20 +9,49 @@ import { t } from './i18n'
 const OTHER = GROUPS.find((g) => g.id === 'au')
 const ICONS = ['flag', 'box', 'shapes', 'pin', 'layers']
 
-export const catalog = reactive({ table: null, type: null, fields: [], loading: false, error: null })
+// loaded: the fields of table and type have been read (a table may have none); error: last reading failed
+export const catalog = reactive({ table: null, type: null, fields: [], loaded: false, loading: false, error: null })
 
-export async function loadCatalog(table, type = null) {
-  if (!apiMode || !table) return
-  if (catalog.table === table && catalog.type === type && catalog.fields.length) return
+// Sequence number of the latest request: an older answer arriving after it is ignored
+let seq = 0
+let pending = null // { table, type, promise } of the request in progress
+
+/**
+ * Loads the field catalogue of a table and type (plugin only). Kept once read, even when empty;
+ * read again after a failure, or when force is set.
+ */
+export function loadCatalog(table, type = null, { force = false } = {}) {
+  if (!apiMode || !table) return Promise.resolve()
+  type = type || null
+  if (pending && pending.table === table && pending.type === type) return pending.promise
+  if (!force && !pending && catalog.loaded && catalog.table === table && catalog.type === type) return Promise.resolve()
+  const n = ++seq
   catalog.loading = true
-  try {
-    const { data } = await api.get('Fields', { table, type: type || null, mode: 'editor' })
-    Object.assign(catalog, { table, type, fields: data.fields.filter((f) => f.enabled !== false), error: null })
-  } catch (e) {
-    catalog.error = e
-  } finally {
-    catalog.loading = false
-  }
+  // another table or type: the fields of the previous one are not offered while this one is read
+  if (catalog.table !== table || catalog.type !== type) Object.assign(catalog, { table, type, fields: [], loaded: false, error: null })
+  const promise = (async () => {
+    try {
+      const { data } = await api.get('Fields', { table, type, mode: 'editor' })
+      if (n !== seq) return
+      Object.assign(catalog, { table, type, fields: data.fields.filter((f) => f.enabled !== false), loaded: true, error: null })
+    } catch (e) {
+      if (n !== seq) return
+      // the fields of another table must not stay offered for this one
+      Object.assign(catalog, { table, type, fields: [], loaded: false, error: e })
+    } finally {
+      if (n === seq) {
+        catalog.loading = false
+        pending = null
+      }
+    }
+  })()
+  pending = { table, type, promise }
+  return promise
+}
+
+/** Reads again the catalogue last asked for (button “Retry” of the palette). */
+export function reloadCatalog() {
+  return loadCatalog(catalog.table, catalog.type, { force: true })
 }
 
 /** Palette groups: [{id, label, icon, fields: [{key, label, kind}]}]. */

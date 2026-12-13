@@ -40,12 +40,17 @@ export function describe(err) {
   return `${err.name}: ${message}${frames ? ' @ ' + frames : ''}`
 }
 
+// Print job errors raised by the browser's following of the job, unknown to the server: they are logged
+// (the trace holds the error name, message and place only, never values of records)
+const CLIENT_JOB_ERRORS = new Set(['TIMEOUT', 'QUEUE_TIMEOUT'])
+
 /**
  * Sends a technical trace of an unexpected error to the plugin log. Not sent: errors answered by the
- * server (ApiError) and failed print jobs (error carrying the job), which the server has already recorded.
+ * server (ApiError) and failed print jobs (error carrying the job), which the server has already recorded,
+ * except the end of the following of a job by the browser (CLIENT_JOB_ERRORS).
  */
 export function logError(err, where) {
-  if (err instanceof ApiError || err?.job) return
+  if (err instanceof ApiError || (err?.job && !CLIENT_JOB_ERRORS.has(err.code))) return
   const message = describe(err)
   const key = where + '|' + message
   if (logged.has(key) || logged.size >= MAX_LOGS) return

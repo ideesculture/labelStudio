@@ -1,15 +1,14 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { route, go, context, editAllowed } from '../router'
-import { closeApp, navigateTo } from '../lib/host'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { route, go, editAllowed } from '../router'
 import { library, getEntry, SCOPES } from '../lib/library'
-import { computeLayout, pageCount, labelCount } from '../lib/engine'
+import { computeLayout } from '../lib/engine'
 import { apiMode } from '../lib/api'
 import { loadRecords, selection } from '../lib/selection'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
-import { openTemplate, newTemplate, toast } from '../store'
-import { reportError } from '../errors'
+import { openTemplate, newTemplate } from '../store'
+import { usePrintSession } from '../composables/usePrintSession'
 import Icon from './Icon.vue'
 import Check from './Check.vue'
 import Segmented from './Segmented.vue'
@@ -17,11 +16,9 @@ import DemoMenu from './DemoMenu.vue'
 import TemplatePicker from './TemplatePicker.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
-import { printLabels, engineFor } from '../lib/printing'
+import { engineFor } from '../lib/printing'
 import { t, tn } from '../lib/i18n'
 
-const ctx = computed(() => context())
-const allRecs = computed(() => ctx.value.records)
 const LS_LAST = 'labelstudio.print.last'
 
 // Template chosen from a file is not in the library: kept in memory only
@@ -29,16 +26,16 @@ const fileTpl = ref(null)
 const entry = computed(() => (route.templateId && route.templateId !== 'fichier' ? getEntry(route.templateId) : null))
 const tpl = computed(() => (route.templateId === 'fichier' ? fileTpl.value : entry.value?.template) || null)
 const scope = computed(() => (route.templateId === 'fichier' ? 'file' : entry.value?.scope))
-// Record values for the chosen template (plugin); type restriction of the template (D3)
-watch(tpl, (tp) => { if (tp) loadRecords(tp) }, { immediate: true })
-const recs = computed(() => {
-  const types = tpl.value?.types
-  return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
+
+const {
+  ctx, recs, otherType, shownCount,
+  copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
+  busy, busyLabel, run, canCancel, cancel, cancelling, goBack,
+  nLabels, nSheets, nRecords,
+} = usePrintSession({
+  template: tpl, entry, fromFile: computed(() => scope.value === 'file'), device: 'desktop', resetCopies: true,
+  failMessage: t('Printing failed'), where: 'PrintScreen.print',
 })
-const otherType = computed(() => allRecs.value.length - recs.value.length)
-// Number of records announced: before a template is chosen, the record values have not been read yet
-// (they depend on the template); the number then comes from the selection itself
-const shownCount = computed(() => (apiMode && !tpl.value ? selection.count : recs.value.length))
 
 function pick(chosen) {
   if (chosen.id && getEntry(chosen.id)) {
@@ -50,68 +47,11 @@ function pick(chosen) {
   }
 }
 
-/* ---------- Simple print settings (not saved in the template) ---------- */
-const copies = ref(1)
-const started = ref(false)
-const start = ref(0)
-const paper = ref(null)
-// PDF whose new tab the browser blocked: offered as a link
-const blockedUrl = ref(null)
-watch(tpl, (tp) => { copies.value = 1; started.value = false; start.value = 0; paper.value = tp?.sheet.paper || null; blockedUrl.value = null })
-
-const sheet = computed(() => {
-  const tp = tpl.value
-  if (!tp) return null
-  return {
-    ...tp.sheet,
-    paper: tp.sheet.allowPaperChange && paper.value ? paper.value : tp.sheet.paper,
-    copies: copies.value,
-    start: started.value ? start.value : 0,
-    fill: 'successive',
-    records: null,
-  }
-})
-const layout = computed(() => (tpl.value ? computeLayout(sheet.value, tpl.value.label) : null))
-// Totals computed without building the pages: the pagination stops at 200 pages
-const totalPages = computed(() => (tpl.value ? pageCount(tpl.value, sheet.value, recs.value) : 0))
-const total = computed(() => (tpl.value ? labelCount(layout.value, sheet.value, recs.value) : 0))
 const paperOpts = computed(() => PAPERS.map((p) => ({ value: p.id, label: p.id })))
 const fits = (pid) => computeLayout({ ...tpl.value.sheet, paper: pid }, tpl.value.label).perPage > 0
 
-// Printing: PDF produced by wkhtmltopdf on the server (Q13); browser in the demo
-// or if singlePageEngine = browser for a single sheet
-const busy = ref('')
-const progress = ref(null)
-async function run(download) {
-  // same conditions as the buttons (Ctrl+P included): records read completely
-  if (!total.value || busy.value || selection.loading || selection.recordsError) return
-  busy.value = download ? 'pdf' : 'print'
-  progress.value = null
-  blockedUrl.value = null
-  try {
-    const res = await printLabels({
-      template: tpl.value, templateId: entry.value?.serverId ?? null, revision: entry.value?.revision ?? null,
-      sheet: sheet.value, records: recs.value, table: ctx.value.table, sel: ctx.value.sel ?? null,
-      context: scope.value === 'file' ? 'file' : ctx.value.kind, device: 'desktop', download,
-      onProgress: (job) => { progress.value = job },
-    })
-    if (res.blockedUrl) blockedUrl.value = res.blockedUrl
-    else if (res.engine === 'server') toast(t('PDF ready: {labels}, {pages}', { labels: nLabels(res.labels), pages: nPages(res.pages) }))
-  } catch (err) {
-    reportError(err, t('Printing failed'), 'PrintScreen.print')
-  } finally {
-    busy.value = ''
-    progress.value = null
-  }
-}
 const print = () => run(false)
 const downloadPdf = () => run(true)
-const busyLabel = computed(() => {
-  const j = progress.value
-  if (!j) return t('Preparing…')
-  if (j.status === 'queued') return j.queuePosition ? t('Queued ({n})…', { n: j.queuePosition }) : t('Queued…')
-  return t('Producing the PDF… {n}%', { n: j.progress || 0 })
-})
 const browserHint = computed(() => engineFor(totalPages.value) === 'browser')
 const onKey = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p' && tpl.value) { e.preventDefault(); print() }
@@ -131,15 +71,6 @@ const lastId = localStorage.getItem(LS_LAST)
 // No usable template for the table and types of the selection
 const noTemplate = computed(() => !library.items.some((e) => !apiMode || !e.table || !ctx.value.table || e.table === ctx.value.table))
 const typeNames = computed(() => Object.keys(ctx.value.types || {}).join(', '))
-function goBack() {
-  if (!apiMode) return
-  if (ctx.value.returnUrl) navigateTo(ctx.value.returnUrl)
-  else closeApp()
-}
-const nLabels = (n) => tn('{n} label', '{n} labels', n)
-const nPages = (n) => tn('{n} page', '{n} pages', n)
-const nSheets = (n) => tn('{n} sheet', '{n} sheets', n)
-const nRecords = (n) => (ctx.value.kind === 'set' ? tn('{n} record', '{n} records', n) : tn('{n} result', '{n} results', n))
 const chooseHint = computed(() => (ctx.value.kind === 'set'
   ? tn('Choose a label template for the {n} record of the set.', 'Choose a label template for the {n} records of the set.', shownCount.value)
   : tn('Choose a label template for the {n} result of the search.', 'Choose a label template for the {n} results of the search.', shownCount.value)))
@@ -232,6 +163,7 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
           </div>
           <button class="btn primary big" :disabled="!total || !!busy || selection.loading || !!selection.recordsError" @click="print"><Icon name="print" :size="18" />{{ busy === 'print' ? busyLabel : t('Print') }}</button>
           <button class="btn big2" :disabled="!total || !!busy || selection.loading || !!selection.recordsError" @click="downloadPdf"><Icon name="download" :size="16" />{{ busy === 'pdf' ? busyLabel : t('Download the PDF') }}</button>
+          <button v-if="canCancel" class="btn ghost big2" :disabled="cancelling" @click="cancel"><Icon name="close" :size="15" />{{ cancelling ? t('Cancelling…') : t('Cancel printing') }}</button>
           <div v-if="blockedUrl" class="note warn">
             <Icon name="warning" :size="15" />
             <span class="grow">{{ t('The browser blocked the new tab.') }} <a :href="blockedUrl" target="_blank" rel="noopener" @click="blockedUrl = null">{{ t('Open the PDF') }}</a></span>

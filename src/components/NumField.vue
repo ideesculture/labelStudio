@@ -1,6 +1,7 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
 import { pauseHistory, resumeHistory } from '../store'
+import { fmt as fmtNumber } from '../lib/units'
 
 const props = defineProps({
   modelValue: { type: Number, default: 0 },
@@ -15,7 +16,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
-const fmt = (v) => (v == null || Number.isNaN(v) ? '' : String(roundD(v)).replace('.', ','))
+const fmt = (v) => fmtNumber(v, props.decimals)
 const roundD = (v) => Math.round(v * 10 ** props.decimals) / 10 ** props.decimals
 const clampR = (v) => roundD(Math.min(props.max, Math.max(props.min, v)))
 const parse = (s) => {
@@ -60,11 +61,13 @@ let scrub = null
 function scrubStart(e) {
   if (props.disabled || e.button !== 0) return
   e.preventDefault()
+  scrubEnd() // a scrub whose release was never received is closed first
   scrub = { x: e.clientX, v: props.modelValue }
   pauseHistory()
   document.body.style.cursor = 'ew-resize'
   window.addEventListener('pointermove', scrubMove)
-  window.addEventListener('pointerup', scrubEnd, { once: true })
+  window.addEventListener('pointerup', scrubEnd)
+  window.addEventListener('pointercancel', scrubEnd)
 }
 function scrubMove(e) {
   const steps = Math.round((e.clientX - scrub.x) / 3)
@@ -72,12 +75,17 @@ function scrubMove(e) {
   text.value = fmt(v)
   emit('update:modelValue', v)
 }
+// Pointer released or taken away by the system, or field unmounted while scrubbing: history resumed once
 function scrubEnd() {
+  if (!scrub) return
   window.removeEventListener('pointermove', scrubMove)
+  window.removeEventListener('pointerup', scrubEnd)
+  window.removeEventListener('pointercancel', scrubEnd)
   document.body.style.cursor = ''
   scrub = null
   resumeHistory()
 }
+onBeforeUnmount(scrubEnd)
 </script>
 
 <template>

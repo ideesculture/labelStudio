@@ -2,8 +2,9 @@
 import { ref, computed } from 'vue'
 import {
   byScope, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, MY_GROUPS, HAS_GROUP, canWrite, duplicateEntry,
-  readTemplateFile, saveToLibrary, uniqueName,
+  readTemplateFile, saveFileToMine,
 } from '../lib/library'
+import { norm } from '../lib/text'
 import { computeLayout } from '../lib/engine'
 import { fmt } from '../lib/units'
 // rename and delete go through the store, which keeps the template open in the editor in step
@@ -32,7 +33,6 @@ const TABS = [
 const tab = ref(props.initialTab)
 const q = ref('')
 
-const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const filter = (list) => {
   const n = norm(q.value.trim())
   return n ? list.filter((e) => norm(e.name).includes(n)) : list
@@ -115,17 +115,15 @@ function onDrop(e) {
   const f = e.dataTransfer.files?.[0]
   if (f) loadFile(f)
 }
-async function saveFileToMine() {
-  const tpl = JSON.parse(JSON.stringify(fileTpl.value))
-  tpl.id = null
-  tpl.name = uniqueName(tpl.name)
+async function saveFile() {
+  let e
   try {
-    await saveToLibrary(tpl, 'personal')
+    e = await saveFileToMine(fileTpl.value)
   } catch (err) {
     reportError(err, t('The template could not be saved.'), 'TemplatePicker.saveFile')
     return
   }
-  toast(t('“{name}” saved to My templates', { name: tpl.name }))
+  toast(t('“{name}” saved to My templates', { name: e.name }))
   fileTpl.value = null
   tab.value = 'personal'
 }
@@ -203,7 +201,7 @@ async function saveFileToMine() {
           <div class="sub">{{ tn('{size} · {paper} · {per} per sheet · {n} element', '{size} · {paper} · {per} per sheet · {n} elements', fileTpl.elements.length, { size: info(fileTpl).size, paper: info(fileTpl).paper, per: info(fileTpl).per }) }}</div>
           <div class="fbtns">
             <button class="btn primary" @click="emit('pick', fileTpl)"><Icon name="check" :size="15" />{{ t('{action} this template', { action: pickLabel }) }}</button>
-            <button class="btn" @click="saveFileToMine"><Icon name="save" :size="15" />{{ t('Save to My templates') }}</button>
+            <button class="btn" @click="saveFile"><Icon name="save" :size="15" />{{ t('Save to My templates') }}</button>
             <button class="btn ghost" @click="fileTpl = null">{{ t('Choose another file') }}</button>
           </div>
         </div>

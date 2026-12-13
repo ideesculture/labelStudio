@@ -10,6 +10,7 @@ import { closeApp } from '../lib/host'
 import { GROUPS } from '../data/catalog'
 import { toast } from '../store'
 import { t } from '../lib/i18n'
+import { norm, firstFreeName } from '../lib/text'
 import Icon from './Icon.vue'
 
 const DEMO_TABLES = [
@@ -45,7 +46,17 @@ function buildGroups(list) {
   for (const g of empty) if (!by.has(g.name)) groups.value.push(g)
 }
 const loading = ref(false)
-const dirty = ref(false)
+// Unsaved changes: to the fields of the table and type shown, and to the settings
+const fieldsDirty = ref(false)
+const settingsDirty = ref(false)
+// The fields shown were read from the server (not while loading, nor after a failed reading): only then may
+// they be saved, since an empty list sent to FieldsSave brings the table back to the default catalogue
+const fieldsLoaded = ref(false)
+const fieldsError = ref(null)
+// Settings read from the server: otherwise the defaults shown must not be saved over the real ones
+const settingsLoaded = ref(!apiMode)
+const canSave = computed(() => !loading.value
+  && ((fieldsDirty.value && fieldsLoaded.value) || (settingsDirty.value && settingsLoaded.value)))
 const q = ref('')
 const settings = ref({ singlePageEngine: 'server', openMode: 'iframe' })
 
@@ -53,41 +64,91 @@ async function loadTables() {
   tables.value = apiMode ? (await api.get('Tables')).data : DEMO_TABLES
   if (!tables.value.some((tb) => tb.table === table.value)) table.value = tables.value[0]?.table || 'ca_objects'
 }
+// Sequence number of the latest reading of the fields: the answer to an older request is ignored
+let fieldsSeq = 0
 async function loadFields() {
+  const n = ++fieldsSeq
   loading.value = true
+  fieldsLoaded.value = false
+  fieldsError.value = null
+  groups.value = []
   try {
-    groups.value = []
-    buildGroups(apiMode
+    const list = apiMode
       ? (await api.get('Fields', { table: table.value, type: type.value || null, mode: 'config' })).data.fields
-      : demoFields())
-    dirty.value = false
-  } catch (e) { toast(e.message, 'error') } finally { loading.value = false }
+      : demoFields()
+    if (n !== fieldsSeq) return
+    buildGroups(list)
+    fieldsDirty.value = false
+    fieldsLoaded.value = true
+  } catch (e) {
+    if (n !== fieldsSeq) return
+    fieldsError.value = e
+    toast(e.message, 'error')
+  } finally {
+    if (n === fieldsSeq) loading.value = false
+  }
 }
 async function loadSettings() {
-  if (apiMode) settings.value = (await api.get('Settings')).data
+  if (!apiMode) return
+  settings.value = (await api.get('Settings')).data
+  settingsLoaded.value = true
 }
-onMounted(async () => {
-  try { await loadTables(); await loadFields(); await loadSettings() } catch (e) { toast(e.message, 'error') }
+// Reading at the opening: tables and fields of the first table, then settings. A failure is shown with
+// “Retry”, which reads again only what is missing (fields being edited are not read over)
+let tablesLoaded = false
+const startError = ref(null)
+async function start() {
+  startError.value = null
+  try {
+    if (!tablesLoaded) {
+      await loadTables()
+      tablesLoaded = true
+      await loadFields()
+    }
+    if (!settingsLoaded.value) await loadSettings()
+  } catch (e) {
+    startError.value = e
+    toast(e.message, 'error')
+  }
+}
+onMounted(start)
+// Changes of table or type made here (going back after a refusal, type reset with the table): no reading
+let quiet = false
+watch([table, type], ([tb], [oldTable, oldType]) => {
+  if (quiet) {
+    quiet = false
+    return
+  }
+  if (fieldsDirty.value) {
+    if (!confirm(t('The changes to the fields have not been saved. Discard them?'))) {
+      quiet = true
+      table.value = oldTable
+      type.value = oldType
+      return
+    }
+    // discarded: no second question if the table or the type changes again while the fields load
+    fieldsDirty.value = false
+  }
+  // the types of the previous table do not apply to this one: a single reading, for all types
+  if (tb !== oldTable && type.value) {
+    quiet = true
+    type.value = ''
+  }
+  loadFields()
+  if (route.templateId !== table.value) history.replaceState(null, '', `${location.pathname}${location.search}#/configuration/${table.value}`)
 })
-watch([table, type], () => { loadFields(); if (route.templateId !== table.value) history.replaceState(null, '', `${location.pathname}${location.search}#/configuration/${table.value}`) })
-watch(table, () => { type.value = '' })
 
 const types = computed(() => tables.value.find((tb) => tb.table === table.value)?.types || [])
-const norm = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const matches = (f) => !q.value || norm(f.label + ' ' + f.key).includes(norm(q.value))
 const shown = (g) => g.fields.filter(matches)
 const enabledCount = computed(() => fields.value.filter((f) => f.enabled).length)
-function setAll(list, on) { for (const f of list) f.enabled = on; dirty.value = true }
+function setAll(list, on) { for (const f of list) f.enabled = on; fieldsDirty.value = true }
 
 /* ---------- groups: add, rename, move, remove ---------- */
 
-function uniqueName(base) {
-  let name = base
-  for (let i = 2; groups.value.some((g) => g.name === name); i++) name = `${base} ${i}`
-  return name
-}
 function addGroup() {
-  const g = { id: ++groupSeq, name: uniqueName(t('New group')), fields: [] }
+  const names = new Set(groups.value.map((x) => x.name))
+  const g = { id: ++groupSeq, name: firstFreeName(t('New group'), names, (b, n) => `${b} ${n}`), fields: [] }
   groups.value.push(g)
   nextTick(() => { const el = document.querySelector(`[data-group="${g.id}"] .gname`); if (el) { el.focus(); el.select() } })
 }
@@ -104,7 +165,7 @@ function renameGroup(g, value) {
     g.name = name
     for (const f of g.fields) f.group = name
   }
-  dirty.value = true
+  fieldsDirty.value = true
 }
 function moveGroup(g, d) {
   const i = groups.value.indexOf(g)
@@ -112,7 +173,7 @@ function moveGroup(g, d) {
   if (j < 0 || j >= groups.value.length) return
   groups.value.splice(i, 1)
   groups.value.splice(j, 0, g)
-  dirty.value = true
+  fieldsDirty.value = true
 }
 function removeGroup(g) {
   if (!g.fields.length) groups.value.splice(groups.value.indexOf(g), 1)
@@ -129,7 +190,7 @@ function place(f, g, ref_ = null, pos = 'after') {
   const i = ref_ ? g.fields.indexOf(ref_) + (pos === 'after' ? 1 : 0) : g.fields.length
   g.fields.splice(i, 0, f)
   f.group = g.name
-  dirty.value = true
+  fieldsDirty.value = true
 }
 function onDragStart(e, f) {
   drag.value = f
@@ -176,28 +237,38 @@ function step(f, d) {
   if (j >= 0 && j < g.fields.length) {
     g.fields.splice(i, 1)
     g.fields.splice(j, 0, f)
-    dirty.value = true
+    fieldsDirty.value = true
   } else {
     const to = groups.value[gi + d]
     if (!to) return
     g.fields.splice(i, 1)
     if (d < 0) to.fields.push(f); else to.fields.unshift(f)
     f.group = to.name
-    dirty.value = true
+    fieldsDirty.value = true
   }
   nextTick(() => { const el = document.querySelector(`[data-field="${CSS.escape(f.key)}"] .grip`); if (el) el.focus() })
 }
 async function save() {
+  if (!canSave.value) return
+  const n = fieldsSeq
+  // only what was read and then changed is sent: settings alone are saved without FieldsSave
+  const sendFields = fieldsDirty.value && fieldsLoaded.value
+  const sendSettings = settingsDirty.value && settingsLoaded.value
   try {
-    if (apiMode) {
+    if (apiMode && sendFields) {
       const body = { table: table.value, type: type.value || null, fields: groups.value.flatMap((g) => g.fields.map((f) => ({ f, group: g.name }))).map(({ f, group }, k) => ({
         key: f.key, enabled: f.enabled, rank: k, label: f.label, group,
         definition: f.source === 'custom' ? (f.kind === 'bundle' ? { kind: 'bundle', bundle: f.bundle } : { kind: 'template', template: f.template, options: f.options }) : null,
       })) }
-      buildGroups((await api.post('FieldsSave', body)).data.fields)
+      const saved = (await api.post('FieldsSave', body)).data.fields
+      // another table or type chosen while saving: the list shown is no longer this one
+      if (n === fieldsSeq) buildGroups(saved)
+    }
+    if (apiMode && sendSettings) {
       await api.post('SettingsSave', { singlePageEngine: settings.value.singlePageEngine, openMode: settings.value.openMode })
     }
-    dirty.value = false
+    if (sendFields && n === fieldsSeq) fieldsDirty.value = false
+    if (sendSettings) settingsDirty.value = false
     toast(apiMode ? t('Configuration saved') : t('Demo: nothing is saved'))
   } catch (e) { toast(e.message, 'error') }
 }
@@ -215,6 +286,10 @@ async function save() {
     </header>
     <main>
       <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>{{ t('Demo: simulated catalogue (the real catalogue is computed by the plugin).') }}</span></p>
+      <p v-if="startError" class="note warn start-error">
+        <Icon name="warning" :size="15" /><span>{{ t('The configuration could not be read: {message}', { message: startError.message }) }}</span>
+        <button class="btn small" @click="start">{{ t('Retry') }}</button>
+      </p>
       <section>
         <h1>{{ t('Fields offered in the editor') }}</h1>
         <div class="filters">
@@ -230,6 +305,10 @@ async function save() {
         <p class="hint">{{ t('The settings of a type add to those of “All types”. A saved template keeps its own copy of the fields: it can still be printed identically.') }}</p>
         <p class="hint">{{ t('The groups are those of the editor palette. To arrange a field, drag it by its handle, within its group or to another one; with the keyboard, use the up and down arrows on the handle. An empty group is not saved.') }}</p>
         <div v-if="loading" class="hint">{{ t('Loading…') }}</div>
+        <p v-else-if="fieldsError" class="note warn fields-error">
+          <Icon name="warning" :size="15" /><span>{{ t('The fields could not be read: {message}', { message: fieldsError.message }) }}</span>
+          <button class="btn small" @click="loadFields">{{ t('Retry') }}</button>
+        </p>
         <div
           v-for="(g, gi) in groups" v-show="!q || shown(g).length" :key="g.id" class="group" :data-group="g.id"
           :class="{ target: over && over.group === g.id }" @dragover="onGroupOver($event, g)" @drop="onGroupDrop($event, g)"
@@ -249,8 +328,8 @@ async function save() {
             :class="{ off: !f.enabled, dragging: drag === f, before: over && over.key === f.key && over.pos === 'before', after: over && over.key === f.key && over.pos === 'after' }"
             @dragover="onRowOver($event, f)" @drop="onRowDrop($event, g, f)"
           >
-            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? t('Offered in the editor') : t('Hidden in the editor')" @change="dirty = true" />
-            <input v-model="f.label" class="input lbl" type="text" maxlength="255" @input="dirty = true" />
+            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? t('Offered in the editor') : t('Hidden in the editor')" @change="fieldsDirty = true" />
+            <input v-model="f.label" class="input lbl" type="text" maxlength="255" @input="fieldsDirty = true" />
             <code class="key" :title="f.kind === 'template' ? f.template : f.bundle">{{ f.key }}</code>
             <span v-if="f.source === 'custom'" class="src">{{ t('added') }}</span>
             <button
@@ -264,12 +343,12 @@ async function save() {
       </section>
       <section>
         <h2>{{ t('Settings') }}</h2>
-        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="server" @change="dirty = true" /> {{ t('Every print job produces a PDF on the server (recommended)') }}</label>
-        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="browser" @change="dirty = true" /> {{ t('A single sheet is printed by the browser') }}</label>
-        <label class="opt"><input v-model="settings.openMode" type="radio" value="iframe" @change="dirty = true" /> {{ t('Open labelStudio on top of the CollectiveAccess page') }}</label>
-        <label class="opt"><input v-model="settings.openMode" type="radio" value="tab" @change="dirty = true" /> {{ t('Open labelStudio in a new tab') }}</label>
+        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="server" @change="settingsDirty = true" /> {{ t('Every print job produces a PDF on the server (recommended)') }}</label>
+        <label class="opt"><input v-model="settings.singlePageEngine" type="radio" value="browser" @change="settingsDirty = true" /> {{ t('A single sheet is printed by the browser') }}</label>
+        <label class="opt"><input v-model="settings.openMode" type="radio" value="iframe" @change="settingsDirty = true" /> {{ t('Open labelStudio on top of the CollectiveAccess page') }}</label>
+        <label class="opt"><input v-model="settings.openMode" type="radio" value="tab" @change="settingsDirty = true" /> {{ t('Open labelStudio in a new tab') }}</label>
       </section>
-      <div class="actions"><button class="btn primary" :disabled="!dirty" @click="save"><Icon name="save" :size="15" />{{ t('Save') }}</button></div>
+      <div class="actions"><button class="btn primary" :disabled="!canSave" @click="save"><Icon name="save" :size="15" />{{ t('Save') }}</button></div>
     </main>
   </div>
 </template>

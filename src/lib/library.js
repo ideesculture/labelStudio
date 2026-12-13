@@ -8,6 +8,7 @@ import { normalizeTemplate, uid, toSchemaV2, scopeToV2, scopeFromV2 } from './te
 import { exampleTemplates, shelfTemplate } from '../data/examples.js'
 import { api, apiMode, boot } from './api.js'
 import { t } from './i18n.js'
+import { firstFreeName } from './text.js'
 
 const LS_LIB = 'labelstudio.library.v1'
 const LS_ADMIN = 'labelstudio.admin.v1'
@@ -242,12 +243,17 @@ export async function removeFromLibrary(id) {
   await persist()
 }
 
+/** Name not used by any template of the library: “name”, otherwise “name (2)”, “name (3)”… */
 export function uniqueName(base) {
-  const names = new Set(library.items.map((e) => e.name))
-  if (!names.has(base)) return base
-  let n = 2
-  while (names.has(`${base} (${n})`)) n++
-  return `${base} (${n})`
+  return firstFreeName(base, new Set(library.items.map((e) => e.name)))
+}
+
+/** Saves a copy of a template read from a file into My templates, under a free name. Returns the entry. */
+export function saveFileToMine(fileTpl) {
+  const copy = JSON.parse(JSON.stringify(fileTpl))
+  copy.id = null
+  copy.name = uniqueName(copy.name)
+  return saveToLibrary(copy, 'personal')
 }
 
 // Parses and validates a template file; throws an Error with a user-facing message

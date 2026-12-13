@@ -1,21 +1,23 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { state, records, viewApi } from '../store'
+import { ref, computed } from 'vue'
+import { state, records } from '../store'
 import { computeLayout, paginate } from '../lib/engine'
-import { PX_PER_MM as PX, clamp, fmt } from '../lib/units'
+import { PX_PER_MM as PX, fmt } from '../lib/units'
+import { useZoomPan } from '../composables/useZoomPan'
 import { t, tn } from '../lib/i18n'
 import LabelRender from './LabelRender.vue'
 import ViewFooter from './ViewFooter.vue'
 import Icon from './Icon.vue'
 
 const vp = ref(null)
+// Zoom steps of the sheet preview (lower zooms than the label canvas, whose steps are ZOOM_STEPS)
 const STEPS = [0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8]
 
 const sheet = computed(() => state.template.sheet)
 const L = computed(() => state.template.label)
 const layout = computed(() => computeLayout(sheet.value, L.value))
 const pages = computed(() => paginate(layout.value, sheet.value, records))
-const z = computed(() => state.ui.sheetZoom)
+const z = computed({ get: () => state.ui.sheetZoom, set: (v) => { state.ui.sheetZoom = v } })
 const k = computed(() => PX * z.value)
 const P = computed(() => layout.value.paper)
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
@@ -23,59 +25,26 @@ const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const MAX_SHOWN = 12
 const shown = computed(() => pages.value.slice(0, MAX_SHOWN))
 
-onMounted(() => {
-  Object.assign(viewApi, { fit, actual: () => zoomTo(1), zoomIn: () => stepZoom(1), zoomOut: () => stepZoom(-1) })
-  nextTick(fit)
+const { zoomTo, stepZoom, fit, onWheel, startPan, panning } = useZoomPan({
+  viewport: vp,
+  zoom: z,
+  steps: STEPS,
+  // the same fraction of the pages stays under the pointer
+  anchor: (v, px, py) => {
+    const fx = (v.scrollLeft + px) / v.scrollWidth
+    const fy = (v.scrollTop + py) / v.scrollHeight
+    return () => {
+      v.scrollLeft = fx * v.scrollWidth - px
+      v.scrollTop = fy * v.scrollHeight - py
+    }
+  },
+  content: () => ({ w: P.value.w, h: P.value.h }),
+  fitMargin: { x: 96, y: 110 },
+  afterFit: (v) => { v.scrollTop = 0; v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2 },
+  panWhen: (e) => state.ui.spaceDown || e.button === 1,
 })
-onBeforeUnmount(() => Object.assign(viewApi, { fit: null, actual: null, zoomIn: null, zoomOut: null }))
-
-function zoomTo(nz, cx, cy) {
-  nz = clamp(nz, 0.1, 8)
-  const v = vp.value
-  const r = v.getBoundingClientRect()
-  const px = (cx ?? r.left + r.width / 2) - r.left
-  const py = (cy ?? r.top + r.height / 2) - r.top
-  const fx = (v.scrollLeft + px) / v.scrollWidth
-  const fy = (v.scrollTop + py) / v.scrollHeight
-  state.ui.sheetZoom = nz
-  nextTick(() => {
-    v.scrollLeft = fx * v.scrollWidth - px
-    v.scrollTop = fy * v.scrollHeight - py
-  })
-}
-function stepZoom(dir) {
-  const cur = z.value
-  const next = dir > 0 ? STEPS.find((s) => s > cur + 1e-3) : [...STEPS].reverse().find((s) => s < cur - 1e-3)
-  zoomTo(next ?? cur)
-}
-function fit() {
-  const v = vp.value
-  if (!v) return
-  const r = v.getBoundingClientRect()
-  const nz = Math.min((r.width - 96) / (P.value.w * PX), (r.height - 110) / (P.value.h * PX))
-  state.ui.sheetZoom = Math.round(clamp(nz, 0.1, 8) * 100) / 100
-  nextTick(() => { v.scrollTop = 0; v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2 })
-}
-function onWheel(e) {
-  if (!(e.ctrlKey || e.metaKey)) return
-  e.preventDefault()
-  zoomTo(z.value * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022)), e.clientX, e.clientY)
-}
-
-let pan = null
-const panning = ref(false)
-function onDown(e) {
-  if (!(state.ui.spaceDown || e.button === 1)) return
-  e.preventDefault()
-  pan = { x: e.clientX, y: e.clientY, sl: vp.value.scrollLeft, st: vp.value.scrollTop }
-  panning.value = true
-  window.addEventListener('pointermove', panMove)
-  window.addEventListener('pointerup', () => { window.removeEventListener('pointermove', panMove); panning.value = false }, { once: true })
-}
-function panMove(e) {
-  vp.value.scrollLeft = pan.sl - (e.clientX - pan.x)
-  vp.value.scrollTop = pan.st - (e.clientY - pan.y)
-}
+// Panning with the space bar or the middle button
+const onDown = (e) => startPan(e)
 
 function setStart(pageIndex, cell) {
   if (pageIndex !== 0 || state.ui.spaceDown) return

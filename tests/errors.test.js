@@ -34,6 +34,14 @@ describe('errors.js', () => {
     expect(api.logClientError).not.toHaveBeenCalled()
   })
 
+  it('logs the end of the following of a job by the browser, which the server does not know', () => {
+    errors.logError(Object.assign(new Error('The PDF took too long to produce: the job was stopped.'), { code: 'TIMEOUT', job: { id: 'j1', ids: [1, 2] } }), 'print')
+    errors.logError(Object.assign(new Error('Still queued.'), { code: 'QUEUE_TIMEOUT', job: { id: 'j2' } }), 'print')
+    expect(api.logClientError).toHaveBeenCalledTimes(2)
+    expect(api.logClientError.mock.calls[0][0]).toMatch(/^Error: The PDF took too long to produce/)
+    expect(JSON.stringify(api.logClientError.mock.calls)).not.toContain('ids')
+  })
+
   it('withholds the message of a syntax error, which quotes the parsed text', () => {
     let err
     try {

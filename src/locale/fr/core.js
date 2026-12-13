@@ -77,4 +77,7 @@ export default {
   "Retry": "Réessayer",
   "The template could not be saved.": "Le modèle n'a pas pu être enregistré.",
   "unknown error": "erreur inconnue",
+  "The PDF took too long to produce: the job was stopped.": "La production du PDF a pris trop de temps : le travail a été arrêté.",
+  "The cancellation could not be confirmed: the PDF may still be produced on the server.": "L'annulation n'a pas pu être confirmée : le PDF est peut-être encore produit sur le serveur.",
+  "The print job has been waiting in the server queue for too long: it is no longer followed here.": "Le travail d'impression attend depuis trop longtemps dans la file du serveur : il n'est plus suivi ici.",
 }

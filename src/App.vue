@@ -41,8 +41,9 @@ async function start() {
 }
 
 onMounted(async () => {
+  // Not usable: the router shows the installation (or configuration) screen, which needs no selection;
+  // selection.ready stays false so that nothing is read from the plugin tables before the installation
   if (!apiMode || usable.value) await start()
-  else selection.ready = true // installation screen: nothing to read yet
   postToParent('ready', { route: route.name })
 })
 watch(usable, (now, before) => { if (apiMode && now && !before && !started.value) start() })

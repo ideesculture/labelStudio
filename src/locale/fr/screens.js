@@ -190,4 +190,9 @@ export default {
   'The records could not be read: {message}': 'Les fiches n\'ont pas pu être lues : {message}',
   'The browser blocked the new tab.': 'Le navigateur a bloqué le nouvel onglet.',
   'Open the PDF': 'Ouvrir le PDF',
+  'Cancel printing': 'Annuler l\'impression',
+  'The changes to the fields have not been saved. Discard them?': 'Les modifications des champs ne sont pas enregistrées. Les abandonner ?',
+  'Cancelling…': 'Annulation…',
+  'The configuration could not be read: {message}': 'La configuration n\'a pas pu être lue : {message}',
+  'The fields could not be read: {message}': 'Les champs n\'ont pas pu être lus : {message}',
 }

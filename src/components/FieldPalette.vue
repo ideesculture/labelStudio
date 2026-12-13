@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, reactive } from 'vue'
 import { sampleValue } from '../data/catalog'
-import { paletteGroups } from '../lib/catalog'
+import { paletteGroups, catalog, reloadCatalog } from '../lib/catalog'
+import { norm } from '../lib/text'
 import { state, records, addField, addImage, registerImage, removeImage, IMAGE_MAX_BYTES } from '../store'
 import Icon from './Icon.vue'
 import { reportError } from '../errors'
@@ -15,8 +16,6 @@ const collapsed = reactive({})
 const record = computed(() => records[state.ui.record] || records[0])
 
 const KIND_ICON = { text: 'text', date: 'calendar', free: 'text', barcode: 'barcode', qr: 'qr', line: 'line', rect: 'rect' }
-
-const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 const used = computed(() => new Set(state.template.elements.map((e) => e.source).filter(Boolean)))
 
@@ -101,6 +100,12 @@ function allToggle() {
     </div>
 
     <div class="list scroll">
+      <div v-if="catalog.loading" class="cstate">{{ t('Loading the fields…') }}</div>
+      <div v-else-if="catalog.error" class="cstate err">
+        <Icon name="warning" :size="13" />
+        <span>{{ t('The fields could not be loaded: {message}', { message: catalog.error.message }) }}
+          <button class="link-btn" @click="reloadCatalog">{{ t('Retry') }}</button></span>
+      </div>
       <div v-for="g in groups" :key="g.id" class="group">
         <button class="ghead" @click="collapsed[g.id] = !collapsed[g.id]">
           <Icon :name="isOpen(g) ? 'chevronDown' : 'chevronRight'" :size="12" :stroke="2.2" class="chev" />
@@ -208,6 +213,9 @@ function allToggle() {
 .grip { flex: none; color: var(--text-3); opacity: 0; transition: opacity .1s; }
 .field:hover .grip { opacity: 1; }
 .none { padding: 18px 10px; color: var(--text-3); text-align: center; }
+.cstate { display: flex; gap: 6px; align-items: flex-start; padding: 8px 8px 6px; color: var(--text-3); font-size: 12px; }
+.cstate.err { color: var(--danger); }
+.link-btn { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .foot {
   display: flex; gap: 6px; align-items: flex-start; padding: 8px 12px;
   border-top: 1px solid var(--border); color: var(--text-3); font-size: 11px; line-height: 1.35;

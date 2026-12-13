@@ -151,7 +151,13 @@ if (apiMode) {
     }
     if (state.ui.record >= records.length) state.ui.record = 0
   }, { immediate: true })
-  watch(() => state.template.table || selection.table, (tbl) => loadCatalog(tbl, state.template.types?.[0] || null), { immediate: true })
+  // Field catalogue of the palette, read once the selection of the host page is known: App.vue only reads
+  // the selection when the plugin is usable, so nothing is asked before the installation, and the
+  // catalogue is read as soon as the installation is done, without reloading the page
+  // (loadCatalog keeps a catalogue already read)
+  watch(() => [state.template.table || selection.table, selection.ready], ([tbl, ready]) => {
+    if (ready) loadCatalog(tbl, state.template.types?.[0] || null)
+  }, { immediate: true })
   // No local template: as soon as the catalogue is known, the default template gets its fields,
   // unless the user has already edited or opened something else
   if (pristineDefault) {

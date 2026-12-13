@@ -1,29 +1,21 @@
 <script setup>
 // Tablet mode (Galaxy Tab Active5): generate labels only, never edit templates.
 import { ref, computed, watch, onMounted } from 'vue'
-import { route, context } from '../router'
-import { library, byScope, getEntry, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, HAS_GROUP, readTemplateFile, saveToLibrary, uniqueName } from '../lib/library'
-import { computeLayout, pageCount, labelCount } from '../lib/engine'
-import { apiMode } from '../lib/api'
+import { route } from '../router'
+import { library, byScope, getEntry, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, HAS_GROUP, readTemplateFile, saveFileToMine } from '../lib/library'
+import { computeLayout } from '../lib/engine'
 import { loadRecords, selection } from '../lib/selection'
-import { printLabels } from '../lib/printing'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
 import { toast } from '../store'
-import { closeApp, navigateTo } from '../lib/host'
 import { reportError } from '../errors'
-import { t, tn } from '../lib/i18n'
+import { usePrintSession } from '../composables/usePrintSession'
+import { t } from '../lib/i18n'
 import Icon from './Icon.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
 
-const ctx = computed(() => context())
-const allRecs = computed(() => ctx.value.records)
 const LS_LAST = 'labelstudio.print.last'
-const nLabels = (n) => tn('{n} label', '{n} labels', n)
-const nPages = (n) => tn('{n} page', '{n} pages', n)
-const nSheets = (n) => tn('{n} sheet', '{n} sheets', n)
-const nRecords = (n) => (ctx.value.kind === 'set' ? tn('{n} record', '{n} records', n) : tn('{n} result', '{n} results', n))
 
 const TABS = [
   { id: 'shared', icon: 'users', label: t('Shared') },
@@ -38,11 +30,16 @@ const fileTpl = ref(null) // template loaded from a file, kept in memory
 const useFile = ref(false)
 const tpl = computed(() => (useFile.value ? fileTpl.value : getEntry(selectedId.value)?.template) || null)
 const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value)?.scope))
-// Record values for the chosen template (plugin); type restriction of the template (D3)
-watch(tpl, (tp) => { if (tp) loadRecords(tp) }, { immediate: true })
-const recs = computed(() => {
-  const types = tpl.value?.types
-  return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
+
+// Settings, totals and PDF; the number of copies is kept when another template is chosen
+const {
+  ctx, recs, shownCount,
+  copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
+  busy, run, canCancel, cancel, cancelling, goBack,
+  nLabels, nSheets, nRecords,
+} = usePrintSession({
+  template: tpl, entry: computed(() => (useFile.value ? null : getEntry(selectedId.value))), fromFile: useFile,
+  device: 'tablet', resetCopies: false, failMessage: t('PDF generation failed'), where: 'TabletScreen.makePdf',
 })
 
 const groups = computed(() => (tab.value === 'shared'
@@ -87,79 +84,29 @@ async function onFile(e) {
   }
 }
 function useFileTpl() { useFile.value = true }
-async function saveFileToMine() {
-  const copy = JSON.parse(JSON.stringify(fileTpl.value))
-  copy.id = null
-  copy.name = uniqueName(copy.name)
+async function saveFile() {
   let e
   try {
-    e = await saveToLibrary(copy, 'personal')
+    e = await saveFileToMine(fileTpl.value)
   } catch (err) {
     reportError(err, t('The template could not be saved.'), 'TabletScreen.saveFile')
     return
   }
-  toast(t('“{name}” saved to My templates', { name: copy.name }))
+  toast(t('“{name}” saved to My templates', { name: e.name }))
   fileTpl.value = null
   tab.value = 'personal'
   choose(e.id)
 }
 
 /* ---------- Settings ---------- */
-const copies = ref(1)
-const started = ref(false)
-const start = ref(0)
-const paper = ref(null)
-// PDF whose new tab the browser blocked: offered as a link
-const blockedUrl = ref(null)
-watch(tpl, (tp) => { started.value = false; start.value = 0; paper.value = tp?.sheet.paper || null; blockedUrl.value = null })
-
-const sheet = computed(() => {
-  const tp = tpl.value
-  if (!tp) return null
-  return {
-    ...tp.sheet,
-    paper: tp.sheet.allowPaperChange && paper.value ? paper.value : tp.sheet.paper,
-    copies: copies.value, start: started.value ? start.value : 0, fill: 'successive', records: null,
-  }
-})
-const layout = computed(() => (tpl.value ? computeLayout(sheet.value, tpl.value.label) : null))
-// Totals computed without building the pages: the pagination stops at 200 pages
-const totalPages = computed(() => (tpl.value ? pageCount(tpl.value, sheet.value, recs.value) : 0))
-const total = computed(() => (tpl.value ? labelCount(layout.value, sheet.value, recs.value) : 0))
 const paperOpts = computed(() => (tpl.value?.sheet.allowPaperChange
   ? PAPERS.filter((p) => computeLayout({ ...tpl.value.sheet, paper: p.id }, tpl.value.label).perPage > 0)
   : []))
 const clampStart = (v) => Math.min(Math.max(0, v), Math.max(0, (layout.value?.perPage || 1) - 1))
 
 /* ---------- PDF ---------- */
-const busy = ref(false)
-async function makePdf() {
-  if (!total.value || busy.value || selection.loading || selection.recordsError) return
-  busy.value = true
-  blockedUrl.value = null
-  try {
-    // PDF produced by wkhtmltopdf on the server (Q13), opened in a new tab
-    const entry = useFile.value ? null : getEntry(selectedId.value)
-    const res = await printLabels({
-      template: tpl.value, templateId: entry?.serverId ?? null, revision: entry?.revision ?? null,
-      sheet: sheet.value, records: recs.value, table: ctx.value.table, sel: ctx.value.sel ?? null,
-      context: useFile.value ? 'file' : ctx.value.kind, device: 'tablet', download: false,
-    })
-    if (res.blockedUrl) blockedUrl.value = res.blockedUrl
-    else if (res.engine === 'server') toast(t('PDF ready: {labels}, {pages}', { labels: nLabels(res.labels), pages: nPages(res.pages) }))
-  } catch (err) {
-    reportError(err, t('PDF generation failed'), 'TabletScreen.makePdf')
-  } finally {
-    busy.value = false
-  }
-}
-
-// Back to the record, the set or the results (plugin); nothing to go back to in the demo
-function goBack() {
-  if (!apiMode) return
-  if (ctx.value.returnUrl) navigateTo(ctx.value.returnUrl)
-  else closeApp()
-}
+// PDF produced by wkhtmltopdf on the server (Q13), opened in a new tab
+const makePdf = () => run(false)
 </script>
 
 <template>
@@ -168,7 +115,7 @@ function goBack() {
       <button class="back" type="button" @click="goBack"><Icon name="arrowLeft" :size="20" /><span>{{ ctx.back }}</span></button>
       <span class="kind"><Icon :name="ctx.kind === 'set' ? 'layers' : 'search'" :size="14" />{{ ctx.kindLabel }}</span>
       <span class="ctitle">{{ ctx.title }}</span>
-      <span class="ccount">{{ nRecords(apiMode && !tpl ? selection.count : recs.length) }}</span>
+      <span class="ccount">{{ nRecords(shownCount) }}</span>
     </header>
 
     <div class="body">
@@ -209,7 +156,7 @@ function goBack() {
           </div>
           <div v-if="fileTpl" class="fbtns">
             <button type="button" class="tbtn primary" @click="useFileTpl"><Icon name="check" :size="18" />{{ t('Use') }}</button>
-            <button type="button" class="tbtn" @click="saveFileToMine"><Icon name="save" :size="18" />{{ t('Save to My templates') }}</button>
+            <button type="button" class="tbtn" @click="saveFile"><Icon name="save" :size="18" />{{ t('Save to My templates') }}</button>
           </div>
         </div>
 
@@ -265,7 +212,8 @@ function goBack() {
 
     <footer class="action">
       <span class="summary" v-if="tpl"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(totalPages) }} {{ sheet.paper }}</span>
-      <button type="button" class="generate" :disabled="!tpl || !total || busy || selection.loading || !!selection.recordsError" @click="makePdf">
+      <button v-if="canCancel" type="button" class="tbtn cancel" :disabled="cancelling" @click="cancel"><Icon name="close" :size="20" />{{ cancelling ? t('Cancelling…') : t('Cancel') }}</button>
+      <button type="button" class="generate" :disabled="!tpl || !total || !!busy || selection.loading || !!selection.recordsError" @click="makePdf">
         <Icon name="download" :size="24" />{{ busy ? t('Generating…') : t('Generate the PDF') }}
       </button>
     </footer>
@@ -374,4 +322,5 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
 }
 .grow { flex: 1; }
 .err .tbtn { min-height: 40px; padding: 0 14px; flex: none; }
+.tbtn.cancel { min-height: 60px; padding: 0 20px; flex: none; }
 </style>

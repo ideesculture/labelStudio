@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import {
-  state, records, selectedEls, toggleSelect, addField, addImage, pauseHistory, resumeHistory, viewApi, bbox,
+  state, records, selectedEls, toggleSelect, addField, addImage, pauseHistory, resumeHistory, bbox,
 } from '../store'
-import { PX_PER_MM as PX, clamp, round, fmt } from '../lib/units'
+import { PX_PER_MM as PX, round, fmt } from '../lib/units'
+import { useZoomPan } from '../composables/useZoomPan'
 import { elementName } from '../lib/template'
 import { bestSnap } from '../lib/snap'
 import LabelRender from './LabelRender.vue'
@@ -13,9 +14,6 @@ import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
 
 const PAD = 56
-const ZMIN = 0.1
-const ZMAX = 8
-const STEPS = [0.1, 0.125, 0.167, 0.25, 0.333, 0.5, 0.667, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8]
 
 const vp = ref(null)
 const layer = ref(null)
@@ -24,12 +22,11 @@ const scroll = ref({ x: 0, y: 0 })
 const guides = ref([])
 const marquee = ref(null)
 const dropping = ref(false)
-const panning = ref(false)
 const hoverId = ref(null)
 
 const L = computed(() => state.template.label)
 const els = computed(() => state.template.elements)
-const z = computed(() => state.ui.zoom)
+const z = computed({ get: () => state.ui.zoom, set: (v) => { state.ui.zoom = v } })
 const k = computed(() => PX * z.value) // screen px per mm
 const lw = computed(() => L.value.width * k.value)
 const lh = computed(() => L.value.height * k.value)
@@ -73,63 +70,45 @@ const gridStyle = computed(() => {
 
 /* ---------- Viewport sizing, scrolling, zoom ---------- */
 
+function onScroll() { scroll.value = { x: vp.value.scrollLeft, y: vp.value.scrollTop } }
+
+const { zoomTo, stepZoom, fit, onWheel, startPan, panning } = useZoomPan({
+  viewport: vp,
+  zoom: z,
+  // the point of the label under the pointer (in mm) stays under the pointer
+  anchor: (v, px, py) => {
+    const mx = (px + v.scrollLeft - offX.value) / k.value
+    const my = (py + v.scrollTop - offY.value) / k.value
+    return () => {
+      v.scrollLeft = offX.value + mx * k.value - px
+      v.scrollTop = offY.value + my * k.value - py
+    }
+  },
+  content: () => ({ w: L.value.width, h: L.value.height }),
+  fitMargin: { x: 80, y: 80 },
+  afterFit: (v) => {
+    v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2
+    v.scrollTop = (v.scrollHeight - v.clientHeight) / 2
+  },
+  onScroll,
+  panWhen: (e) => state.ui.spaceDown || e.button === 1,
+})
+
 let ro
 onMounted(() => {
   ro = new ResizeObserver(([e]) => { vpSize.value = { w: e.contentRect.width, h: e.contentRect.height } })
   ro.observe(vp.value)
   const r = vp.value.getBoundingClientRect()
   vpSize.value = { w: r.width, h: r.height }
-  Object.assign(viewApi, { fit, actual: () => zoomTo(1), zoomIn: () => stepZoom(1), zoomOut: () => stepZoom(-1) })
-  nextTick(fit)
 })
-onBeforeUnmount(() => {
-  ro?.disconnect()
-  Object.assign(viewApi, { fit: null, actual: null, zoomIn: null, zoomOut: null })
-})
-
-function onScroll() { scroll.value = { x: vp.value.scrollLeft, y: vp.value.scrollTop } }
-
-function zoomTo(nz, cx, cy) {
-  nz = clamp(nz, ZMIN, ZMAX)
-  const v = vp.value
-  const r = v.getBoundingClientRect()
-  const px = cx ?? r.left + r.width / 2
-  const py = cy ?? r.top + r.height / 2
-  const mx = (px - r.left + v.scrollLeft - offX.value) / k.value
-  const my = (py - r.top + v.scrollTop - offY.value) / k.value
-  state.ui.zoom = nz
-  nextTick(() => {
-    v.scrollLeft = offX.value + mx * k.value - (px - r.left)
-    v.scrollTop = offY.value + my * k.value - (py - r.top)
-    onScroll()
-  })
-}
-function stepZoom(dir) {
-  const cur = z.value
-  const next = dir > 0 ? STEPS.find((s) => s > cur + 1e-3) : [...STEPS].reverse().find((s) => s < cur - 1e-3)
-  zoomTo(next ?? cur)
-}
-function fit() {
-  const v = vp.value
-  if (!v) return
-  const r = v.getBoundingClientRect()
-  const nz = clamp(Math.min((r.width - 80) / (L.value.width * PX), (r.height - 80) / (L.value.height * PX)), ZMIN, ZMAX)
-  state.ui.zoom = Math.round(nz * 100) / 100
-  nextTick(() => {
-    v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2
-    v.scrollTop = (v.scrollHeight - v.clientHeight) / 2
-    onScroll()
-  })
-}
 let fitTimer
 watch(() => [L.value.width, L.value.height], () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 250) })
-
-function onWheel(e) {
-  if (!(e.ctrlKey || e.metaKey)) return
-  e.preventDefault()
-  const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022))
-  zoomTo(z.value * factor, e.clientX, e.clientY)
-}
+onBeforeUnmount(() => {
+  ro?.disconnect()
+  clearTimeout(fitTimer)
+  // unmounted in the middle of a drag (view switched by a shortcut…): the history must not stay paused
+  endDrag()
+})
 
 /* ---------- Coordinates & snapping ---------- */
 
@@ -172,6 +151,7 @@ function unlisten() {
 function onElDown(el, e) {
   if (e.button !== 0) return
   e.stopPropagation()
+  endDrag() // a drag whose release was never received is closed first
   if (e.shiftKey || e.ctrlKey || e.metaKey) {
     toggleSelect(el.id)
     if (!state.ui.selected.includes(el.id)) return
@@ -194,6 +174,7 @@ function onElDown(el, e) {
 function onHandleDown(dir, e) {
   if (e.button !== 0 || !single.value) return
   e.stopPropagation()
+  endDrag()
   const el = single.value
   drag = { kind: 'resize', el, dir, p0: toMm(e), r0: { x: el.x, y: el.y, w: el.w, h: el.h }, targets: snapTargets(new Set([el.id])) }
   pauseHistory()
@@ -202,6 +183,7 @@ function onHandleDown(dir, e) {
 
 function onBgDown(e) {
   if (e.button !== 0) return
+  endDrag()
   const p = toMm(e)
   if (!(e.shiftKey || e.ctrlKey || e.metaKey)) state.ui.selected = []
   drag = { kind: 'marquee', p0: p, base: [...state.ui.selected], moved: false }
@@ -292,11 +274,18 @@ function onMove(e) {
   }
 }
 
+// Pointer released (pointerup) or taken away by the system (pointercancel)
 function onUp() {
   if (!drag) return
   if (drag.kind === 'move' && !drag.moved && !drag.shift && state.ui.selected.length > 1) {
     state.ui.selected = [drag.el.id]
   }
+  endDrag()
+}
+
+// Ends the drag in progress, if any: history resumed (move and resize pause it), listeners removed
+function endDrag() {
+  if (!drag) return
   if (drag.kind !== 'marquee') resumeHistory()
   drag = null
   guides.value = []
@@ -304,27 +293,10 @@ function onUp() {
   unlisten()
 }
 
-/* ---------- Panning (space + drag, or middle button) ---------- */
+/* ---------- Panning (space + drag, or middle button): useZoomPan ---------- */
 
-let pan = null
 function onDownCapture(e) {
-  if (state.ui.spaceDown || e.button === 1) {
-    e.preventDefault()
-    e.stopPropagation()
-    pan = { x: e.clientX, y: e.clientY, sl: vp.value.scrollLeft, st: vp.value.scrollTop }
-    panning.value = true
-    window.addEventListener('pointermove', panMove)
-    window.addEventListener('pointerup', panEnd, { once: true })
-  }
-}
-function panMove(e) {
-  vp.value.scrollLeft = pan.sl - (e.clientX - pan.x)
-  vp.value.scrollTop = pan.st - (e.clientY - pan.y)
-}
-function panEnd() {
-  window.removeEventListener('pointermove', panMove)
-  panning.value = false
-  pan = null
+  if (startPan(e)) e.stopPropagation()
 }
 
 function onHover(e) {
