@@ -1,14 +1,14 @@
 <script setup>
 import { ref, computed } from 'vue'
 import {
-  byScope, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, MY_GROUPS, HAS_GROUP, canWrite, duplicateEntry,
-  readTemplateFile, saveFileToMine,
+  byScope, SCOPES, spaces, canWrite, duplicateEntry, readTemplateFile, saveFileToMine,
 } from '../lib/library'
 import { norm } from '../lib/text'
 import { computeLayout } from '../lib/engine'
 import { fmt } from '../lib/units'
 // rename and delete go through the store, which keeps the template open in the editor in step
-import { toast, renameInLibrary, removeInLibrary } from '../store'
+import { renameInLibrary, removeInLibrary } from '../store'
+import { toast } from '../toast'
 import { reportError } from '../errors'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
@@ -46,8 +46,8 @@ const sections = computed(() => {
   if (tab.value === 'shared') {
     return [
       // group section hidden for users with no group, unless they can see such templates anyway
-      ...(HAS_GROUP || byScope('region').length ? [{ id: 'region', title: GROUP_TITLE, sub: REGION_CODE ? t('Group {code}', { code: REGION_CODE }) : '', items: filter(byScope('region')) }] : []),
-      { id: 'national', title: WORDING.all, sub: WORDING.allHint, items: filter(byScope('national')) },
+      ...(spaces.hasGroup || byScope('region').length ? [{ id: 'region', title: spaces.groupTitle, sub: spaces.groupCode ? t('Group {code}', { code: spaces.groupCode }) : '', items: filter(byScope('region')) }] : []),
+      { id: 'national', title: spaces.wording.all, sub: spaces.wording.allHint, items: filter(byScope('national')) },
     ]
   }
   if (tab.value === 'personal') return [{ id: 'personal', title: '', items: filter(byScope('personal')) }]
@@ -155,7 +155,7 @@ async function saveFile() {
             @click="emit('pick', e.template)" @keydown.enter="emit('pick', e.template)">
             <div class="preview"><TemplateThumb :template="e.template" :record="record" :max-w="236" :max-h="128" /></div>
             <div class="meta">
-              <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ e.scope === 'region' && MY_GROUPS.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge }}</span></div>
+              <div class="nrow"><span class="name" :title="e.name">{{ e.name }}</span><span class="badge" :class="'b-' + e.scope">{{ e.scope === 'region' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge }}</span></div>
               <div class="sub">{{ t('{size} · {paper} · {per} per sheet', { size: info(e.template).size, paper: info(e.template).paper, per: info(e.template).per }) }}</div>
             </div>
             <div class="actions" @click.stop>

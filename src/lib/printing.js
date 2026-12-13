@@ -3,9 +3,9 @@
 // browser any more. The setting singlePageEngine = browser keeps browser printing for a
 // single sheet; the server-less demo uses it too. Both paths render with render.js.
 import { api, apiMode, boot } from './api'
-import { LSP, defaultFontBase } from './engine'
+import { lsp, defaultFontBase } from './engine'
 import { t, lang } from './i18n'
-import { todayFr } from '../data/catalog.js'
+import { todayFr } from './fields'
 import printCss from '../../providencePlugin/labelStudio/print/print.css?raw'
 import qrSource from '../../providencePlugin/labelStudio/print/vendor/qrcode.js?raw'
 import renderSource from '../../providencePlugin/labelStudio/print/render.js?raw'
@@ -179,7 +179,7 @@ export function browserPrint(doc) {
     const d = frame.contentDocument
     const fontBase = new URL(defaultFontBase(), location.href).href
     const full = { v: 1, inputs: {}, today: todayFr(), pageRange: { from: 1, to: null }, limits: { maxPages: 2000 }, ...doc, mode: 'screen', fontBase }
-    const P = LSP.paperSize(full.sheet)
+    const P = lsp().paperSize(full.sheet)
     d.open()
     d.write(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title></title></head><body></body></html>`)
     d.title = t('Labels')
@@ -220,7 +220,7 @@ export function browserPrint(doc) {
  * when the browser blocked its new tab (to offer as a link), otherwise null.
  */
 export async function printLabels(o) {
-  const pages = LSP.pageCount({ template: o.template, sheet: o.sheet, records: o.records })
+  const pages = lsp().pageCount({ template: o.template, sheet: o.sheet, records: o.records })
   const engine = o.download ? (apiMode ? 'server' : 'browser') : engineFor(pages)
   if (engine === 'browser') {
     const t0 = Date.now()

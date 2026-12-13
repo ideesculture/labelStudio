@@ -7,25 +7,11 @@ import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { api, apiMode } from '../lib/api'
 import { route, go } from '../router'
 import { closeApp } from '../lib/host'
-import { GROUPS } from '../data/catalog'
-import { toast } from '../store'
+import { DEMO_CONFIG_TABLES, demoConfigFields } from '../data/demo'
+import { toast } from '../toast'
 import { t } from '../lib/i18n'
 import { norm, firstFreeName } from '../lib/text'
 import Icon from './Icon.vue'
-
-const DEMO_TABLES = [
-  { table: 'ca_objects', name: 'Objets', types: [{ code: 'contenant', name: 'Contenant' }, { code: 'mobilier', name: 'Mobilier' }, { code: 'prelevement', name: 'Prélèvement' }] },
-  { table: 'ca_collections', name: 'Collections', types: [{ code: 'operations', name: 'Opération' }] },
-  { table: 'ca_storage_locations', name: 'Emplacements', types: [{ code: 'palette', name: 'Palette' }, { code: 'tablette', name: 'Tablette' }] },
-  { table: 'ca_entities', name: 'Entités', types: [{ code: 'ind', name: 'Personne' }, { code: 'org', name: 'Organisme' }] },
-]
-function demoFields() {
-  let rank = 0
-  return GROUPS.flatMap((g) => g.fields.filter((f) => !f.kind).map((f) => ({
-    key: 't_' + f.key, label: f.label, group: g.label, kind: 'template', template: 'demo:' + f.key,
-    enabled: !/poids|volume|classe/.test(f.key), rank: rank++, source: 'default', typeCode: null,
-  })))
-}
 
 const tables = ref([])
 const table = ref(route.templateId || 'ca_objects')
@@ -61,7 +47,7 @@ const q = ref('')
 const settings = ref({ singlePageEngine: 'server', openMode: 'iframe' })
 
 async function loadTables() {
-  tables.value = apiMode ? (await api.get('Tables')).data : DEMO_TABLES
+  tables.value = apiMode ? (await api.get('Tables')).data : DEMO_CONFIG_TABLES
   if (!tables.value.some((tb) => tb.table === table.value)) table.value = tables.value[0]?.table || 'ca_objects'
 }
 // Sequence number of the latest reading of the fields: the answer to an older request is ignored
@@ -75,7 +61,7 @@ async function loadFields() {
   try {
     const list = apiMode
       ? (await api.get('Fields', { table: table.value, type: type.value || null, mode: 'config' })).data.fields
-      : demoFields()
+      : demoConfigFields()
     if (n !== fieldsSeq) return
     buildGroups(list)
     fieldsDirty.value = false

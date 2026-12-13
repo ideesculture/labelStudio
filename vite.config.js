@@ -34,17 +34,22 @@ function engineFonts(mode) {
   }
 }
 
-// Plugin build: the demo data of data/context.js is replaced
-// by an empty module (data/context.greffon.js); nothing from public/ is copied.
+// Plugin build: the demonstration modules of src/data/ are replaced by their <name>.greffon.js counterpart, which
+// has the same exports and no data (context.js: simulated selections; demo.js: fictitious catalogue, vocabulary,
+// simulated installation and configuration; examples.js: example templates of the library). The fictitious
+// catalogue (data/catalog.js) is only imported by them. Nothing from public/ is copied.
+const DEMO_MODULES = ['context', 'demo', 'examples']
 function pluginBuildOnly(command, mode) {
-  const stub = path.resolve(__dirname, 'src/data/context.greffon.js')
+  const dataDir = path.resolve(__dirname, 'src/data')
   return {
     name: 'labelstudio-greffon-sans-demo',
     enforce: 'pre',
     async resolveId(source, importer) {
-      if (command !== 'build' || mode === 'demo' || !/\/data\/context\.js$/.test(source)) return null
+      if (command !== 'build' || mode === 'demo') return null
+      const m = /(?:^|\/)(\w+)(?:\.js)?$/.exec(source)
+      if (!m || !DEMO_MODULES.includes(m[1])) return null
       const r = await this.resolve(source, importer, { skipSelf: true })
-      return r && r.id === path.resolve(__dirname, 'src/data/context.js') ? stub : null
+      return r && r.id === path.join(dataDir, m[1] + '.js') ? path.join(dataDir, m[1] + '.greffon.js') : null
     },
   }
 }

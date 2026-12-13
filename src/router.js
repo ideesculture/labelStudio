@@ -1,28 +1,27 @@
 // Fragment (hash) router (CONTRAT.md § b.3 and g.4): #/imprimer[/<id>|/fichier], #/editeur[/<id>],
 // #/configuration[/<table>], #/installation.
-import { reactive } from 'vue'
+import { reactive, computed } from 'vue'
 import { CONTEXTS } from './data/context.js'
 import { device } from './lib/device.js'
-import { toast } from './store.js'
-import { apiMode } from './lib/api.js'
+import { toast } from './toast.js'
+import { apiMode, boot } from './lib/api.js'
 import { selection } from './lib/selection.js'
 import { t } from './lib/i18n.js'
 
-const params = new URLSearchParams(location.search)
-const from = params.get('from')
-
 export const route = reactive({ name: 'editor', templateId: null })
-export const ctx = reactive({ from: CONTEXTS[from] ? from : 'set', fromUrl: !!CONTEXTS[from] })
+// Demo: simulated origin of the selection (?from=set|search), read by initRouter
+export const ctx = reactive({ from: 'set', fromUrl: false })
 
 const NAMES = { imprimer: 'print', editeur: 'editor', configuration: 'config', installation: 'install' }
 const PATHS = { print: 'imprimer', editor: 'editeur', config: 'configuration', install: 'installation' }
 
-// Rights and states of the plugin (LABELSTUDIO_BOOT); in the demo, everything is allowed
-const B = apiMode ? window.LABELSTUDIO_BOOT : null
+// States and rights of the plugin, read from the start-up state (lib/api.js), which the installation screen
+// refreshes; in the demo, everything is allowed
+const ALL_RIGHTS = { print: true, editTemplates: true, manageShared: true, configure: true }
 export const status = reactive({
-  schema: B ? (B.schema && B.schema.state) || 'error' : 'ok',
-  engine: B ? (B.engine && B.engine.state) || 'missing' : 'ok',
-  rights: B ? B.rights || {} : { print: true, editTemplates: true, manageShared: true, configure: true },
+  schema: computed(() => (apiMode ? (boot.schema && boot.schema.state) || 'error' : 'ok')),
+  engine: computed(() => (apiMode ? (boot.engine && boot.engine.state) || 'missing' : 'ok')),
+  rights: computed(() => (apiMode ? boot.rights || {} : ALL_RIGHTS)),
 })
 /** Template editing allowed: right granted (D1), not on a tablet, and database not newer than the code. */
 export const editAllowed = () => !device.tablet && status.schema !== 'newer' && !!(status.rights.editTemplates || status.rights.manageShared)
@@ -39,7 +38,7 @@ function redirect(name, why) {
 function parse() {
   const h = location.hash.replace(/^#\/?/, '')
   const [path, id] = h.split('/')
-  const def = apiMode ? (B.route && NAMES[B.route]) || 'print' : ctx.fromUrl || device.tablet ? 'print' : 'editor'
+  const def = apiMode ? (boot.route && NAMES[boot.route]) || 'print' : ctx.fromUrl || device.tablet ? 'print' : 'editor'
   route.name = NAMES[path] || def
   route.templateId = id || null
   // Schema absent, incomplete or outdated: everything leads to the installation screen
@@ -52,8 +51,17 @@ function parse() {
   if (device.tablet && (route.name === 'editor' || route.name === 'config')) return redirect('print', t('Templates can only be edited on a computer'))
   if (route.name === 'editor' && !editAllowed()) return redirect('print', t('You are not allowed to edit templates'))
 }
-parse()
-window.addEventListener('hashchange', parse)
+/**
+ * Reads the screen from the address, then follows its changes (startup.js, after the device detection);
+ * returns the function that stops following them.
+ */
+export function initRouter() {
+  const from = new URLSearchParams(location.search).get('from')
+  Object.assign(ctx, { from: CONTEXTS[from] ? from : 'set', fromUrl: !!CONTEXTS[from] })
+  parse()
+  window.addEventListener('hashchange', parse)
+  return () => window.removeEventListener('hashchange', parse)
+}
 
 export function go(name, templateId = null) {
   const target = '#/' + (PATHS[name] || 'imprimer') + (templateId ? '/' + templateId : '')

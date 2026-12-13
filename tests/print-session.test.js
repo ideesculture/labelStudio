@@ -13,7 +13,7 @@ const { printLabels } = await import('../src/lib/printing.js')
 const { usePrintSession } = await import('../src/composables/usePrintSession.js')
 const { createDefaultTemplate } = await import('../src/lib/template.js')
 const { selection } = await import('../src/lib/selection.js')
-const { state } = await import('../src/store.js')
+const { activeToast } = await import('../src/toast.js')
 
 let app
 let template
@@ -47,7 +47,7 @@ beforeEach(() => {
   printLabels.mockReset()
   selection.loading = false
   selection.recordsError = null
-  state.ui.toast = null
+  activeToast.value = null
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -88,7 +88,7 @@ describe('usePrintSession', () => {
     expect(printLabels.mock.calls[0][0].signal.aborted).toBe(true)
     expect(s.busy.value).toBe('')
     expect(s.canCancel.value).toBe(false)
-    expect(state.ui.toast).toMatchObject({ msg: 'Printing cancelled.', kind: 'info' })
+    expect(activeToast.value).toMatchObject({ msg: 'Printing cancelled.', kind: 'info' })
     expect(console.error).not.toHaveBeenCalled()
   })
 
@@ -96,7 +96,7 @@ describe('usePrintSession', () => {
     printLabels.mockRejectedValue(new Error('Engine crashed.'))
     const s = mount()
     await s.run(false)
-    expect(state.ui.toast).toMatchObject({ msg: 'Engine crashed.', kind: 'error' })
+    expect(activeToast.value).toMatchObject({ msg: 'Engine crashed.', kind: 'error' })
   })
 
   it('resets the settings when another template is chosen, copies included or not', async () => {
@@ -158,6 +158,6 @@ describe('usePrintSession', () => {
     await nextTick()
     s.cancel()
     await running
-    expect(state.ui.toast).toMatchObject({ msg: 'Not confirmed.', kind: 'error' })
+    expect(activeToast.value).toMatchObject({ msg: 'Not confirmed.', kind: 'error' })
   })
 })

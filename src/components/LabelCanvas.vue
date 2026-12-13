@@ -70,9 +70,13 @@ const gridStyle = computed(() => {
 
 /* ---------- Viewport sizing, scrolling, zoom ---------- */
 
-function onScroll() { scroll.value = { x: vp.value.scrollLeft, y: vp.value.scrollTop } }
+// The view may be gone when a zoom ends after it (shortcut just before switching to the sheet view)
+function onScroll() {
+  if (!vp.value) return
+  scroll.value = { x: vp.value.scrollLeft, y: vp.value.scrollTop }
+}
 
-const { zoomTo, stepZoom, fit, onWheel, startPan, panning } = useZoomPan({
+const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZoomPan({
   viewport: vp,
   zoom: z,
   // the point of the label under the pointer (in mm) stays under the pointer
@@ -93,6 +97,8 @@ const { zoomTo, stepZoom, fit, onWheel, startPan, panning } = useZoomPan({
   onScroll,
   panWhen: (e) => state.ui.spaceDown || e.button === 1,
 })
+// Zoom shortcuts of the editor screen
+defineExpose(zoomCommands)
 
 let ro
 onMounted(() => {
@@ -357,7 +363,7 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
           :style="{ left: offX + 'px', top: offY + 'px', width: lw + 'px', height: lh + 'px' }">
           <div class="paper" :class="{ cut: L.showCut }" :style="{ borderRadius: L.radius * k + 'px' }"></div>
           <div class="scaled" :style="{ transform: `scale(${z})` }">
-            <LabelRender :label="L" :elements="els" :record="record" :mode="state.ui.mode" />
+            <LabelRender :label="L" :elements="els" :images="state.template.images" :fields="state.template.fields" :record="record" :mode="state.ui.mode" />
           </div>
           <div v-if="state.ui.grid.show" class="grid" :style="[gridStyle, { borderRadius: L.radius * k + 'px' }]"></div>
           <div v-if="L.showSafety && L.safety > 0" class="safety"

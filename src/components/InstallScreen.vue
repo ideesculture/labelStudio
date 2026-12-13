@@ -2,19 +2,15 @@
 // Screen #/installation (CONTRAT.md § b.3 and i.2): schema state and migrations, PDF engine.
 // In the demo (without the plugin), the data shown is simulated.
 import { ref, computed } from 'vue'
-import { api, apiMode, boot } from '../lib/api'
-import { status, go } from '../router'
+import { api, apiMode, boot, applyStatus } from '../lib/api'
+import { go } from '../router'
+import { DEMO_STATUS } from '../data/demo'
 import { closeApp } from '../lib/host'
 import { t, intlLocale } from '../lib/i18n'
 import Icon from './Icon.vue'
 
-const DEMO = {
-  schema: { state: 'ok', version: 1, latest: 1, pending: [], missingTables: [], history: [{ version: 1, name: 'initial', appliedOn: '2026-12-09T10:00:00+01:00', appliedBy: 'administrator' }] },
-  engine: { state: 'ok', name: 'wkhtmltopdf', version: '0.12.6.1', patchedQt: true, path: '/usr/local/bin/wkhtmltopdf', source: 'path', reason: null, renderVersion: '1.0.0' },
-  rights: { configure: true },
-  pluginVersion: '1.0.0',
-}
-const B = ref(apiMode ? boot : DEMO)
+// Start-up state of the plugin (refreshed here by Status), or the simulated state of the demo
+const B = computed(() => (apiMode ? boot : DEMO_STATUS))
 const schema = computed(() => B.value.schema || {})
 const engine = computed(() => B.value.engine || {})
 const canConfigure = computed(() => !!(B.value.rights || {}).configure)
@@ -27,10 +23,7 @@ const path = ref('')
 async function refresh() {
   if (!apiMode) return
   const { data } = await api.get('Status')
-  B.value = { ...boot, ...data }
-  Object.assign(boot, data)
-  status.schema = data.schema.state
-  status.engine = data.engine.state
+  applyStatus(data)
 }
 async function migrate() {
   busy.value = 'migrate'; error.value = ''; message.value = ''
@@ -46,8 +39,7 @@ async function recheck() {
     if (apiMode) {
       if (path.value.trim()) await api.post('SettingsSave', { wkhtmltopdfPath: path.value.trim() })
       const { data } = await api.post('EngineCheck', {})
-      B.value = { ...B.value, engine: data }
-      status.engine = data.state
+      applyStatus({ engine: data })
       await refresh()
     }
     message.value = engine.value.state === 'ok' ? t('The PDF engine works.') : ''

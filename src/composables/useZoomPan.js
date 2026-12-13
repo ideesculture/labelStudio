@@ -1,8 +1,7 @@
 // Zoom and panning of a scrolling view, shared by the label canvas and the sheet preview: zoom steps,
 // zoom around a point (buttons, Ctrl + wheel), fit to the view, panning with the space bar or the middle
-// button, zoom commands of the toolbar (viewApi) registered while the view is shown.
+// button. The zoom commands of the keyboard shortcuts (zoomCommands) are exposed by the view to the editor screen.
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { viewApi } from '../store'
 import { PX_PER_MM as PX, clamp } from '../lib/units'
 
 export const ZOOM_MIN = 0.1
@@ -101,14 +100,11 @@ export function useZoomPan(o) {
     panning.value = false
   }
 
-  onMounted(() => {
-    Object.assign(viewApi, { fit, actual: () => zoomTo(1), zoomIn: () => stepZoom(1), zoomOut: () => stepZoom(-1) })
-    nextTick(fit)
-  })
-  onBeforeUnmount(() => {
-    endPan()
-    Object.assign(viewApi, { fit: null, actual: null, zoomIn: null, zoomOut: null })
-  })
+  onMounted(() => nextTick(fit))
+  onBeforeUnmount(endPan)
 
-  return { zoomTo, stepZoom, fit, onWheel, startPan, panning }
+  // Commands of the keyboard shortcuts (Ctrl 0, Ctrl 1, Ctrl +, Ctrl −), exposed by the view (defineExpose)
+  const zoomCommands = { fit, actual: () => zoomTo(1), zoomIn: () => stepZoom(1), zoomOut: () => stepZoom(-1) }
+
+  return { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands }
 }

@@ -1,12 +1,11 @@
-// Field catalogue of the editor palette. Demo: data/catalog.js (fictitious keys op_*, ct_*,
-// mo_*, lo_*). Plugin: GET Fields (editor mode) for the table and the first type of the template (CONTRAT.md § e.6).
+// Field catalogue of the editor palette. Demo: fictitious catalogue of the demonstration adapter (keys op_*,
+// ct_*, mo_*, lo_*). Plugin: GET Fields (editor mode) for the table and the first type of the template (CONTRAT.md § e.6).
 import { reactive, computed } from 'vue'
 import { api, apiMode } from './api'
-import { GROUPS } from '../data/catalog'
+import { OTHER_GROUP } from './fields'
+import { DEMO_GROUPS } from '../data/demo'
 import { t } from './i18n'
 
-// “Other” group: special sources and shapes, common to both modes
-const OTHER = GROUPS.find((g) => g.id === 'au')
 const ICONS = ['flag', 'box', 'shapes', 'pin', 'layers']
 
 // loaded: the fields of table and type have been read (a table may have none); error: last reading failed
@@ -56,7 +55,7 @@ export function reloadCatalog() {
 
 /** Palette groups: [{id, label, icon, fields: [{key, label, kind}]}]. */
 export const paletteGroups = computed(() => {
-  if (!apiMode) return GROUPS
+  if (!apiMode) return [...DEMO_GROUPS, OTHER_GROUP]
   const by = new Map()
   for (const f of [...catalog.fields].sort((a, b) => a.rank - b.rank)) {
     const g = f.group || t('Record')
@@ -64,7 +63,8 @@ export const paletteGroups = computed(() => {
     by.get(g).push({ key: f.key, label: f.label, kind: 'text', def: f })
   }
   const groups = [...by.entries()].map(([label, fields], i) => ({ id: 'g' + i, label, icon: ICONS[i % ICONS.length], fields }))
-  return [...groups, OTHER]
+  // “Other” group: special sources and shapes, common to both modes
+  return [...groups, OTHER_GROUP]
 })
 
 /** Definition to copy into template.fields for a catalogue key (D4). */

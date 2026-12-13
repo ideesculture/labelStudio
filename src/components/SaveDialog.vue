@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { canWrite, WORDING, GROUP_DETAIL, SHARED_NAMES, MY_GROUPS, HAS_GROUP } from '../lib/library'
+import { canWrite, spaces } from '../lib/library'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import { t } from '../lib/i18n'
@@ -11,13 +11,13 @@ const emit = defineEmits(['save', 'close'])
 const nm = ref(props.name)
 const scope = ref('personal')
 // Several groups: the recipient group is chosen here
-const groupId = ref(MY_GROUPS[0]?.id ?? null)
+const groupId = ref(spaces.myGroups[0]?.id ?? null)
 const DESTS = computed(() => [
   { id: 'personal', icon: 'user', label: t('My templates'), hint: t('Visible only to you') },
   ...(canWrite('national') ? [
     // when the user has no group, only "the whole database" is offered
-    ...(HAS_GROUP ? [{ id: 'region', icon: 'pin', label: t('Shared · {scope}', { scope: WORDING.group }), hint: GROUP_DETAIL }] : []),
-    { id: 'national', icon: 'globe', label: t('Shared · {scope}', { scope: WORDING.all }), hint: WORDING.allHint },
+    ...(spaces.hasGroup ? [{ id: 'region', icon: 'pin', label: t('Shared · {scope}', { scope: spaces.wording.group }), hint: spaces.groupDetail }] : []),
+    { id: 'national', icon: 'globe', label: t('Shared · {scope}', { scope: spaces.wording.all }), hint: spaces.wording.allHint },
   ] : []),
 ])
 function submit() {
@@ -39,15 +39,15 @@ function submit() {
           <span class="dtxt"><strong>{{ d.label }}</strong><span>{{ d.hint }}</span></span>
         </label>
       </div>
-      <template v-if="scope === 'region' && MY_GROUPS.length > 1">
+      <template v-if="scope === 'region' && spaces.myGroups.length > 1">
         <label class="fl" for="ls-save-group">{{ t('Group') }}</label>
         <select id="ls-save-group" v-model="groupId" class="input">
-          <option v-for="g in MY_GROUPS" :key="g.id" :value="g.id">{{ g.name }}{{ g.code ? ` (${g.code})` : '' }}</option>
+          <option v-for="g in spaces.myGroups" :key="g.id" :value="g.id">{{ g.name }}{{ g.code ? ` (${g.code})` : '' }}</option>
         </select>
       </template>
       <p v-if="!canWrite('national')" class="hint">
         <Icon name="info" :size="12" style="display:inline;vertical-align:-2px" />
-        {{ t('Shared templates ({names}) are managed by administrators.', { names: SHARED_NAMES }) }}
+        {{ t('Shared templates ({names}) are managed by administrators.', { names: spaces.sharedNames }) }}
       </p>
     </div>
     <template #footer>

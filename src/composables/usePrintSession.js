@@ -8,7 +8,7 @@ import { apiMode } from '../lib/api'
 import { computeLayout, pageCount, labelCount } from '../lib/engine'
 import { loadRecords, selection } from '../lib/selection'
 import { printLabels } from '../lib/printing'
-import { toast } from '../store'
+import { toast } from '../toast'
 import { reportError } from '../errors'
 import { t, tn } from '../lib/i18n'
 

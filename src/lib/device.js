@@ -11,21 +11,25 @@ function readCookie(name) {
   return c ? decodeURIComponent(c.slice(name.length + 1)) : null
 }
 
-const forced = new URLSearchParams(location.search).get('appareil')
-const cookie = readCookie('comodo_appareil')
-
-function initial() {
+function detect() {
+  const forced = new URLSearchParams(location.search).get('appareil')
   if (forced === 'tablette' || forced === 'ordinateur') return { tablet: forced === 'tablette', source: 'parameter' }
+  const cookie = readCookie('comodo_appareil')
   if (cookie === 'tablette' || cookie === 'ordinateur') return { tablet: cookie === 'tablette', source: 'cookie' }
   if (TABLET_MODEL.test(navigator.userAgent)) return { tablet: true, source: 'user-agent' }
   return { tablet: false, source: null }
 }
 
-export const device = reactive(initial())
+/** Device in use; computer until initDevice has run. */
+export const device = reactive({ tablet: false, source: null })
 
-// Client hint (Sec-CH-UA-Model) when the user agent string is reduced
-if (!device.source && navigator.userAgentData?.getHighEntropyValues) {
-  navigator.userAgentData.getHighEntropyValues(['model'])
-    .then((v) => { if (TABLET_MODEL.test(v.model || '')) Object.assign(device, { tablet: true, source: 'client hint' }) })
-    .catch(() => {})
+/** Detects the device (startup.js, before the router, which sends tablets to the print screen). */
+export function initDevice() {
+  Object.assign(device, detect())
+  // Client hint (Sec-CH-UA-Model) when the user agent string is reduced
+  if (!device.source && navigator.userAgentData?.getHighEntropyValues) {
+    navigator.userAgentData.getHighEntropyValues(['model'])
+      .then((v) => { if (TABLET_MODEL.test(v.model || '')) Object.assign(device, { tablet: true, source: 'client hint' }) })
+      .catch(() => {})
+  }
 }

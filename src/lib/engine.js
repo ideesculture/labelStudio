@@ -14,15 +14,18 @@ function loadScript(code, id) {
   document.head.appendChild(s)
 }
 
-// The plugin host page already loads print/qrcode.js and print/render.js (LsAssets): they are kept.
-// Otherwise (development, demo), the copy bundled with the application is loaded.
-if (!window.LabelStudioPrint) {
+/**
+ * Loads the engine (startup.js). The plugin host page already loads print/qrcode.js and print/render.js
+ * (LsAssets): they are kept. Otherwise (development, demo), the copy bundled with the application is loaded.
+ */
+export function initEngine() {
+  if (window.LabelStudioPrint) return
   if (!window.qrcode) loadScript(qrSource, 'ls-qrcode')
   loadScript(renderSource, 'ls-render')
 }
 
-/** Global object of the engine. */
-export const LSP = window.LabelStudioPrint
+/** Global object of the engine (LabelStudioPrint), once loaded by the host page or by initEngine. */
+export const lsp = () => window.LabelStudioPrint
 
 /** True once the plugin fonts are loaded (text is measured with them). */
 export const fontsReady = ref(false)
@@ -42,16 +45,16 @@ export function defaultFontBase() {
 export function initFonts(base = defaultFontBase()) {
   if (fontBase === base) return
   fontBase = base
-  LSP.injectFontFaces(base, [])
+  lsp().injectFontFaces(base, [])
   const faces = []
-  for (const fam of Object.keys(LSP.fontFaces)) {
-    for (const key of Object.keys(LSP.fontFaces[fam].files)) {
+  for (const fam of Object.keys(lsp().fontFaces)) {
+    for (const key of Object.keys(lsp().fontFaces[fam].files)) {
       faces.push({ family: fam, weight: parseInt(key, 10), style: key.endsWith('i') ? 'italic' : 'normal' })
     }
   }
-  LSP.whenFontsReady(faces, (err) => {
+  lsp().whenFontsReady(faces, (err) => {
     if (err) console.warn('labelstudio: fonts', err.code, err.message)
-    LSP.clearCache()
+    lsp().clearCache()
     fontsReady.value = true
     fontsEpoch.value++
   }, 8000)
@@ -66,20 +69,20 @@ export function selectedRecordIds(sheet, records) {
 
 /** Grid of a sheet: LabelStudioPrint.layout (the label format is kept in layout.label). */
 export function computeLayout(sheet, label) {
-  return { ...LSP.layout({ label }, sheet), label }
+  return { ...lsp().layout({ label }, sheet), label }
 }
 
 /** Pages of a sheet: LabelStudioPrint.paginate; cell.rec = rank in records (all the records). */
 export function paginate(layout, sheet, records, maxPages = 200) {
   const ids = selectedRecordIds(sheet, records)
-  const pages = LSP.paginate({ template: { label: layout.label }, sheet, records: ids }, { maxPages })
+  const pages = lsp().paginate({ template: { label: layout.label }, sheet, records: ids }, { maxPages })
   for (const pg of pages) for (const c of pg.cells) if (c.rec !== null) c.rec = ids[c.rec]
   return pages
 }
 
 /** Number of pages, without building the cells. */
 export function pageCount(template, sheet, records) {
-  return LSP.pageCount({ template, sheet, records: selectedRecordIds(sheet, records) })
+  return lsp().pageCount({ template, sheet, records: selectedRecordIds(sheet, records) })
 }
 
 /**

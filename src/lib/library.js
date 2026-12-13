@@ -3,35 +3,28 @@
 // CONTRAT.md § c and e) when the host page provides LABELSTUDIO_BOOT, otherwise the local storage of the
 // demo. The interface tabs keep their names: Shared (global and group scopes),
 // My templates (user scope), Load a file.
-import { reactive, watch } from 'vue'
+import { reactive, computed } from 'vue'
 import { normalizeTemplate, uid, toSchemaV2, scopeToV2, scopeFromV2 } from './template.js'
-import { exampleTemplates, shelfTemplate } from '../data/examples.js'
+import { demoLibrarySeed, migrateDemoTemplate } from '../data/examples.js'
 import { api, apiMode, boot } from './api.js'
 import { t } from './i18n.js'
 import { firstFreeName } from './text.js'
+import { demoSession, DEMO_GROUP, DEMO_WORDING } from '../data/demo.js'
 
 const LS_LIB = 'labelstudio.library.v1'
-const LS_ADMIN = 'labelstudio.admin.v1'
 
-// User's group for templates shared by group (demo: Méditerranée region)
-// A user may belong to several groups: the group is then chosen when saving
-export const MY_GROUPS = apiMode ? ((boot.user && boot.user.groups) || []).filter((g) => g.member !== false) : []
-const myGroup = MY_GROUPS.length === 1 ? MY_GROUPS[0] : null
-/** False when the user is a member of no group (or the database has none): the group space is then hidden. */
-export const HAS_GROUP = !apiMode || MY_GROUPS.length > 0
-export const REGION = apiMode ? (myGroup ? myGroup.name : t('My group')) : 'Méditerranée'
-export const REGION_CODE = apiMode ? (myGroup ? myGroup.code : '') : 'MED'
+// Group spaces of the user, derived from the start-up state (lib/api.js), which the installation screen
+// refreshes. A user may belong to several groups: the group is then chosen when saving.
+const myGroups = computed(() => (apiMode ? ((boot.user && boot.user.groups) || []).filter((g) => g.member !== false) : []))
+// The user's only group (plugin) or the group of the demo; null without a group or with several
+const myGroup = computed(() => (apiMode ? (myGroups.value.length === 1 ? myGroups.value[0] : null) : DEMO_GROUP))
 
 // Vocabulary of the two shared scopes. Plugin: “My group” and “Whole database”, which
 // conf/labelstudio.conf can replace (scope_group_*, scope_global_*, passed by the host page in
-// LABELSTUDIO_BOOT.scopeLabels). Demo: Inrap vocabulary (région, national), left in French.
+// LABELSTUDIO_BOOT.scopeLabels). Demo: vocabulary of data/demo.js.
 const WORDING_GENERIC = {
   group: t('My group'), groupBadge: t('Group'), groupHint: t('all members of the group'),
   all: t('Whole database'), allBadge: t('Whole database'), allHint: t('All users'),
-}
-const WORDING_DEMO = {
-  group: 'Ma région', groupBadge: 'Région', groupHint: 'tous les agents de la région',
-  all: 'National', allBadge: 'National', allHint: 'Toutes les régions',
 }
 function configuredWording() {
   const out = {}
@@ -41,25 +34,41 @@ function configuredWording() {
   }
   return out
 }
-export const WORDING = apiMode ? { ...WORDING_GENERIC, ...configuredWording() } : WORDING_DEMO
-// Name of the user's group, empty when the user belongs to no group
-// (or to several: the group name is then shown on each template)
-const GROUP_NAME = apiMode ? (myGroup ? myGroup.name : '') : REGION
-/** Title of the group section: “My group · <name>”, or the label alone without a group. */
-export const GROUP_TITLE = GROUP_NAME ? `${WORDING.group} · ${GROUP_NAME}` : WORDING.group
-/** Detail under the group destination: “<name> (<code>) — all members of the group”. */
-export const GROUP_DETAIL = GROUP_NAME
-  ? `${GROUP_NAME}${REGION_CODE ? ` (${REGION_CODE})` : ''} — ${WORDING.groupHint}`
-  : WORDING.groupHint.charAt(0).toUpperCase() + WORDING.groupHint.slice(1)
-/** The two shared scopes, in lower case, for help sentences. */
-export const SHARED_NAMES = HAS_GROUP ? `${WORDING.groupBadge.toLowerCase()}, ${WORDING.allBadge.toLowerCase()}` : WORDING.allBadge.toLowerCase()
+// Without the plugin API and without demo vocabulary (plugin build opened without LABELSTUDIO_BOOT): generic wording
+const wording = computed(() => (apiMode ? { ...WORDING_GENERIC, ...configuredWording() } : DEMO_WORDING || WORDING_GENERIC))
 
-export const SCOPES = {
-  national: { label: WORDING.all, badge: WORDING.allBadge, icon: 'globe', shared: true },
-  region: { label: WORDING.group, badge: WORDING.groupBadge, icon: 'pin', shared: true },
+export const spaces = reactive({
+  /** Groups of the user for the templates shared by group. */
+  myGroups,
+  /** False when the user is a member of no group (or the database has none): the group space is then hidden. */
+  hasGroup: computed(() => !apiMode || myGroups.value.length > 0),
+  /** Code of the user's group, empty without a single group. */
+  groupCode: computed(() => myGroup.value?.code || ''),
+  /** Vocabulary of the shared scopes: group, groupBadge, groupHint, all, allBadge, allHint. */
+  wording,
+  /** Title of the group section: “My group · <name>”, or the label alone without a single group (with several, the group name is shown on each template). */
+  groupTitle: computed(() => (myGroup.value?.name ? `${wording.value.group} · ${myGroup.value.name}` : wording.value.group)),
+  /** Detail under the group destination: “<name> (<code>) — all members of the group”. */
+  groupDetail: computed(() => {
+    const w = wording.value
+    const g = myGroup.value
+    return g?.name
+      ? `${g.name}${g.code ? ` (${g.code})` : ''} — ${w.groupHint}`
+      : w.groupHint.charAt(0).toUpperCase() + w.groupHint.slice(1)
+  }),
+  /** The two shared scopes, in lower case, for help sentences. */
+  sharedNames: computed(() => {
+    const w = wording.value
+    return myGroups.value.length > 0 || !apiMode ? `${w.groupBadge.toLowerCase()}, ${w.allBadge.toLowerCase()}` : w.allBadge.toLowerCase()
+  }),
+})
+
+export const SCOPES = reactive({
+  national: computed(() => ({ label: wording.value.all, badge: wording.value.allBadge, icon: 'globe', shared: true })),
+  region: computed(() => ({ label: wording.value.group, badge: wording.value.groupBadge, icon: 'pin', shared: true })),
   personal: { label: t('My templates'), badge: t('Personal'), icon: 'user', shared: false },
   file: { label: t('File'), badge: t('File'), icon: 'file', shared: false },
-}
+})
 
 // Adapter contract: list() -> entries | null (never initialised), writeAll(entries)
 export const localStorageAdapter = {
@@ -80,13 +89,9 @@ const adapter = localStorageAdapter
 
 export const library = reactive({ ready: false, items: /** @type {import('../types.js').Entry[]} */ ([]) })
 
-// Demo switch: "I am an administrator" (may save shared templates)
-export const session = reactive({ admin: localStorage.getItem(LS_ADMIN) === '1' })
-watch(() => session.admin, (v) => localStorage.setItem(LS_ADMIN, v ? '1' : '0'))
-
-const rights = () => (apiMode ? boot.rights || {} : { editTemplates: true, manageShared: session.admin })
+const rights = () => (apiMode ? boot.rights || {} : { editTemplates: true, manageShared: demoSession.admin })
 export const canWrite = (scope) => (scope === 'personal' ? !!rights().editTemplates
-  : scope === 'region' ? !!rights().manageShared && HAS_GROUP
+  : scope === 'region' ? !!rights().manageShared && spaces.hasGroup
   : scope === 'national' ? !!rights().manageShared : false)
 /** Right to open the editor (D1): edit one's own templates or manage shared templates. */
 export const canEdit = () => !!(rights().editTemplates || rights().manageShared)
@@ -130,31 +135,24 @@ function entryOf(tpl, scope) {
   return { id: tpl.id, name: tpl.name, scope, updatedAt: Date.now(), template: copy }
 }
 
-const SEED_SCOPES = ['national', 'national', 'region', 'region']
-
 export async function loadLibrary(table = null) {
   if (apiMode) return loadFromApi(table)
   let items = await adapter.list()
   if (items === null) {
-    const ex = exampleTemplates()
-    items = ex.map((x, i) => { x.id = 'm' + uid(); return entryOf(x, SEED_SCOPES[i] || 'national') })
-    // one personal example, adapted from the national container label
-    const mine = JSON.parse(JSON.stringify(ex[0]))
-    mine.id = 'm' + uid()
-    mine.name = 'Contenant 70 × 37 — sans QR code'
-    mine.elements = mine.elements.filter((e) => e.type !== 'qr')
-    const nom = mine.elements.find((e) => e.source === 'op_nom')
-    if (nom) nom.w = 66
-    items.push(entryOf(mine, 'personal'))
+    // first use: example templates of the demo (data/examples.js)
+    items = demoLibrarySeed().map(({ template, scope }) => {
+      template.id = 'm' + uid()
+      return entryOf(template, scope)
+    })
     await adapter.writeAll(items)
   }
-  // 09/12/2026: « Emplacement de tablette » becomes « Emplacement de palette » (MED vocabulary, demo data)
+  // example templates replaced since they were seeded
   let migrated = false
   items = items.map((e) => {
-    if (!String(e.name || '').startsWith('MED · Emplacement de tablette')) return e
+    const tpl = migrateDemoTemplate(e)
+    if (!tpl) return e
     migrated = true
-    const shelf = shelfTemplate(); shelf.id = e.id
-    return { ...entryOf(shelf, e.scope), updatedAt: Date.now() }
+    return entryOf(tpl, e.scope)
   })
   if (migrated) await adapter.writeAll(items)
   library.items = items
@@ -186,7 +184,7 @@ export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = n
     const body = { id: same ? cur.serverId : null, scope: scopeToV2(scope), template: toSchemaV2({ ...tpl, scope }) }
     if (same) body.revision = baseRevision ?? cur.revision
     // group: the chosen one, otherwise that of the already saved template, otherwise the user's only group
-    if (scope === 'region') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? MY_GROUPS[0]?.id ?? null
+    if (scope === 'region') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? spaces.myGroups[0]?.id ?? null
     const { data } = await api.post('TemplateSave', body)
     const entry = entryFromRecord(data)
     replaceEntry(entry, same ? cur.id : entry.id)

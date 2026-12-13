@@ -13,17 +13,9 @@ const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'a
 const flush = () => new Promise((r) => setTimeout(r, 5))
 const schemaOf = (state) => ({ state, version: 1, latest: 1, pending: [], missingTables: [], history: [] })
 
-// Every module instance of the router listens to hashchange: the listeners of the previous instances are
-// removed between two tests (vi.resetModules gives a new instance each time)
-const hashListeners = []
-const addListener = window.addEventListener.bind(window)
-window.addEventListener = (type, fn, o) => {
-  if (type === 'hashchange') hashListeners.push(fn)
-  return addListener(type, fn, o)
-}
-
 let calls
 let app
+let stopApp // removes the window listeners of the start-up (router)
 let server // state of the plugin tables on the server
 
 async function start(schema, hash) {
@@ -49,6 +41,7 @@ async function start(schema, hash) {
     return json({ ok: true, data: { fields: [], records: [] } })
   }))
   const App = (await import('../src/App.vue')).default
+  stopApp = (await import('../src/startup.js')).initApp()
   document.body.innerHTML = '<div id="app"></div>'
   app = createApp(App)
   app.mount('#app')
@@ -60,7 +53,7 @@ const shown = (cls) => !!document.querySelector('#app > .' + cls)
 const tableReadings = () => calls.filter((a) => a === 'Fields' || a === 'Records')
 
 afterEach(async () => {
-  for (const fn of hashListeners.splice(0)) window.removeEventListener('hashchange', fn)
+  stopApp()
   await flush()
   app.unmount()
   vi.unstubAllGlobals()

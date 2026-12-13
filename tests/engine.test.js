@@ -6,7 +6,7 @@ import path from 'node:path'
 // window.LabelStudioPrint) is evaluated here, before lib/engine.js looks for it
 const renderJs = fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')
 new Function(renderJs).call(window)
-const { LSP, computeLayout, paginate, pageCount, labelCount } = await import('../src/lib/engine.js')
+const { lsp, computeLayout, paginate, pageCount, labelCount } = await import('../src/lib/engine.js')
 
 const label = { width: 70, height: 37 }
 const sheet = (o = {}) => ({
@@ -24,7 +24,7 @@ const records = (n) => Array.from({ length: n }, (_, i) => ({ _id: i + 1 }))
 
 describe('lib/engine totals', () => {
   it('loads the shared rendering engine', () => {
-    expect(typeof LSP?.paginate).toBe('function')
+    expect(typeof lsp()?.paginate).toBe('function')
   })
 
   it('agrees with the pagination below the page limit', () => {

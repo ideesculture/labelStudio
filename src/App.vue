@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, watch, computed } from 'vue'
-import { state, initLibrary } from './store'
+import { initLibrary } from './store'
+import { activeToast, closeToast } from './toast'
 import { route, status } from './router'
 import { device } from './lib/device'
 import { apiMode } from './lib/api'
@@ -71,9 +72,9 @@ watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); post
   <PrintScreen v-else-if="route.name === 'print'" />
   <EditorScreen v-else />
   <transition name="toast">
-    <div v-if="state.ui.toast" class="toast" :class="state.ui.toast.kind">
-      <Icon :name="state.ui.toast.kind === 'error' ? 'warning' : 'check'" :size="14" />{{ state.ui.toast.msg }}
-      <a v-if="state.ui.toast.link" :href="state.ui.toast.link.href" target="_blank" rel="noopener" @click="state.ui.toast = null">{{ state.ui.toast.link.label }}</a>
+    <div v-if="activeToast" class="toast" :class="activeToast.kind">
+      <Icon :name="activeToast.kind === 'error' ? 'warning' : 'check'" :size="14" />{{ activeToast.msg }}
+      <a v-if="activeToast.link" :href="activeToast.link.href" target="_blank" rel="noopener" @click="closeToast">{{ activeToast.link.label }}</a>
     </div>
   </transition>
 </template>

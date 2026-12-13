@@ -1,4 +1,5 @@
-// Example templates seeded into the library on first use.
+// Example templates of the demo, seeded into the library on first use (fictitious fields, in French). The plugin
+// build replaces this module by examples.greffon.js (vite.config.js): the plugin library is on the server.
 import { normalizeTemplate, elementFromField, baseElement, textEl, DEFAULT_LABEL, DEFAULT_SHEET } from '../lib/template.js'
 
 const sheet = (o) => ({ ...JSON.parse(JSON.stringify(DEFAULT_SHEET)), ...o })
@@ -110,8 +111,30 @@ function palletTemplate() {
   })
 }
 
-export { shelfTemplate }
+// Library spaces of the examples, in order; then a personal example
+const SEED_SCOPES = ['national', 'national', 'region', 'region']
 
-export function exampleTemplates() {
-  return [containerTemplate(), bagTemplate(), shelfTemplate(), palletTemplate()]
+/** Templates of a new demo library: [{ template, scope }]. */
+export function demoLibrarySeed() {
+  const ex = [containerTemplate(), bagTemplate(), shelfTemplate(), palletTemplate()]
+  const seed = ex.map((template, i) => ({ template, scope: SEED_SCOPES[i] || 'national' }))
+  // one personal example, adapted from the national container label
+  const mine = JSON.parse(JSON.stringify(ex[0]))
+  mine.name = 'Contenant 70 × 37 — sans QR code'
+  mine.elements = mine.elements.filter((e) => e.type !== 'qr')
+  const nom = mine.elements.find((e) => e.source === 'op_nom')
+  if (nom) nom.w = 66
+  seed.push({ template: mine, scope: 'personal' })
+  return seed
+}
+
+/**
+ * Example template of a demo library entry replaced since it was seeded (same id), or null.
+ * 09/12/2026: « Emplacement de tablette » becomes « Emplacement de palette » (MED vocabulary).
+ */
+export function migrateDemoTemplate(entry) {
+  if (!String(entry.name || '').startsWith('MED · Emplacement de tablette')) return null
+  const shelf = shelfTemplate()
+  shelf.id = entry.id
+  return shelf
 }

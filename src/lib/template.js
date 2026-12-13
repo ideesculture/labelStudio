@@ -1,4 +1,5 @@
-import { FIELD_MAP, fieldLabel } from '../data/catalog.js'
+import { paletteField, fieldLabel } from './fields.js'
+import { demoField, DEMO_CODE_SOURCE, DEMO_DEFAULT_KEYS } from '../data/demo.js'
 import { round } from './units.js'
 import { t } from './i18n.js'
 
@@ -56,15 +57,15 @@ export function baseElement(type) {
   }
 }
 
-// Creates an element from a palette field key
+// Creates an element from a palette field key. Codes: source of the demo (plugin: set by the store)
 export function elementFromField(key) {
-  const f = FIELD_MAP[key]
+  const f = paletteField(key)
   const kind = f?.kind || 'text'
   let el
   switch (kind) {
     case 'barcode':
       el = baseElement('barcode')
-      Object.assign(el, { source: 'ct_id', w: 44, h: 11 })
+      Object.assign(el, { source: DEMO_CODE_SOURCE, w: 44, h: 11 })
       el.style.size = 5.5
       el.style.font = 'plex-mono'
       el.style.align = 'center'
@@ -72,7 +73,7 @@ export function elementFromField(key) {
       break
     case 'qr':
       el = baseElement('qr')
-      Object.assign(el, { source: 'ct_id', w: 14, h: 14 })
+      Object.assign(el, { source: DEMO_CODE_SOURCE, w: 14, h: 14 })
       el.style.padding = 0
       break
     case 'line':
@@ -89,7 +90,7 @@ export function elementFromField(key) {
       break
     default:
       el = baseElement('text')
-      Object.assign(el, { source: key, w: key === 'mo_description' ? 40 : 30, h: key === 'mo_description' ? 10 : 5 })
+      Object.assign(el, { source: key, w: f?.w ?? 30, h: f?.h ?? 5 })
   }
   return el
 }
@@ -129,7 +130,7 @@ const SPECIAL = ['free', 'today', 'input']
 /** Field key valid according to the schema (ca_… or t_…). */
 export const isFieldKey = (k) => typeof k === 'string' && FIELD_KEY.test(k)
 /** Key of the demo catalogue (op_*, ct_*, mo_*, lo_*), unknown to any table. */
-export const isDemoKey = (k) => typeof k === 'string' && !!FIELD_MAP[k] && !SPECIAL.includes(k) && !isFieldKey(k)
+export const isDemoKey = (k) => typeof k === 'string' && !!demoField(k) && !isFieldKey(k)
 
 // Fills missing properties so older or hand-edited JSON files stay usable.
 // Reads version 1 (mock-up) and version 2 (CONTRAT.md § d); the returned object keeps, for the interface,
@@ -144,12 +145,15 @@ export function normalizeTemplate(raw) {
   const s = raw.sheet || {}
   const fields = raw.fields && typeof raw.fields === 'object' && !Array.isArray(raw.fields) ? { ...raw.fields } : {}
   const elements = (raw.elements || []).map(mergeEl)
-  // A version 2 file produced by the demo names its fields t_<key>: the key is recovered
+  // A version 2 file produced by the demo names its fields t_<key>, defined by the marker “demo:<key>”: the key
+  // is recovered (without a definition: only for a key of the demo catalogue)
   for (const el of elements) {
-    if (typeof el.source === 'string' && el.source.startsWith('t_') && isDemoKey(el.source.slice(2)) && fields[el.source]?.demo !== false) {
-      if (!fields[el.source] || fields[el.source].template === 'demo:' + el.source.slice(2)) {
+    if (typeof el.source === 'string' && el.source.startsWith('t_')) {
+      const key = el.source.slice(2)
+      const def = fields[el.source]
+      if (def?.demo !== false && (def ? def.template === 'demo:' + key : isDemoKey(key))) {
         delete fields[el.source]
-        el.source = el.source.slice(2)
+        el.source = key
       }
     }
     if (![0, 90, 180, 270].includes(el.rotation)) el.rotation = 0
@@ -232,12 +236,10 @@ export function textEl(source, x, y, w, h, style = {}, extra = {}) {
   return { ...el, source, x, y, w, h, style: { ...el.style, ...style }, ...extra }
 }
 
-// Demonstration keys of the generic default label (fictional catalogue, data/catalog.js)
-const DEMO_DEFAULT_KEYS = { idno: 'ct_id', label: 'op_nom', people: 'op_responsable', place: 'lo_emplacement' }
-
 // Generic default label, 70 × 37 mm (3 × 8 per A4 sheet): record number, label, related people,
 // and the storage location path on a dark band along the bottom edge (inside the safety margin). `keys` gives the field key of
-// each part (a missing key leaves the part out), `fields` their definitions (plugin mode, D4).
+// each part (a missing key leaves the part out; by default, the fields of the demo), `fields` their definitions
+// (plugin mode, D4).
 /**
  * @param {{ table?: string, keys?: { idno?: string|null, label?: string|null, people?: string|null, place?: string|null }, fields?: Record<string, object> }} [options]
  * @returns {import('../types.js').Template}

@@ -2,7 +2,7 @@
 // are shown to the user in the toast and reported to the plugin log (POST Log, event client.error).
 // Only technical information is sent: error name, message, first stack frames, place. Never record
 // values or template content.
-import { toast } from './store.js'
+import { toast } from './toast.js'
 import { ApiError, logClientError } from './lib/api.js'
 import { t } from './lib/i18n.js'
 

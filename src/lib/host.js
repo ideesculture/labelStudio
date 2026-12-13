@@ -41,11 +41,15 @@ export function navigateTo(url) {
   else location.href = url
 }
 
-if (embedded) {
-  window.addEventListener('message', (ev) => {
+/** Answers the close request of the parent page, in an iframe (startup.js); returns the function that stops listening. */
+export function initHost() {
+  if (!embedded) return () => {}
+  const onMessage = (ev) => {
     if (ev.origin !== location.origin || ev.source !== window.parent) return
     const m = ev.data
     if (!m || m.ns !== NS || m.v !== V) return
     if (m.type === 'close-request') closeApp()
-  })
+  }
+  window.addEventListener('message', onMessage)
+  return () => window.removeEventListener('message', onMessage)
 }

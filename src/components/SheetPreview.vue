@@ -25,7 +25,7 @@ const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const MAX_SHOWN = 12
 const shown = computed(() => pages.value.slice(0, MAX_SHOWN))
 
-const { zoomTo, stepZoom, fit, onWheel, startPan, panning } = useZoomPan({
+const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZoomPan({
   viewport: vp,
   zoom: z,
   steps: STEPS,
@@ -43,6 +43,8 @@ const { zoomTo, stepZoom, fit, onWheel, startPan, panning } = useZoomPan({
   afterFit: (v) => { v.scrollTop = 0; v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2 },
   panWhen: (e) => state.ui.spaceDown || e.button === 1,
 })
+// Zoom shortcuts of the editor screen
+defineExpose(zoomCommands)
 // Panning with the space bar or the middle button
 const onDown = (e) => startPan(e)
 
@@ -80,8 +82,8 @@ const mm = (v) => v + 'mm'
                 :style="{ left: mm(cell.x), top: mm(cell.y), width: mm(L.width), height: mm(L.height), borderRadius: mm(L.radius) }"
                 :title="pi === 0 ? (cell.used ? t('Cell already used — click to start here') : t('Click to start printing at this cell')) : ''"
                 @click="setStart(pi, cell)">
-                <LabelRender v-if="cell.rec !== null" :label="L" :elements="state.template.elements"
-                  :record="records[cell.rec]" :mode="state.ui.mode" :cut="L.showCut" />
+                <LabelRender v-if="cell.rec !== null" :label="L" :elements="state.template.elements" :images="state.template.images"
+                  :fields="state.template.fields" :record="records[cell.rec]" :mode="state.ui.mode" :cut="L.showCut" />
                 <span v-else-if="cell.used" class="used-tag">{{ t('used') }}</span>
               </div>
             </div>

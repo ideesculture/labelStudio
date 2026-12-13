@@ -51,7 +51,7 @@ defineExpose({ pages, layout })
             :title="pickable && pi === 0 ? t('Start printing at this cell') : ''"
             @click="pickable && pi === 0 && emit('start', cell.index)">
             <LabelRender v-if="cell.rec !== null" :label="L" :elements="template.elements" :images="template.images"
-              :record="records[cell.rec]" :cut="L.showCut" />
+              :fields="template.fields" :record="records[cell.rec]" :cut="L.showCut" />
           </div>
         </div>
       </div>

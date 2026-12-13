@@ -2,12 +2,12 @@
 // Tablet mode (Galaxy Tab Active5): generate labels only, never edit templates.
 import { ref, computed, watch, onMounted } from 'vue'
 import { route } from '../router'
-import { library, byScope, getEntry, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, HAS_GROUP, readTemplateFile, saveFileToMine } from '../lib/library'
+import { library, byScope, getEntry, SCOPES, spaces, readTemplateFile, saveFileToMine } from '../lib/library'
 import { computeLayout } from '../lib/engine'
 import { loadRecords, selection } from '../lib/selection'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
-import { toast } from '../store'
+import { toast } from '../toast'
 import { reportError } from '../errors'
 import { usePrintSession } from '../composables/usePrintSession'
 import { t } from '../lib/i18n'
@@ -44,8 +44,8 @@ const {
 
 const groups = computed(() => (tab.value === 'shared'
   ? [
-      ...(HAS_GROUP || byScope('region').length ? [{ id: 'region', title: GROUP_TITLE, items: byScope('region') }] : []),
-      { id: 'national', title: WORDING.all, items: byScope('national') },
+      ...(spaces.hasGroup || byScope('region').length ? [{ id: 'region', title: spaces.groupTitle, items: byScope('region') }] : []),
+      { id: 'national', title: spaces.wording.all, items: byScope('national') },
     ]
   : [{ id: 'personal', title: '', items: byScope('personal') }]))
 
@@ -130,7 +130,7 @@ const makePdf = () => run(false)
 
         <div v-if="tab !== 'file'" class="models">
           <template v-for="g in groups" :key="g.id">
-            <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span v-if="g.id === 'region' && REGION_CODE" class="muted"> · {{ REGION_CODE }}</span></div>
+            <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span v-if="g.id === 'region' && spaces.groupCode" class="muted"> · {{ spaces.groupCode }}</span></div>
             <button v-for="e in g.items" :key="e.id" type="button" class="model" :class="{ sel: !useFile && e.id === selectedId }" @click="choose(e.id)">
               <span class="mthumb"><TemplateThumb :template="e.template" :record="recs[0]" :max-w="112" :max-h="64" /></span>
               <span class="mtxt">

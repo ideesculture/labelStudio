@@ -1,10 +1,23 @@
 // Client of the plugin API (CONTRAT.md § e, openapi.yaml). Active only when the plugin host page
 // provides window.LABELSTUDIO_BOOT; without it, the application runs as a demo (simulated data).
+import { reactive } from 'vue'
 import { postToParent } from './host'
 import { t } from './i18n'
 
-export const boot = typeof window !== 'undefined' ? window.LABELSTUDIO_BOOT || null : null
+const hostBoot = typeof window !== 'undefined' ? window.LABELSTUDIO_BOOT || null : null
+
+/**
+ * Start-up state of the plugin: copy of LABELSTUDIO_BOOT written by the host page (null without it), refreshed by
+ * the answers of Status (applyStatus, installation screen). Single source of the schema and engine states, the
+ * rights, the user and the settings; the object of the host page itself is never changed.
+ */
+export const boot = hostBoot ? reactive({ ...hostBoot }) : null
 export const apiMode = !!(boot && boot.apiBase)
+
+/** Applies an answer of Status, or a part of it ({ engine }), to the start-up state. */
+export function applyStatus(data) {
+  if (boot) Object.assign(boot, data)
+}
 
 export class ApiError extends Error {
   constructor(code, message, status = 0, details = null) {

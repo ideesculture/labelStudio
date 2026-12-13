@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, reactive } from 'vue'
-import { sampleValue } from '../data/catalog'
+import { sampleValue } from '../lib/fields'
+import { DEMO_CODE_SOURCE } from '../data/demo'
 import { paletteGroups, catalog, reloadCatalog } from '../lib/catalog'
 import { norm } from '../lib/text'
 import { state, records, addField, addImage, registerImage, removeImage, IMAGE_MAX_BYTES } from '../store'
@@ -23,7 +24,8 @@ function sample(f) {
   const kind = f.kind || 'text'
   if (kind === 'line') return t('Horizontal or vertical line')
   if (kind === 'rect') return t('Frame, coloured background')
-  if (kind === 'barcode' || kind === 'qr') return record.value?.ct_id ?? ''
+  // codes: value of their default source (demo); the plugin sets it when the code is added
+  if (kind === 'barcode' || kind === 'qr') return DEMO_CODE_SOURCE ? sampleValue(DEMO_CODE_SOURCE, record.value) : ''
   return sampleValue(f.key, record.value)
 }
 

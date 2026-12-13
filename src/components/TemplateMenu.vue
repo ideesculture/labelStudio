@@ -2,8 +2,9 @@
 import { ref, computed } from 'vue'
 import {
   state, records, dirty, canSaveInPlace, saveCurrent, saveAs, renameCurrent, removeInLibrary, openTemplate, newTemplate, importTemplate,
-  exportTemplate, toast,
+  exportTemplate,
 } from '../store'
+import { toast } from '../toast'
 import { SCOPES, canWrite, uniqueName, readTemplateFile } from '../lib/library'
 import { reportError } from '../errors'
 import Icon from './Icon.vue'

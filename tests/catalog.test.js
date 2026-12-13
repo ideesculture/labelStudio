@@ -120,6 +120,7 @@ describe('lib/catalog during a reading', () => {
 describe('store: field catalogue and installation', () => {
   it('asks for nothing before the selection is ready, then reads the catalogue', async () => {
     const store = await import('../src/store.js')
+    store.initStore()
     const { selection } = await import('../src/lib/selection.js')
     const { catalog } = await import('../src/lib/catalog.js')
     await flush()
@@ -135,7 +136,8 @@ describe('store: field catalogue and installation', () => {
   })
 
   it('reads a failed catalogue again when the selection is read again (“Retry” of App.vue)', async () => {
-    await import('../src/store.js')
+    const store = await import('../src/store.js')
+    store.initStore()
     const { selection } = await import('../src/lib/selection.js')
     const { catalog } = await import('../src/lib/catalog.js')
     selection.ready = true

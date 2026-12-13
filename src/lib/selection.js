@@ -127,18 +127,38 @@ export async function loadRecords(template) {
   return job.p
 }
 
-// First record of the selection, for the thumbnails: one request per template, kept in memory
-const samples = reactive({})
-export function sampleFor(template) {
+// First record of the selection for the thumbnails (TemplateThumb): one request per template, the answers of
+// the last SAMPLES_MAX templates kept in memory. Key: that of the record request (saved template and revision,
+// or fields of the template).
+const SAMPLES_MAX = 50
+const samples = new Map() // key -> { record, promise }
+
+/** Key of the first record of the selection for this template; null when there is nothing to read. */
+export function sampleKey(template) {
   if (!apiMode || !template || !selection.ids.length) return null
   const { key, body } = fieldsRequest(template)
-  if (!(key in samples)) {
-    samples[key] = null
-    if (body.templateId || body.fields.length) {
-      fetchValues(selection.table, selection.ids.slice(0, 1), body)
-        .then((r) => { samples[key] = r.records[0] || null })
-        .catch(() => {})
-    }
+  return body.templateId || body.fields.length ? key : null
+}
+
+/**
+ * First record of the selection for this template: { record, promise }. record: the record already read (null
+ * until then, or when it cannot be read); promise: resolved with the record. One request per key.
+ */
+export function readSample(template) {
+  const key = sampleKey(template)
+  if (!key) return { record: null, promise: Promise.resolve(null) }
+  let s = samples.get(key)
+  if (s) {
+    // most recently used last: the oldest is dropped first
+    samples.delete(key)
+  } else {
+    const { body } = fieldsRequest(template)
+    s = { record: null, promise: null }
+    s.promise = fetchValues(selection.table, selection.ids.slice(0, 1), body)
+      .then((r) => (s.record = r.records[0] || null))
+      .catch(() => null)
+    if (samples.size >= SAMPLES_MAX) samples.delete(samples.keys().next().value)
   }
-  return samples[key]
+  samples.set(key, s)
+  return s
 }

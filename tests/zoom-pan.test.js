@@ -2,7 +2,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, ref, h } from 'vue'
 import { nextZoomStep, fitZoom, wheelZoomFactor, useZoomPan, ZOOM_STEPS } from '../src/composables/useZoomPan.js'
-import { viewApi } from '../src/store.js'
 import { PX_PER_MM } from '../src/lib/units.js'
 
 const pointer = (type, o = {}) => new MouseEvent(type, { bubbles: true, cancelable: true, ...o })
@@ -58,14 +57,15 @@ describe('useZoomPan', () => {
   }
   afterEach(() => app?.unmount())
 
-  it('registers the zoom commands while mounted', () => {
+  it('gives the zoom commands of the keyboard shortcuts', () => {
     mount()
-    expect(typeof viewApi.zoomIn).toBe('function')
-    viewApi.zoomIn()
+    view.zoomCommands.zoomIn()
     expect(view.zoom.value).toBe(1.25)
-    app.unmount()
-    app = null
-    expect(viewApi.zoomIn).toBeNull()
+    view.zoomCommands.zoomOut()
+    view.zoomCommands.zoomOut()
+    expect(view.zoom.value).toBe(0.75)
+    view.zoomCommands.actual()
+    expect(view.zoom.value).toBe(1)
   })
 
   it('pans with the middle button and stops on pointercancel', () => {

@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { session } from '../lib/library'
+import { demoSession as session } from '../data/demo'
 import { apiMode } from '../lib/api'
 import { ctx, setContext } from '../router'
 import { t } from '../lib/i18n'

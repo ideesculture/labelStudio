@@ -7,9 +7,8 @@ const cache = new Map()
 // Label rendered by the shared engine (LabelStudioPrint.renderLabel): the node is built outside Vue's
 // reactivity, then mounted in the box. The editor handles are laid on top (LabelCanvas).
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { LSP, fontsEpoch, initFonts } from '../lib/engine'
-import { fieldLabel, todayFr } from '../data/catalog.js'
-import { state } from '../store'
+import { lsp, fontsEpoch, initFonts } from '../lib/engine'
+import { fieldLabel, todayFr } from '../lib/fields'
 
 const props = defineProps({
   label: { type: Object, required: true },
@@ -17,23 +16,25 @@ const props = defineProps({
   record: { type: Object, default: null },
   mode: { type: String, default: 'filled' },
   cut: { type: Boolean, default: false },
-  // Image library of the rendered template; when omitted, the editor template is used
-  images: { type: Array, default: null },
-  // Labels of the template fields ("fields" mode)
+  // Image library of the rendered template
+  images: { type: Array, default: () => [] },
+  // Field definitions of the rendered template: their labels are shown in "fields" mode
   fields: { type: Object, default: null },
 })
 
 initFonts()
 const host = ref(null)
 
+// Labels of the fields of the template, by source
+const fieldLabels = computed(() => Object.fromEntries(Object.entries(props.fields || {}).map(([k, d]) => [k, d && d.label])))
+// "fields" mode shows the field labels of the template: two templates that differ only by them must not share a rendering
 const key = computed(() => JSON.stringify([props.label, props.elements, props.mode, props.cut, props.record,
-  (props.images || state.template?.images || []).map((i) => i.id + ':' + (i.src || '').length), fontsEpoch.value]))
+  (props.images || []).map((i) => i.id + ':' + (i.src || '').length), props.mode === 'fields' ? fieldLabels.value : null, fontsEpoch.value]))
 
 function build() {
-  const images = props.images || state.template?.images || []
-  const template = { label: props.label, elements: props.elements, images }
-  const fields = props.fields || state.template?.fields || null
-  return LSP.renderLabel(template, props.record, {
+  const template = { label: props.label, elements: props.elements, images: props.images || [] }
+  const fields = props.fields
+  return lsp().renderLabel(template, props.record, {
     mode: props.mode === 'fields' ? 'fields' : 'filled',
     today: todayFr(),
     cut: props.cut,

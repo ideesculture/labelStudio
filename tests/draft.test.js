@@ -49,7 +49,9 @@ async function startWith(draft, origin) {
   if (origin) localStorage.setItem('labelstudio.template.origin.v1', JSON.stringify(origin))
   window.LABELSTUDIO_BOOT = structuredClone(BOOT)
   vi.resetModules()
-  return import('../src/store.js')
+  const store = await import('../src/store.js')
+  store.initStore()
+  return store
 }
 
 beforeEach(() => {

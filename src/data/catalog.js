@@ -1,6 +1,6 @@
-// Fictional field catalogue and sample records (archaeology / container labelling).
-// The demo groups and records stay in French on purpose; only the “Other” group is real interface text.
-import { t, intlLocale } from '../lib/i18n.js'
+// Fictional field catalogue and sample records of the demo (archaeology / container labelling), in French on
+// purpose. Read through the demonstration adapter (data/demo.js) and data/context.js, both absent from the
+// plugin build. w, h: size of a new text element (mm), when it differs from the default one.
 
 export const GROUPS = [
   {
@@ -37,7 +37,7 @@ export const GROUPS = [
       { key: 'mo_categorie', label: 'Catégorie' },
       { key: 'mo_datation', label: 'Datation' },
       { key: 'mo_quantite', label: 'Nombre de restes' },
-      { key: 'mo_description', label: 'Description' },
+      { key: 'mo_description', label: 'Description', w: 40, h: 10 },
     ],
   },
   {
@@ -48,17 +48,6 @@ export const GROUPS = [
       { key: 'lo_travee', label: 'Travée' },
       { key: 'lo_tablette', label: 'Tablette' },
       { key: 'lo_emplacement', label: 'Emplacement (épi · travée · tablette)' },
-    ],
-  },
-  {
-    id: 'au', label: t('Other'), icon: 'shapes',
-    fields: [
-      { key: 'today', label: t('Today’s date'), kind: 'date' },
-      { key: 'free', label: t('Free text'), kind: 'free' },
-      { key: 'barcode', label: t('Barcode'), kind: 'barcode' },
-      { key: 'qr', label: t('QR code'), kind: 'qr' },
-      { key: 'line', label: t('Line'), kind: 'line' },
-      { key: 'rect', label: t('Rectangle'), kind: 'rect' },
     ],
   },
 ]
@@ -110,24 +99,3 @@ export const RECORDS = [
   makeRecord({ oa: '183016', inrap: 'D123557', nom: 'Les Terres Rouges', commune: 'La Roche-sur-Yon', dept: '85', region: 'Pays de la Loire', annee: '2023', resp: 'Claire Morvan', type: 'Diagnostic', code: 'PRL', num: 22, total: 48, ctType: 'SEAU-10L', matiere: 'Polyéthylène', classe: 'Prélèvement', poids: '7,3 kg', volume: '0,010 m³', inv: '183016-0098-022', ue: 'US 98', cat: 'Prélèvement sédimentaire', datation: 'Néolithique ancien', nr: '1 prélèvement', desc: 'Prélèvement pour tamisage et analyses carpologiques.', centre: 'CRA Carquefou', epi: 15, travee: 'D', tablette: 3 }),
   makeRecord({ oa: '199842', inrap: 'D138210', nom: 'Bois de la Chaussée', commune: 'Vannes', dept: '56', region: 'Bretagne', annee: '2026', resp: 'Erwan Kervella', type: 'Fouille préventive', code: 'BAM', num: 5, total: 16, ctType: 'BAC-600x400x220', matiere: 'Polypropylène', classe: 'Classe 1 — stable', poids: '18,9 kg', volume: '0,053 m³', inv: '199842-3120-005', ue: 'US 3120', cat: 'Terre cuite architecturale', datation: 'Antiquité tardive', nr: '96 restes', desc: 'Tegulae et imbrices, une estampille partielle.', centre: 'CRA Cesson-Sévigné', epi: 6, travee: 'E', tablette: 5 }),
 ]
-
-// Title of a preview record: title of the real record (plugin), otherwise fields of the demo
-export const recordTitle = (r) => {
-  if (r && (r._title || r._id != null)) return r._title || t('no. {id}', { id: r._id })
-  return r && r.ct_id ? `${r.ct_id} — ${r.mo_categorie}` : t('no record')
-}
-
-export function todayFr() {
-  return new Date().toLocaleDateString(intlLocale)
-}
-
-export function fieldLabel(key) {
-  return FIELD_MAP[key]?.label || key
-}
-
-// Sample value of a field for a given record (used by the palette and the renderer)
-export function sampleValue(key, record) {
-  if (key === 'today') return todayFr()
-  if (key === 'free') return t('Entered text')
-  return record?.[key] ?? ''
-}

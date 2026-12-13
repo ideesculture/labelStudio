@@ -22,8 +22,8 @@ cd "$racine"
 ./node_modules/.bin/vite build >/dev/null
 ui="$greffon/ui/dist"
 [ -f "$ui/.vite/manifest.json" ] || { echo "incomplete build (manifest missing)" >&2; exit 1; }
-# no demo data in the shipped interface: data/context.js (marked ls-demo-context-v1)
-# must have been replaced at build time by data/context.greffon.js
+# no demo data in the shipped interface: data/context.js and data/demo.js (both marked ls-demo-context-v1)
+# must have been replaced at build time by data/context.greffon.js and data/demo.greffon.js (vite.config.js)
 if grep -l 'ls-demo-context-v1' "$ui"/assets/* >/dev/null 2>&1; then
 	echo "demo context found in ui/dist/assets: aborting" >&2; exit 1
 fi

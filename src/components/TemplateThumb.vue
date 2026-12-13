@@ -1,9 +1,9 @@
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { PX_PER_MM as PX } from '../lib/units'
 import LabelRender from './LabelRender.vue'
 import { apiMode } from '../lib/api'
-import { sampleFor } from '../lib/selection'
+import { sampleKey, readSample } from '../lib/selection'
 
 // Scaled real preview of a template filled with one record
 const props = defineProps({
@@ -14,7 +14,18 @@ const props = defineProps({
 })
 const L = computed(() => props.template.label)
 // With the plugin, each template has its own fields: the thumbnail reads the first record for that template
-const rec = computed(() => (apiMode ? sampleFor(props.template) : props.record))
+// (lib/selection.js keeps the answers), whenever the key of that reading changes
+const sample = ref(null)
+watch(() => sampleKey(props.template), (key) => {
+  if (!key) {
+    sample.value = null
+    return
+  }
+  const s = readSample(props.template)
+  sample.value = s.record
+  s.promise.then((r) => { if (sampleKey(props.template) === key) sample.value = r })
+}, { immediate: true })
+const rec = computed(() => (apiMode ? sample.value : props.record))
 const scale = computed(() => Math.min(props.maxW / (L.value.width * PX), props.maxH / (L.value.height * PX), 4))
 </script>
 

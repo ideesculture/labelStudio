@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { state, records, printSheet } from '../../store'
 import { PAPERS } from '../../data/presets'
 import { computeLayout, paginate, selectedRecordIds } from '../../lib/engine'
-import { recordTitle } from '../../data/catalog'
+import { recordTitle } from '../../lib/fields'
+import { describeDemoRecord } from '../../data/demo'
 import { fmt, round } from '../../lib/units'
 import Icon from '../Icon.vue'
 import NumField from '../NumField.vue'
@@ -18,6 +19,8 @@ const layout = computed(() => computeLayout(S.value, L.value))
 const pages = computed(() => paginate(layout.value, S.value, records))
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const ids = computed(() => selectedRecordIds(S.value, records))
+// Demo records: identifier and summary of their fields
+const demoLines = computed(() => records.map(describeDemoRecord))
 
 const PAPER_OPTS = [...PAPERS.map((p) => ({ value: p.id, label: p.id })), { value: 'custom', label: t('Custom') }]
 const ORIENT = [
@@ -139,8 +142,8 @@ const totalsHtml = computed(() => t('{labels} on {sheets}', {
             <input type="checkbox" :checked="ids.includes(i)" @change="toggleRec(i)" />
             <span class="rnum">{{ i + 1 }}</span>
             <span class="rtxt" :title="recordTitle(r)">
-              <span v-if="r.ct_id" class="rid">{{ r.ct_id }}</span>
-              <span class="hint">{{ r.ct_id ? `${r.op_nom} · ${r.mo_categorie}` : recordTitle(r) }}</span>
+              <span v-if="demoLines[i]" class="rid">{{ demoLines[i].id }}</span>
+              <span class="hint">{{ demoLines[i] ? demoLines[i].summary : recordTitle(r) }}</span>
             </span>
           </label>
         </li>

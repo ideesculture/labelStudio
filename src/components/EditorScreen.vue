@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onBeforeUnmount, watch } from 'vue'
 import {
-  state, undo, redo, removeSelected, duplicateSelected, nudge, selectAll, viewApi, printSheet,
+  state, undo, redo, removeSelected, duplicateSelected, nudge, selectAll, printSheet,
 } from '../store'
 import { ref } from 'vue'
 import Toolbar from './Toolbar.vue'
@@ -29,6 +29,8 @@ const isTyping = (e) => {
 }
 
 const toolbar = ref(null)
+// View shown (label canvas or sheet preview): its zoom commands (defineExpose)
+const view = ref(null)
 
 function onKey(e) {
   const mod = e.ctrlKey || e.metaKey
@@ -38,10 +40,10 @@ function onKey(e) {
   if (isTyping(e)) return
   if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
   if (mod && key === 'y') { e.preventDefault(); redo(); return }
-  if (mod && (key === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) { e.preventDefault(); viewApi.fit?.(); return }
-  if (mod && (key === '1' || e.code === 'Digit1' || e.code === 'Numpad1')) { e.preventDefault(); viewApi.actual?.(); return }
-  if (mod && (key === '=' || key === '+' || e.code === 'NumpadAdd')) { e.preventDefault(); viewApi.zoomIn?.(); return }
-  if (mod && (key === '-' || e.code === 'NumpadSubtract')) { e.preventDefault(); viewApi.zoomOut?.(); return }
+  if (mod && (key === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) { e.preventDefault(); view.value?.fit(); return }
+  if (mod && (key === '1' || e.code === 'Digit1' || e.code === 'Numpad1')) { e.preventDefault(); view.value?.actual(); return }
+  if (mod && (key === '=' || key === '+' || e.code === 'NumpadAdd')) { e.preventDefault(); view.value?.zoomIn(); return }
+  if (mod && (key === '-' || e.code === 'NumpadSubtract')) { e.preventDefault(); view.value?.zoomOut(); return }
   if (key === ' ') { e.preventDefault(); state.ui.spaceDown = true; return }
   if (state.ui.view !== 'label') return
   if (mod && key === 'd') { e.preventDefault(); duplicateSelected(); return }
@@ -86,8 +88,8 @@ watch(() => state.ui.selected.length, (n, o) => {
       <FieldPalette />
       <div class="work">
         <div class="center">
-          <LabelCanvas v-if="state.ui.view === 'label'" />
-          <SheetPreview v-else />
+          <LabelCanvas v-if="state.ui.view === 'label'" ref="view" />
+          <SheetPreview v-else ref="view" />
         </div>
         <PropertiesPanel v-if="state.ui.panelOpen" />
         <button v-else class="reopen" :title="t('Show properties')" @click="state.ui.panelOpen = true">

@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createApp, h } from 'vue'
+import { createApp, h, ref } from 'vue'
 
 // The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
@@ -21,10 +21,13 @@ const pointer = (type, o = {}) => new MouseEvent(type, { bubbles: true, cancelab
 const balance = () => store.pauseHistory.mock.calls.length - store.resumeHistory.mock.calls.length
 
 let app
+// Mounts a component; returns the ref of its instance (exposed functions)
 function mount(component, props = {}) {
   document.body.innerHTML = '<div id="app" style="width:800px;height:600px"></div>'
-  app = createApp({ render: () => h(component, props) })
+  const instance = ref(null)
+  app = createApp({ render: () => h(component, { ...props, ref: instance }) })
   app.mount('#app')
+  return instance
 }
 
 beforeEach(() => {
@@ -119,18 +122,18 @@ describe('zoom steps of the views', () => {
   const SheetPreview = () => import('../src/components/SheetPreview.vue')
 
   it('keeps its own steps in the sheet preview, and the canvas steps in the label canvas', async () => {
-    mount((await SheetPreview()).default)
+    let view = mount((await SheetPreview()).default)
     await new Promise((r) => setTimeout(r, 0))
     store.state.ui.sheetZoom = 0.1
-    store.viewApi.zoomIn()
+    view.value.zoomIn()
     expect(store.state.ui.sheetZoom).toBe(0.15)
-    store.viewApi.zoomIn()
+    view.value.zoomIn()
     expect(store.state.ui.sheetZoom).toBe(0.2)
     app.unmount()
-    mount(LabelCanvas)
+    view = mount(LabelCanvas)
     await new Promise((r) => setTimeout(r, 0))
     store.state.ui.zoom = 0.1
-    store.viewApi.zoomIn()
+    view.value.zoomIn()
     expect(store.state.ui.zoom).toBe(0.125)
   })
 })
