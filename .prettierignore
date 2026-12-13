@@ -1,0 +1,6 @@
+# Not formatted by Prettier: compiled interface, plugin (PHP, engine), documents
+providencePlugin/
+dist/
+docs/
+outils/
+package-lock.json

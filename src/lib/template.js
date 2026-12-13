@@ -120,6 +120,7 @@ function mergeEl(raw) {
 // Scopes: those of the API (CONTRAT.md § c) and those of the interface tabs
 const SCOPE_FROM_V2 = { global: 'national', group: 'region', user: 'personal' }
 const SCOPE_TO_V2 = { national: 'global', region: 'group', personal: 'user', file: 'user' }
+const UI_SCOPES = Object.keys(SCOPE_TO_V2)
 export const scopeToV2 = (s) => SCOPE_TO_V2[s] || 'user'
 export const scopeFromV2 = (s) => SCOPE_FROM_V2[s] || 'personal'
 
@@ -133,6 +134,10 @@ export const isDemoKey = (k) => typeof k === 'string' && !!FIELD_MAP[k] && !SPEC
 // Fills missing properties so older or hand-edited JSON files stay usable.
 // Reads version 1 (mock-up) and version 2 (CONTRAT.md § d); the returned object keeps, for the interface,
 // id (library) and scope (tab: national, region, personal, file), plus the version 2 properties.
+/**
+ * @param {any} raw
+ * @returns {import('../types.js').Template}
+ */
 export function normalizeTemplate(raw) {
   if (!raw || typeof raw !== 'object' || !raw.label) throw new Error(t('Invalid template'))
   const v2 = raw.schemaVersion === 2
@@ -151,8 +156,10 @@ export function normalizeTemplate(raw) {
   }
   return {
     schemaVersion: 2,
-    id: v2 ? null : raw.id || null, // library id (null = not saved yet)
-    scope: v2 ? (raw.scope ? scopeFromV2(raw.scope) : null) : raw.scope || null, // national | region | personal | file | null
+    // An object of the interface (schema version 2 too) keeps its library id and tab; a version 2 file has
+    // no id and carries an API scope (global, group, user)
+    id: raw.id || null, // library id (null = not saved yet)
+    scope: UI_SCOPES.includes(raw.scope) ? raw.scope : v2 && raw.scope ? scopeFromV2(raw.scope) : null, // national | region | personal | file | null
     group: raw.group || null,
     name: raw.name || t('Untitled template'),
     description: raw.description || '',
@@ -231,6 +238,10 @@ const DEMO_DEFAULT_KEYS = { idno: 'ct_id', label: 'op_nom', people: 'op_responsa
 // Generic default label, 70 × 37 mm (3 × 8 per A4 sheet): record number, label, related people,
 // and the storage location path on a dark band along the bottom edge (inside the safety margin). `keys` gives the field key of
 // each part (a missing key leaves the part out), `fields` their definitions (plugin mode, D4).
+/**
+ * @param {{ table?: string, keys?: { idno?: string|null, label?: string|null, people?: string|null, place?: string|null }, fields?: Record<string, object> }} [options]
+ * @returns {import('../types.js').Template}
+ */
 export function createDefaultTemplate({ table = 'ca_objects', keys = DEMO_DEFAULT_KEYS, fields = {} } = {}) {
   const els = []
   if (keys.idno) els.push(textEl(keys.idno, 2, 2, 66, 7, { size: 14, weight: 800, fit: 'shrinkLine' }))

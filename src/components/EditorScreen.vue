@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onBeforeUnmount, watch } from 'vue'
 import {
-  state, records, undo, redo, removeSelected, duplicateSelected, nudge, selectAll, viewApi, printSheet,
+  state, undo, redo, removeSelected, duplicateSelected, nudge, selectAll, viewApi, printSheet,
 } from '../store'
 import { ref } from 'vue'
 import Toolbar from './Toolbar.vue'
@@ -24,8 +24,8 @@ setCloseGuard(() => !isDirty.value || window.confirm(t('The template has unsaved
 onBeforeUnmount(() => setCloseGuard(null))
 
 const isTyping = (e) => {
-  const t = e.target
-  return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+  const el = e.target
+  return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
 const toolbar = ref(null)

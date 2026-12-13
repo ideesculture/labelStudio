@@ -77,7 +77,7 @@ export const localStorageAdapter = {
 
 const adapter = localStorageAdapter
 
-export const library = reactive({ ready: false, items: [] })
+export const library = reactive({ ready: false, items: /** @type {import('../types.js').Entry[]} */ ([]) })
 
 // Demo switch: "I am an administrator" (may save shared templates)
 export const session = reactive({ admin: localStorage.getItem(LS_ADMIN) === '1' })
@@ -168,20 +168,22 @@ export async function loadLibrary(table = null) {
   return library.items
 }
 
-const persist = () => adapter.writeAll(library.items)
+// Local storage is the demo's library only: with the plugin, the server holds the templates
+const persist = () => (apiMode ? Promise.resolve() : adapter.writeAll(library.items))
 
 export const getEntry = (id) => library.items.find((e) => e.id === id) || null
 export const byScope = (scope) => library.items.filter((e) => e.scope === scope)
 
 // Saves a template in the given scope; a new id is assigned when the template has
-// none or moves to another scope. Returns the stored entry.
-export async function saveToLibrary(tpl, scope, groupId = null) {
+// none or moves to another scope. Returns the stored entry. baseRevision (plugin, update in place):
+// revision the editor started from, sent so that the server refuses (CONFLICT) a template changed since.
+export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = null) {
   if (!canWrite(scope)) throw new Error(t('Saving is not allowed in this space'))
   if (apiMode) {
     const cur = tpl.id ? getEntry(tpl.id) : null
     const same = cur && cur.scope === scope
     const body = { id: same ? cur.serverId : null, scope: scopeToV2(scope), template: toSchemaV2({ ...tpl, scope }) }
-    if (same) body.revision = cur.revision
+    if (same) body.revision = baseRevision ?? cur.revision
     // group: the chosen one, otherwise that of the already saved template, otherwise the user's only group
     if (scope === 'region') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? MY_GROUPS[0]?.id ?? null
     const { data } = await api.post('TemplateSave', body)
@@ -201,11 +203,12 @@ export async function saveToLibrary(tpl, scope, groupId = null) {
   return entry
 }
 
-export async function renameEntry(id, name) {
+// baseRevision: see saveToLibrary (the open template renamed from the editor)
+export async function renameEntry(id, name, baseRevision = null) {
   const e = getEntry(id)
   if (!e || !canWrite(e.scope)) return
   if (apiMode) {
-    const { data } = await api.post('TemplateSave', { id: e.serverId, revision: e.revision, scope: scopeToV2(e.scope),
+    const { data } = await api.post('TemplateSave', { id: e.serverId, revision: baseRevision ?? e.revision, scope: scopeToV2(e.scope),
       groupId: e.group?.id ?? null, template: toSchemaV2({ ...e.template, name }) })
     replaceEntry(entryFromRecord(data), id)
     return

@@ -5,13 +5,13 @@ import {
 } from '../store'
 import { PX_PER_MM as PX, clamp, round, fmt } from '../lib/units'
 import { elementName } from '../lib/template'
+import { bestSnap } from '../lib/snap'
 import LabelRender from './LabelRender.vue'
 import Ruler from './Ruler.vue'
 import ViewFooter from './ViewFooter.vue'
 import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
 
-const RULER = 20
 const PAD = 56
 const ZMIN = 0.1
 const ZMAX = 8
@@ -152,14 +152,6 @@ function snapTargets(exclude) {
   }
   return { xs, ys }
 }
-function bestSnap(refs, targets, thr) {
-  let best = null
-  for (const r of refs) for (const t of targets) {
-    const d = t - r
-    if (Math.abs(d) <= thr && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t }
-  }
-  return best
-}
 const gridSnap = (v) => Math.round(v / state.ui.grid.step) * state.ui.grid.step
 
 /* ---------- Pointer interactions ---------- */
@@ -263,11 +255,12 @@ function onMove(e) {
     const minH = el.type === 'line' ? 0.2 : 1
     if (x2 - x1 < minW) { if (dir.includes('w')) x1 = x2 - minW; else x2 = x1 + minW }
     if (y2 - y1 < minH) { if (dir.includes('n')) y1 = y2 - minH; else y2 = y1 + minH }
-    // Keep proportions: always for QR codes; by default for images (Shift frees them);
+    // Keep proportions: always for QR codes (kept square); by default for images (Shift frees them);
     // for other elements only while Shift is held
     const keepRatio = el.type === 'qr' || (el.type === 'image' ? !e.shiftKey : e.shiftKey)
-    if (keepRatio && dir.length === 1 && el.type === 'image') {
-      const ar = r0.w / r0.h
+    const ar = el.type === 'qr' ? 1 : r0.w / r0.h
+    // Side handle: the other dimension follows, centred on the original box
+    if (keepRatio && dir.length === 1 && (el.type === 'image' || el.type === 'qr')) {
       if (dir === 'e' || dir === 'w') {
         const nh = (x2 - x1) / ar, cy = r0.y + r0.h / 2
         y1 = cy - nh / 2; y2 = cy + nh / 2
@@ -277,7 +270,6 @@ function onMove(e) {
       }
     }
     if (keepRatio && dir.length === 2) {
-      const ar = r0.w / r0.h
       let nw = x2 - x1
       let nh = y2 - y1
       if (nw / nh > ar) nh = nw / ar; else nw = nh * ar

@@ -18,11 +18,11 @@ const n = computed(() => state.ui.selected.length)
 <template>
   <aside class="props">
     <nav class="tabs" role="tablist">
-      <button v-for="t in TABS" :key="t.id" role="tab" :aria-selected="state.ui.panelTab === t.id"
-        :class="{ on: state.ui.panelTab === t.id }" @click="state.ui.panelTab = t.id">
-        <Icon :name="t.icon" :size="14" />
-        <span>{{ t.label }}</span>
-        <span v-if="t.id === 'element' && n" class="badge">{{ n }}</span>
+      <button v-for="tab in TABS" :key="tab.id" role="tab" :aria-selected="state.ui.panelTab === tab.id"
+        :class="{ on: state.ui.panelTab === tab.id }" @click="state.ui.panelTab = tab.id">
+        <Icon :name="tab.icon" :size="14" />
+        <span>{{ tab.label }}</span>
+        <span v-if="tab.id === 'element' && n" class="badge">{{ n }}</span>
       </button>
       <button class="icon-btn sm close" :title="t('Collapse the panel')" @click="state.ui.panelOpen = false"><Icon name="chevronRight" :size="14" /></button>
     </nav>

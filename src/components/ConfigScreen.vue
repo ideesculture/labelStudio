@@ -51,7 +51,7 @@ const settings = ref({ singlePageEngine: 'server', openMode: 'iframe' })
 
 async function loadTables() {
   tables.value = apiMode ? (await api.get('Tables')).data : DEMO_TABLES
-  if (!tables.value.some((t) => t.table === table.value)) table.value = tables.value[0]?.table || 'ca_objects'
+  if (!tables.value.some((tb) => tb.table === table.value)) table.value = tables.value[0]?.table || 'ca_objects'
 }
 async function loadFields() {
   loading.value = true
@@ -72,7 +72,7 @@ onMounted(async () => {
 watch([table, type], () => { loadFields(); if (route.templateId !== table.value) history.replaceState(null, '', `${location.pathname}${location.search}#/configuration/${table.value}`) })
 watch(table, () => { type.value = '' })
 
-const types = computed(() => tables.value.find((t) => t.table === table.value)?.types || [])
+const types = computed(() => tables.value.find((tb) => tb.table === table.value)?.types || [])
 const norm = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const matches = (f) => !q.value || norm(f.label + ' ' + f.key).includes(norm(q.value))
 const shown = (g) => g.fields.filter(matches)
@@ -219,10 +219,10 @@ async function save() {
         <h1>{{ t('Fields offered in the editor') }}</h1>
         <div class="filters">
           <label>{{ t('Table') }}
-            <select v-model="table" class="select"><option v-for="t in tables" :key="t.table" :value="t.table">{{ t.name }}</option></select>
+            <select v-model="table" class="select"><option v-for="tb in tables" :key="tb.table" :value="tb.table">{{ tb.name }}</option></select>
           </label>
           <label>{{ t('Type') }}
-            <select v-model="type" class="select"><option value="">{{ t('All types') }}</option><option v-for="t in types" :key="t.code" :value="t.code">{{ t.name }}</option></select>
+            <select v-model="type" class="select"><option value="">{{ t('All types') }}</option><option v-for="ty in types" :key="ty.code" :value="ty.code">{{ ty.name }}</option></select>
           </label>
           <input v-model="q" class="input search" type="search" :placeholder="t('Search for a field')" />
           <span class="count">{{ t('{n} / {total} fields offered', { n: enabledCount, total: fields.length }) }}</span>

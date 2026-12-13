@@ -23,7 +23,7 @@ export async function closeApp({ refresh = false, force = false } = {}) {
     return true
   }
   const boot = window.LABELSTUDIO_BOOT || {}
-  let sameOrigin = false
+  let sameOrigin
   try { sameOrigin = !!window.opener && window.opener.location.origin === location.origin } catch { sameOrigin = false }
   if (sameOrigin) {
     window.close()

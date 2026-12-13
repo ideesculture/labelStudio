@@ -81,3 +81,15 @@ export function paginate(layout, sheet, records, maxPages = 200) {
 export function pageCount(template, sheet, records) {
   return LSP.pageCount({ template, sheet, records: selectedRecordIds(sheet, records) })
 }
+
+/**
+ * Number of labels printed, without building the pages (same rules as LabelStudioPrint.paginate,
+ * whose page limit makes the pages unsuitable for totals).
+ */
+export function labelCount(layout, sheet, records) {
+  const per = layout.perPage
+  const n = selectedRecordIds(sheet, records).length
+  if (!per || !n) return 0
+  if (sheet.fill === 'page') return n * per - Math.min(Math.max(0, Math.round(sheet.start) || 0), per)
+  return n * Math.max(1, Math.round(sheet.copies) || 1)
+}

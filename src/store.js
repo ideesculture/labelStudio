@@ -2,21 +2,69 @@ import { reactive, watch, computed, ref } from 'vue'
 import { createDefaultTemplate, normalizeTemplate, elementFromField, baseElement, uid, toSchemaV2, isFieldKey } from './lib/template.js'
 import { CONTEXTS } from './data/context.js'
 import { printLabels } from './lib/printing.js'
-import { api, apiMode } from './lib/api.js'
+import { api, apiMode, boot } from './lib/api.js'
 import { selection } from './lib/selection.js'
 import { catalog, loadCatalog, fieldDefinition } from './lib/catalog.js'
 import { round, clamp } from './lib/units.js'
-import { library, loadLibrary, getEntry, saveToLibrary, canWrite } from './lib/library.js'
+import { library, loadLibrary, getEntry, saveToLibrary, renameEntry, removeFromLibrary, canWrite } from './lib/library.js'
 import { t } from './lib/i18n.js'
 
 const LS_TPL = 'labelstudio.template.v1'
 const LS_UI = 'labelstudio.ui.v1'
+// Origin of the draft, kept next to it (not in the template JSON): who and where it was edited, and the
+// library version it starts from. The local storage is shared by every account and every instance served
+// from the same web origin: a draft is only linked to the library for the same user on the same instance,
+// and an in-place save sends the revision of that version (the server answers CONFLICT if it changed).
+const LS_ORIGIN = 'labelstudio.template.origin.v1'
+const OWNER = apiMode ? { user: boot.user?.id ?? null, instance: boot.apiBase } : { user: null, instance: 'demo' }
+
+/** Library version the open template starts from: id (library), serverId and revision (plugin). */
+const origin = reactive({ id: null, serverId: null, revision: null })
+
+function writeOrigin() {
+  try {
+    localStorage.setItem(LS_ORIGIN, JSON.stringify({ ...OWNER, id: origin.id, serverId: origin.serverId, revision: origin.revision }))
+  } catch (e) {
+    console.warn(e)
+  }
+}
+
+/** Sets the origin from a library entry (null: template not linked to the library). */
+function setOrigin(entry) {
+  Object.assign(origin, entry ? { id: entry.id, serverId: entry.serverId ?? null, revision: entry.revision ?? null } : { id: null, serverId: null, revision: null })
+  writeOrigin()
+}
+
+function readOrigin() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_ORIGIN) || 'null')
+    return o && typeof o === 'object' ? o : null
+  } catch {
+    return null
+  }
+}
+
+/** Cuts the link between a template and the library: it will be saved as a new template. */
+function detach(tpl) {
+  tpl.id = null
+  if (tpl.scope !== 'file') tpl.scope = null
+}
 
 let pristineDefault = false
 function loadTemplate() {
   try {
     const raw = localStorage.getItem(LS_TPL)
-    if (raw) return normalizeTemplate(JSON.parse(raw))
+    const saved = readOrigin()
+    // A draft left by another user or on another instance is not shown
+    const foreign = saved && (saved.user !== OWNER.user || saved.instance !== OWNER.instance)
+    if (raw && !foreign) {
+      const tpl = normalizeTemplate(JSON.parse(raw))
+      // Linked again only with a known origin (drafts written before it existed are detached);
+      // initLibrary then checks that the entry still exists
+      if (tpl.id && saved && saved.id === tpl.id) Object.assign(origin, { id: saved.id, serverId: saved.serverId ?? null, revision: saved.revision ?? null })
+      else detach(tpl)
+      return tpl
+    }
   } catch (e) {
     console.warn('Unreadable local template, default template loaded', e)
   }
@@ -145,6 +193,8 @@ function persist(s) {
   } catch (e) {
     console.warn(e)
   }
+  // the owner is written with every draft, so that another account never takes it over
+  writeOrigin()
 }
 
 function syncHistory() {
@@ -175,6 +225,18 @@ export function pauseHistory() { paused++ }
 export function resumeHistory() {
   paused = Math.max(0, paused - 1)
   if (!paused) checkpoint()
+}
+
+// Starts a new history from the current template: after opening a template or "save as", undo never goes
+// back to another template, whose library origin (and revision) is no longer the one kept by the editor
+function resetHistory() {
+  clearTimeout(timer)
+  timer = null
+  undoStack.length = 0
+  redoStack.length = 0
+  last = JSON.stringify(state.template)
+  persist(last)
+  syncHistory()
 }
 
 function restore(s) {
@@ -340,14 +402,14 @@ export function align(mode) {
   const els = selectedEls.value.filter((e) => !e.locked)
   if (!els.length) return
   const L = state.template.label
-  const ref = els.length > 1 ? bbox(els) : { x: 0, y: 0, w: L.width, h: L.height }
+  const box = els.length > 1 ? bbox(els) : { x: 0, y: 0, w: L.width, h: L.height }
   for (const e of els) {
-    if (mode === 'left') e.x = ref.x
-    if (mode === 'hcenter') e.x = ref.x + (ref.w - e.w) / 2
-    if (mode === 'right') e.x = ref.x + ref.w - e.w
-    if (mode === 'top') e.y = ref.y
-    if (mode === 'vcenter') e.y = ref.y + (ref.h - e.h) / 2
-    if (mode === 'bottom') e.y = ref.y + ref.h - e.h
+    if (mode === 'left') e.x = box.x
+    if (mode === 'hcenter') e.x = box.x + (box.w - e.w) / 2
+    if (mode === 'right') e.x = box.x + box.w - e.w
+    if (mode === 'top') e.y = box.y
+    if (mode === 'vcenter') e.y = box.y + (box.h - e.h) / 2
+    if (mode === 'bottom') e.y = box.y + box.h - e.h
     e.x = round(e.x)
     e.y = round(e.y)
   }
@@ -400,10 +462,11 @@ export function moveElement(from, to) {
 
 /* ---------- Template actions ---------- */
 
-export function toast(msg, kind = 'info') {
-  state.ui.toast = { msg, kind, t: Date.now() }
+// link: optional { href, label } shown after the message (the toast then stays longer, to leave time to click)
+export function toast(msg, kind = 'info', link = null) {
+  state.ui.toast = { msg, kind, t: Date.now(), link }
   const stamp = state.ui.toast.t
-  setTimeout(() => { if (state.ui.toast?.t === stamp) state.ui.toast = null }, 3200)
+  setTimeout(() => { if (state.ui.toast?.t === stamp) state.ui.toast = null }, link ? 12000 : 3200)
 }
 
 export async function newTemplate(table = null) {
@@ -451,7 +514,8 @@ export async function printSheet() {
       template: tpl, templateId: null, sheet: tpl.sheet, records, table: tpl.table || 'ca_objects', sel: null,
       context: 'editor', device: 'desktop', download: false,
     })
-    if (res.engine === 'server') toast(t('Test sheet ready: {labels} label(s), {pages} page(s)', { labels: res.labels, pages: res.pages }))
+    if (res.blockedUrl) toast(t('The browser blocked the new tab.'), 'error', { href: res.blockedUrl, label: t('Open the PDF') })
+    else if (res.engine === 'server') toast(t('Test sheet ready: {labels} label(s), {pages} page(s)', { labels: res.labels, pages: res.pages }))
   } catch (err) {
     console.error(err)
     toast(err.message || t('Printing the test sheet failed'), 'error')
@@ -463,7 +527,7 @@ export async function printSheet() {
 /* ---------- Library documents (open / save / save as) ---------- */
 
 // Canonical JSON (sorted keys) to compare the editor content with the saved version
-function canon(v) {
+export function canon(v) {
   if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
   if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
   return JSON.stringify(v ?? null)
@@ -471,42 +535,94 @@ function canon(v) {
 
 const savedCanon = ref(null)
 export const dirty = computed(() => savedCanon.value === null || canon(state.template) !== savedCanon.value)
-export const canSaveInPlace = computed(() => !!state.template.id && !!getEntry(state.template.id) && canWrite(state.template.scope))
+// In-place save: template of the library, writable, and opened from it in this editor (known origin)
+export const canSaveInPlace = computed(() => !!state.template.id && origin.id === state.template.id
+  && !!getEntry(state.template.id) && canWrite(state.template.scope))
 
 export async function initLibrary(table = null) {
   await loadLibrary(table)
   const e = state.template.id ? getEntry(state.template.id) : null
-  if (e) savedCanon.value = canon(e.template)
-  else if (state.template.id) { state.template.id = null; if (state.template.scope !== 'file') state.template.scope = null }
+  // plugin: same template on the server, and a revision to send back
+  const linked = e && origin.id === e.id && (!apiMode || (origin.serverId === e.serverId && origin.revision != null))
+  if (linked) savedCanon.value = canon(e.template)
+  else if (state.template.id) {
+    detach(state.template)
+    setOrigin(null)
+  }
 }
 
-// Loads a template into the editor (undoable)
+// Loads a template into the editor (new undo history)
 export function openTemplate(tpl, { asNew = false } = {}) {
-  checkpoint()
   state.template = normalizeTemplate(JSON.parse(JSON.stringify(tpl)))
   state.ui.selected = []
   savedCanon.value = asNew ? null : canon(state.template)
-  checkpoint()
+  setOrigin(!asNew && state.template.id ? getEntry(state.template.id) : null)
+  resetHistory()
 }
 
 export async function saveCurrent() {
   if (!canSaveInPlace.value) return false
-  const e = await saveToLibrary(state.template, state.template.scope)
+  // revision of the version the editor started from, not the latest one read in the library
+  const e = await saveToLibrary(state.template, state.template.scope, null, origin.revision)
   savedCanon.value = canon(e.template)
+  setOrigin(e)
   persist(JSON.stringify(state.template))
   toast(t('Template “{name}” saved', { name: state.template.name }))
   return true
 }
 
 export async function saveAs(name, scope, groupId = null) {
+  // Saved from a copy: if the request fails, the open template keeps its name and its library link
+  const draft = { ...state.template, name, id: null }
+  const e = await saveToLibrary(draft, scope, groupId)
   state.template.name = name
-  state.template.id = null
-  const e = await saveToLibrary(state.template, scope, groupId)
   state.template.id = e.id
   state.template.scope = scope
   savedCanon.value = canon(e.template)
-  checkpoint()
+  setOrigin(e)
+  resetHistory()
   toast(t('Template “{name}” saved', { name }))
+}
+
+/**
+ * Renames the open template. Saved in the library: only the stored name changes (the content being edited
+ * is not saved); otherwise the new name applies on the next save. Throws if the library refuses.
+ */
+export async function renameCurrent(name) {
+  if (canSaveInPlace.value) {
+    const id = state.template.id
+    await renameEntry(id, name, origin.revision)
+    state.template.name = name
+    const e = getEntry(id)
+    if (e) savedCanon.value = canon(e.template)
+    setOrigin(e)
+    return
+  }
+  state.template.name = name
+}
+
+/**
+ * Renames a library entry from the library window. When it is the template open in the editor, and the
+ * editor holds the same revision as the library, the open template follows: new name and new revision.
+ * Otherwise (editor behind the library) its origin is left as it is: its next save will meet the conflict.
+ */
+export async function renameInLibrary(id, name) {
+  const before = getEntry(id)
+  const inStep = !!before && state.template.id === id && origin.id === id && origin.revision === (before.revision ?? null)
+  await renameEntry(id, name)
+  const e = getEntry(id)
+  if (!inStep || !e || e.name !== name) return
+  state.template.name = name
+  savedCanon.value = canon(e.template)
+  setOrigin(e)
+}
+
+/** Deletes a library entry; the template open in the editor, if it is that one, stays open, unsaved. */
+export async function removeInLibrary(id) {
+  await removeFromLibrary(id)
+  if (state.template.id !== id || getEntry(id)) return
+  detach(state.template)
+  setOrigin(null)
 }
 
 export { library }

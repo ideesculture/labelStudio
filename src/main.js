@@ -1,5 +1,8 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import { installErrorHandlers } from './errors'
 import './style.css'
 
-createApp(App).mount('#app')
+const app = createApp(App)
+installErrorHandlers(app)
+app.mount('#app')

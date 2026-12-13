@@ -24,7 +24,11 @@ export function engineFor(pages) {
 
 /**
  * Print job on the server. req: JobRequest (openapi.yaml). onProgress(job) on every poll.
- * Returns the finished Job (status done) or throws an ApiError.
+ * Returns the finished Job (status done). Throws an ApiError when a request fails, or an Error carrying
+ * code and job when the job itself failed (already recorded by the server).
+ * @param {object} req
+ * @param {(job: any) => void} [onProgress]
+ * @param {AbortSignal|null} [signal]
  */
 export async function serverJob(req, onProgress = () => {}, signal = null) {
   let { data: job } = await api.post('Jobs', req)
@@ -51,7 +55,10 @@ export function jobFileUrl(job, disposition) {
   return base + (base.includes('?') ? '&' : '?') + 'disposition=' + disposition
 }
 
-/** Opens or downloads the PDF of a finished job. */
+/**
+ * Opens or downloads the PDF of a finished job. Returns false when the browser blocked the new tab:
+ * the job can take several seconds, so the opening is no longer tied to the user's click.
+ */
 export function deliver(job, download) {
   const url = jobFileUrl(job, download ? 'attachment' : 'inline')
   if (download) {
@@ -61,9 +68,14 @@ export function deliver(job, download) {
     document.body.appendChild(a)
     a.click()
     a.remove()
-  } else {
-    window.open(url, '_blank', 'noopener')
+    return true
   }
+  // Without the noopener feature, window.open returns null when the pop-up is blocked, which can then be
+  // detected; the link back to this page is cut at once (the URL is the plugin's own JobFile action).
+  const w = window.open(url, '_blank')
+  if (!w || w.closed) return false
+  try { w.opener = null } catch { /* window already out of reach: nothing to cut */ }
+  return true
 }
 
 /**
@@ -116,7 +128,8 @@ export function browserPrint(doc) {
 /**
  * Prints or downloads the labels of the print screen.
  * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, inputs, onProgress}
- * Returns {pages, labels, engine}.
+ * Returns {pages, labels, engine}; server path also {job, blockedUrl}: blockedUrl is the URL of the PDF
+ * when the browser blocked its new tab (to offer as a link), otherwise null.
  */
 export async function printLabels(o) {
   const pages = LSP.pageCount({ template: o.template, sheet: o.sheet, records: o.records })
@@ -148,8 +161,9 @@ export async function printLabels(o) {
   if (o.templateId == null) req.template = o.template
   else if (o.revision != null) req.revision = o.revision
   const job = await serverJob(req, o.onProgress)
-  if (o.purpose !== 'preview') deliver(job, o.download)
-  return { pages: job.pages, labels: job.labelsTotal, engine, job }
+  const opened = o.purpose === 'preview' || deliver(job, o.download)
+  // blockedUrl: PDF to offer as a link the user clicks, when the browser blocked the new tab
+  return { pages: job.pages, labels: job.labelsTotal, engine, job, blockedUrl: opened ? null : jobFileUrl(job, 'inline') }
 }
 
 // Flat record of the application to the record of a PrintDocument

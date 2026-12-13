@@ -312,4 +312,12 @@ export default {
   'Select none': 'Aucun',
   'Print the sheet': 'Imprimer la planche',
   'In the print dialog: 100% scale, no margins or headers.': "Dans la boîte d'impression : échelle 100 %, sans marges ni en-têtes.",
+  // Error messages (safety net, start-up, actions)
+  'The template could not be renamed.': 'Le modèle n\'a pas pu être renommé.',
+  'The template could not be deleted.': 'Le modèle n\'a pas pu être supprimé.',
+  'The template could not be duplicated.': 'Le modèle n\'a pas pu être dupliqué.',
+  'The new template could not be created.': 'Le nouveau modèle n\'a pas pu être créé.',
+  'The image could not be added.': 'L\'image n\'a pas pu être ajoutée.',
+  'This template was changed by someone else since you opened it. Save your version under another name.': 'Ce modèle a été modifié par quelqu\'un d\'autre depuis son ouverture. Enregistrez votre version sous un autre nom.',
+  'This template was changed by someone else since you opened it: open it again before renaming it.': 'Ce modèle a été modifié par quelqu\'un d\'autre depuis son ouverture : rouvrez-le avant de le renommer.',
 }

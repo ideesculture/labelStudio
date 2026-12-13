@@ -15,11 +15,14 @@ const KIND = {
   find: { kindLabel: t('Search'), back: t('Back to the results') },
 }
 
+/** @type {import('../types.js').Selection} */
 export const selection = reactive({
   ready: false, error: null, sel: null, kind: 'record', kindLabel: '', back: t('Close'), title: '', table: null,
   ids: [], types: {}, count: 0, denied: 0, returnUrl: null,
   // records for the current template: {_id, _type, _title, ...values}
   records: [], recordsKey: null, loading: false, progress: 0, fieldErrors: {}, missing: 0,
+  // error of the last record reading (loadRecords): shown by the print screens with a way to read again
+  recordsError: null,
 })
 
 function applySelection(d) {
@@ -93,26 +96,35 @@ export async function loadRecords(template) {
   if (pending && pending.key === key) return pending.p
   selection.loading = true
   selection.progress = 0
-  const p = (async () => {
+  selection.recordsError = null
+  // pending is set before the work starts: without fields to read, the work ends synchronously and its
+  // finally block must already find it
+  const job = { key, p: null }
+  pending = job
+  job.p = (async () => {
     try {
       if (!body.templateId && !body.fields.length) {
         selection.records = selection.ids.map((id) => ({ _id: id, _type: null, _title: '' }))
       } else {
         const r = await fetchValues(selection.table, selection.ids, body, (n) => { selection.progress = n })
-        if (pending?.key !== key) return
+        if (pending !== job) return
         selection.records = r.records
         selection.fieldErrors = r.errors
         selection.missing = r.missing
       }
       selection.recordsKey = key
     } catch (e) {
-      selection.error = e
+      // values of another template must not be printed in place of these: the records are emptied
+      if (pending === job) {
+        selection.records = []
+        selection.recordsKey = null
+        selection.recordsError = e
+      }
     } finally {
-      if (pending?.key === key) { selection.loading = false; pending = null }
+      if (pending === job) { selection.loading = false; pending = null }
     }
   })()
-  pending = { key, p }
-  return p
+  return job.p
 }
 
 // First record of the selection, for the thumbnails: one request per template, kept in memory

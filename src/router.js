@@ -65,9 +65,9 @@ export function go(name, templateId = null) {
 export const context = () => (apiMode ? selection : CONTEXTS[ctx.from])
 
 // Demo only: switch between the "set" and "search" origins without reloading
-export function setContext(from) {
-  ctx.from = from
+export function setContext(origin) {
+  ctx.from = origin
   const p = new URLSearchParams(location.search)
-  p.set('from', from)
+  p.set('from', origin)
   history.replaceState(null, '', `${location.pathname}?${p}${location.hash}`)
 }

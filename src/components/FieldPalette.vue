@@ -4,6 +4,7 @@ import { sampleValue } from '../data/catalog'
 import { paletteGroups } from '../lib/catalog'
 import { state, records, addField, addImage, registerImage, removeImage, IMAGE_MAX_BYTES } from '../store'
 import Icon from './Icon.vue'
+import { reportError } from '../errors'
 import { t } from '../lib/i18n'
 
 const q = ref('')
@@ -52,8 +53,12 @@ async function importFiles(files) {
     registerImage({ name: file.name, src, ...dim })
   }
 }
-function onImgDrop(e) { imgOver.value = false; importFiles([...(e.dataTransfer.files || [])]) }
-function onImgPick(e) { importFiles([...(e.target.files || [])]); e.target.value = '' }
+// Unexpected failure (file unreadable while being read…): reported, the images already added stay
+function importSafely(files) {
+  importFiles(files).catch((err) => reportError(err, t('The image could not be added.'), 'FieldPalette.importFiles'))
+}
+function onImgDrop(e) { imgOver.value = false; importSafely([...(e.dataTransfer.files || [])]) }
+function onImgPick(e) { importSafely([...(e.target.files || [])]); e.target.value = '' }
 function onImgDragStart(img, e) {
   state.ui.mode = 'fields'
   e.dataTransfer.setData('text/x-image', img.id)

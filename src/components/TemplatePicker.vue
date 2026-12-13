@@ -1,12 +1,14 @@
 <script setup>
 import { ref, computed } from 'vue'
 import {
-  library, byScope, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, MY_GROUPS, HAS_GROUP, session, canWrite, renameEntry, duplicateEntry,
-  removeFromLibrary, readTemplateFile, saveToLibrary, uniqueName,
+  byScope, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, MY_GROUPS, HAS_GROUP, canWrite, duplicateEntry,
+  readTemplateFile, saveToLibrary, uniqueName,
 } from '../lib/library'
 import { computeLayout } from '../lib/engine'
 import { fmt } from '../lib/units'
-import { toast } from '../store'
+// rename and delete go through the store, which keeps the template open in the editor in step
+import { toast, renameInLibrary, removeInLibrary } from '../store'
+import { reportError } from '../errors'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import TemplateThumb from './TemplateThumb.vue'
@@ -67,18 +69,30 @@ const renaming = ref(null)
 function startRename(e) { renaming.value = { id: e.id, name: e.name } }
 async function confirmRename() {
   const r = renaming.value
-  if (r && r.name.trim()) await renameEntry(r.id, r.name.trim())
-  renaming.value = null
+  try {
+    if (r && r.name.trim()) await renameInLibrary(r.id, r.name.trim())
+    renaming.value = null
+  } catch (err) {
+    reportError(err, t('The template could not be renamed.'), 'TemplatePicker.rename')
+  }
 }
 async function dup(e) {
-  const d = await duplicateEntry(e.id)
-  toast(t('“{name}” added to My templates', { name: d.name }))
-  tab.value = 'personal'
+  try {
+    const d = await duplicateEntry(e.id)
+    if (!d) return
+    toast(t('“{name}” added to My templates', { name: d.name }))
+    tab.value = 'personal'
+  } catch (err) {
+    reportError(err, t('The template could not be duplicated.'), 'TemplatePicker.duplicate')
+  }
 }
 async function del(e) {
-  if (confirm(t('Delete the template “{name}”? This cannot be undone.', { name: e.name }))) {
-    await removeFromLibrary(e.id)
+  if (!confirm(t('Delete the template “{name}”? This cannot be undone.', { name: e.name }))) return
+  try {
+    await removeInLibrary(e.id)
     toast(t('Template deleted'))
+  } catch (err) {
+    reportError(err, t('The template could not be deleted.'), 'TemplatePicker.delete')
   }
 }
 
@@ -105,7 +119,12 @@ async function saveFileToMine() {
   const tpl = JSON.parse(JSON.stringify(fileTpl.value))
   tpl.id = null
   tpl.name = uniqueName(tpl.name)
-  await saveToLibrary(tpl, 'personal')
+  try {
+    await saveToLibrary(tpl, 'personal')
+  } catch (err) {
+    reportError(err, t('The template could not be saved.'), 'TemplatePicker.saveFile')
+    return
+  }
   toast(t('“{name}” saved to My templates', { name: tpl.name }))
   fileTpl.value = null
   tab.value = 'personal'
@@ -115,11 +134,11 @@ async function saveFileToMine() {
 <template>
   <div class="picker">
     <div class="tabs" role="tablist">
-      <button v-for="t in TABS" :key="t.id" role="tab" class="tab" :class="{ on: tab === t.id }" :aria-selected="tab === t.id" @click="tab = t.id; q = ''">
-        <span class="tico"><Icon :name="t.icon" :size="18" /></span>
+      <button v-for="tb in TABS" :key="tb.id" role="tab" class="tab" :class="{ on: tab === tb.id }" :aria-selected="tab === tb.id" @click="tab = tb.id; q = ''">
+        <span class="tico"><Icon :name="tb.icon" :size="18" /></span>
         <span class="ttxt">
-          <span class="tlabel">{{ t.label }}<span v-if="t.id !== 'file'" class="tcount">{{ counts[t.id] }}</span></span>
-          <span class="thint">{{ t.hint }}</span>
+          <span class="tlabel">{{ tb.label }}<span v-if="tb.id !== 'file'" class="tcount">{{ counts[tb.id] }}</span></span>
+          <span class="thint">{{ tb.hint }}</span>
         </span>
       </button>
     </div>

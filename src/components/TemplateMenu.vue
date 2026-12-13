@@ -1,10 +1,11 @@
 <script setup>
 import { ref, computed } from 'vue'
 import {
-  state, records, dirty, canSaveInPlace, saveCurrent, saveAs, openTemplate, newTemplate, importTemplate,
+  state, records, dirty, canSaveInPlace, saveCurrent, saveAs, renameCurrent, removeInLibrary, openTemplate, newTemplate, importTemplate,
   exportTemplate, toast,
 } from '../store'
-import { SCOPES, getEntry, canWrite, renameEntry, removeFromLibrary, uniqueName, readTemplateFile } from '../lib/library'
+import { SCOPES, canWrite, uniqueName, readTemplateFile } from '../lib/library'
+import { reportError } from '../errors'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import SaveDialog from './SaveDialog.vue'
@@ -25,25 +26,44 @@ function confirmDiscard() {
   return !dirty.value || confirm(t('The current template has unsaved changes. Continue anyway?'))
 }
 
+// The library template was changed by someone else since it was opened (server answer CONFLICT)
+const isConflict = (err) => err?.code === 'CONFLICT'
+
 async function save() {
   close()
-  if (!(await saveCurrent())) dialog.value = 'save'
+  try {
+    if (!(await saveCurrent())) dialog.value = 'save'
+  } catch (err) {
+    if (isConflict(err)) {
+      // your version is kept: offered under another name
+      toast(t('This template was changed by someone else since you opened it. Save your version under another name.'), 'error')
+      dialog.value = 'saveas'
+      return
+    }
+    reportError(err, t('The template could not be saved.'), 'TemplateMenu.save')
+  }
 }
 function saveAsDialog() { close(); dialog.value = 'saveas' }
 async function doSave({ name, scope, groupId }) {
   dialog.value = null
-  await saveAs(name, scope, groupId)
+  try {
+    await saveAs(name, scope, groupId)
+  } catch (err) {
+    reportError(err, t('The template could not be saved.'), 'TemplateMenu.saveAs')
+  }
 }
 function renameDialog() { close(); renameText.value = T.value.name; dialog.value = 'rename' }
 async function doRename() {
   const n = renameText.value.trim()
   if (!n) return
-  T.value.name = n
-  if (T.value.id && getEntry(T.value.id) && canWrite(T.value.scope)) {
-    await renameEntry(T.value.id, n)
-    await saveCurrent()
+  try {
+    // Renames the stored template without saving the content being edited
+    await renameCurrent(n)
+    dialog.value = null
+  } catch (err) {
+    if (isConflict(err)) toast(t('This template was changed by someone else since you opened it: open it again before renaming it.'), 'error')
+    else reportError(err, t('The template could not be renamed.'), 'TemplateMenu.rename')
   }
-  dialog.value = null
 }
 async function duplicate() {
   close()
@@ -58,9 +78,13 @@ async function remove() {
   close()
   if (!T.value.id || !canWrite(T.value.scope)) return
   if (!confirm(t('Permanently delete the template “{name}”?', { name: T.value.name }))) return
-  await removeFromLibrary(T.value.id)
-  T.value.id = null
-  T.value.scope = null
+  try {
+    // the open template is detached from the library by the store
+    await removeInLibrary(T.value.id)
+  } catch (err) {
+    reportError(err, t('The template could not be deleted.'), 'TemplateMenu.remove')
+    return
+  }
   toast(t('Template deleted from the library (it stays open, unsaved)'))
 }
 function openDialog() { close(); dialog.value = 'open' }
@@ -70,10 +94,15 @@ function onPick(tpl) {
   dialog.value = null
   toast(t('Template “{name}” opened', { name: tpl.name }))
 }
-function onNew() {
+async function onNew() {
   close()
   dialog.value = null
-  if (confirmDiscard()) newTemplate()
+  if (!confirmDiscard()) return
+  try {
+    await newTemplate()
+  } catch (err) {
+    reportError(err, t('The new template could not be created.'), 'TemplateMenu.new')
+  }
 }
 async function onFile(e) {
   const f = e.target.files?.[0]

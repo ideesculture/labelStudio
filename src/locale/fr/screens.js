@@ -186,4 +186,8 @@ export default {
   'Fit': 'Ajuster',
   '100% = actual size (Ctrl 1)': '100 % = taille réelle (Ctrl 1)',
   'Actual size': 'Taille réelle',
+  // Error messages (safety net, start-up, actions)
+  'The records could not be read: {message}': 'Les fiches n\'ont pas pu être lues : {message}',
+  'The browser blocked the new tab.': 'Le navigateur a bloqué le nouvel onglet.',
+  'Open the PDF': 'Ouvrir le PDF',
 }

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # The compiled interface is tracked by git (installation by plain copy): it must match the sources
+      - name: Compiled interface up to date
+        run: |
+          git status --porcelain providencePlugin/labelStudio/ui/dist
+          git diff --exit-code -- providencePlugin/labelStudio/ui/dist
+          test -z "$(git status --porcelain providencePlugin/labelStudio/ui/dist)"
+      - name: No demo data in the plugin build
+        run: "! grep -r 'ls-demo-context-v1' providencePlugin/labelStudio/ui/dist"

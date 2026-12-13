@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { state, initLibrary } from './store'
 import { route, status } from './router'
 import { device } from './lib/device'
@@ -17,17 +17,35 @@ import Icon from './components/Icon.vue'
 const ready = computed(() => !apiMode || selection.ready)
 const usable = computed(() => ['ok', 'newer'].includes(status.schema) && status.engine === 'ok')
 
-onMounted(async () => {
-  if (apiMode && usable.value) {
+// Start-up: selection of the host page, then template library. Runs at mount when the plugin is usable,
+// otherwise as soon as it becomes usable (installation or migration done in #/installation).
+const started = ref(false)
+const libraryError = ref(null)
+async function start() {
+  libraryError.value = null
+  if (apiMode && (!started.value || selection.error)) {
+    selection.error = null
+    selection.ready = false
     await initSelection()
-    await initLibrary(selection.table)
-  } else if (!apiMode) {
-    await initLibrary()
-  } else {
-    selection.ready = true
+    if (selection.error) return
   }
+  started.value = true
+  try {
+    await initLibrary(apiMode ? selection.table : null)
+  } catch (e) {
+    console.error(e)
+    // always an object, so that a rejection without a value still shows the error state
+    const message = e instanceof Error ? e.message : e ? String(e) : ''
+    libraryError.value = { message: message || t('unknown error') }
+  }
+}
+
+onMounted(async () => {
+  if (!apiMode || usable.value) await start()
+  else selection.ready = true // installation screen: nothing to read yet
   postToParent('ready', { route: route.name })
 })
+watch(usable, (now, before) => { if (apiMode && now && !before && !started.value) start() })
 // Title of the parent document (optional, § g.5)
 const TITLES = { print: t('Print labels'), editor: t('Label editor'), config: t('labelStudio configuration'), install: t('labelStudio installation') }
 watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); postToParent('title', { title: document.title }) }, { immediate: true })
@@ -40,13 +58,21 @@ watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); post
   <InstallScreen v-if="route.name === 'install'" />
   <ConfigScreen v-else-if="route.name === 'config'" />
   <div v-else-if="!ready" class="boot"><Icon name="clock" :size="18" />{{ t('Preparing the selection…') }}</div>
-  <div v-else-if="selection.error && apiMode" class="boot err"><Icon name="warning" :size="18" />{{ selection.error.message }}</div>
+  <div v-else-if="selection.error && apiMode" class="boot err">
+    <Icon name="warning" :size="18" />{{ selection.error.message }}
+    <button class="btn" @click="start">{{ t('Retry') }}</button>
+  </div>
+  <div v-else-if="libraryError" class="boot err">
+    <Icon name="warning" :size="18" />{{ t('The template library could not be loaded: {message}', { message: libraryError.message }) }}
+    <button class="btn" @click="start">{{ t('Retry') }}</button>
+  </div>
   <TabletScreen v-else-if="device.tablet" />
   <PrintScreen v-else-if="route.name === 'print'" />
   <EditorScreen v-else />
   <transition name="toast">
     <div v-if="state.ui.toast" class="toast" :class="state.ui.toast.kind">
       <Icon :name="state.ui.toast.kind === 'error' ? 'warning' : 'check'" :size="14" />{{ state.ui.toast.msg }}
+      <a v-if="state.ui.toast.link" :href="state.ui.toast.link.href" target="_blank" rel="noopener" @click="state.ui.toast = null">{{ state.ui.toast.link.label }}</a>
     </div>
   </transition>
 </template>
@@ -61,6 +87,7 @@ watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); post
   background: #1f242b; color: #fff; box-shadow: var(--shadow-pop); font-weight: 500; max-width: 80vw;
 }
 .toast.error { background: var(--danger); }
+.toast a { color: inherit; text-decoration: underline; font-weight: 600; }
 .toast-enter-active, .toast-leave-active { transition: opacity .18s, transform .18s; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translate(-50%, 8px); }
 </style>

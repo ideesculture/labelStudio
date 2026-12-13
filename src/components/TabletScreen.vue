@@ -3,13 +3,15 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { route, context } from '../router'
 import { library, byScope, getEntry, SCOPES, REGION_CODE, WORDING, GROUP_TITLE, HAS_GROUP, readTemplateFile, saveToLibrary, uniqueName } from '../lib/library'
-import { computeLayout, paginate } from '../lib/engine'
+import { computeLayout, pageCount, labelCount } from '../lib/engine'
 import { apiMode } from '../lib/api'
 import { loadRecords, selection } from '../lib/selection'
 import { printLabels } from '../lib/printing'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
 import { toast } from '../store'
+import { closeApp, navigateTo } from '../lib/host'
+import { reportError } from '../errors'
 import { t, tn } from '../lib/i18n'
 import Icon from './Icon.vue'
 import TemplateThumb from './TemplateThumb.vue'
@@ -37,12 +39,11 @@ const useFile = ref(false)
 const tpl = computed(() => (useFile.value ? fileTpl.value : getEntry(selectedId.value)?.template) || null)
 const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value)?.scope))
 // Record values for the chosen template (plugin); type restriction of the template (D3)
-watch(tpl, (t) => { if (t) loadRecords(t) }, { immediate: true })
+watch(tpl, (tp) => { if (tp) loadRecords(tp) }, { immediate: true })
 const recs = computed(() => {
   const types = tpl.value?.types
   return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
 })
-const otherType = computed(() => allRecs.value.length - recs.value.length)
 
 const groups = computed(() => (tab.value === 'shared'
   ? [
@@ -90,7 +91,13 @@ async function saveFileToMine() {
   const copy = JSON.parse(JSON.stringify(fileTpl.value))
   copy.id = null
   copy.name = uniqueName(copy.name)
-  const e = await saveToLibrary(copy, 'personal')
+  let e
+  try {
+    e = await saveToLibrary(copy, 'personal')
+  } catch (err) {
+    reportError(err, t('The template could not be saved.'), 'TabletScreen.saveFile')
+    return
+  }
   toast(t('“{name}” saved to My templates', { name: copy.name }))
   fileTpl.value = null
   tab.value = 'personal'
@@ -102,20 +109,23 @@ const copies = ref(1)
 const started = ref(false)
 const start = ref(0)
 const paper = ref(null)
-watch(tpl, (t) => { started.value = false; start.value = 0; paper.value = t?.sheet.paper || null })
+// PDF whose new tab the browser blocked: offered as a link
+const blockedUrl = ref(null)
+watch(tpl, (tp) => { started.value = false; start.value = 0; paper.value = tp?.sheet.paper || null; blockedUrl.value = null })
 
 const sheet = computed(() => {
-  const t = tpl.value
-  if (!t) return null
+  const tp = tpl.value
+  if (!tp) return null
   return {
-    ...t.sheet,
-    paper: t.sheet.allowPaperChange && paper.value ? paper.value : t.sheet.paper,
+    ...tp.sheet,
+    paper: tp.sheet.allowPaperChange && paper.value ? paper.value : tp.sheet.paper,
     copies: copies.value, start: started.value ? start.value : 0, fill: 'successive', records: null,
   }
 })
 const layout = computed(() => (tpl.value ? computeLayout(sheet.value, tpl.value.label) : null))
-const pages = computed(() => (tpl.value ? paginate(layout.value, sheet.value, recs.value) : []))
-const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
+// Totals computed without building the pages: the pagination stops at 200 pages
+const totalPages = computed(() => (tpl.value ? pageCount(tpl.value, sheet.value, recs.value) : 0))
+const total = computed(() => (tpl.value ? labelCount(layout.value, sheet.value, recs.value) : 0))
 const paperOpts = computed(() => (tpl.value?.sheet.allowPaperChange
   ? PAPERS.filter((p) => computeLayout({ ...tpl.value.sheet, paper: p.id }, tpl.value.label).perPage > 0)
   : []))
@@ -124,8 +134,9 @@ const clampStart = (v) => Math.min(Math.max(0, v), Math.max(0, (layout.value?.pe
 /* ---------- PDF ---------- */
 const busy = ref(false)
 async function makePdf() {
-  if (!total.value || busy.value) return
+  if (!total.value || busy.value || selection.loading || selection.recordsError) return
   busy.value = true
+  blockedUrl.value = null
   try {
     // PDF produced by wkhtmltopdf on the server (Q13), opened in a new tab
     const entry = useFile.value ? null : getEntry(selectedId.value)
@@ -134,20 +145,27 @@ async function makePdf() {
       sheet: sheet.value, records: recs.value, table: ctx.value.table, sel: ctx.value.sel ?? null,
       context: useFile.value ? 'file' : ctx.value.kind, device: 'tablet', download: false,
     })
-    if (res.engine === 'server') toast(t('PDF ready: {labels}, {pages}', { labels: nLabels(res.labels), pages: nPages(res.pages) }))
+    if (res.blockedUrl) blockedUrl.value = res.blockedUrl
+    else if (res.engine === 'server') toast(t('PDF ready: {labels}, {pages}', { labels: nLabels(res.labels), pages: nPages(res.pages) }))
   } catch (err) {
-    console.error(err)
-    toast(err.message || t('PDF generation failed'), 'error')
+    reportError(err, t('PDF generation failed'), 'TabletScreen.makePdf')
   } finally {
     busy.value = false
   }
+}
+
+// Back to the record, the set or the results (plugin); nothing to go back to in the demo
+function goBack() {
+  if (!apiMode) return
+  if (ctx.value.returnUrl) navigateTo(ctx.value.returnUrl)
+  else closeApp()
 }
 </script>
 
 <template>
   <div class="tablet">
     <header class="ctxbar">
-      <button class="back" type="button"><Icon name="arrowLeft" :size="20" /><span>{{ ctx.back }}</span></button>
+      <button class="back" type="button" @click="goBack"><Icon name="arrowLeft" :size="20" /><span>{{ ctx.back }}</span></button>
       <span class="kind"><Icon :name="ctx.kind === 'set' ? 'layers' : 'search'" :size="14" />{{ ctx.kindLabel }}</span>
       <span class="ctitle">{{ ctx.title }}</span>
       <span class="ccount">{{ nRecords(apiMode && !tpl ? selection.count : recs.length) }}</span>
@@ -158,8 +176,8 @@ async function makePdf() {
       <section class="choose">
         <h1>{{ t('Labels to generate') }}</h1>
         <div class="tabs" role="tablist">
-          <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
-            <Icon :name="t.icon" :size="20" />{{ t.label }}
+          <button v-for="tb in TABS" :key="tb.id" type="button" role="tab" :aria-selected="tab === tb.id" :class="{ on: tab === tb.id }" @click="tab = tb.id">
+            <Icon :name="tb.icon" :size="20" />{{ tb.label }}
           </button>
         </div>
 
@@ -228,6 +246,15 @@ async function makePdf() {
 
       <!-- Preview -->
       <section class="preview">
+        <div v-if="selection.recordsError" class="err">
+          <Icon name="warning" :size="18" />
+          <span class="grow">{{ t('The records could not be read: {message}', { message: selection.recordsError.message }) }}</span>
+          <button type="button" class="tbtn" @click="loadRecords(tpl)">{{ t('Retry') }}</button>
+        </div>
+        <div v-if="blockedUrl" class="err">
+          <Icon name="warning" :size="18" />
+          <span class="grow">{{ t('The browser blocked the new tab.') }} <a :href="blockedUrl" target="_blank" rel="noopener" @click="blockedUrl = null">{{ t('Open the PDF') }}</a></span>
+        </div>
         <template v-if="tpl">
           <div class="pinfo"><strong>{{ tpl.name }}</strong><span class="badge" :class="'b-' + scope">{{ SCOPES[scope]?.badge }}</span></div>
           <SheetPages :template="tpl" :sheet="sheet" :records="recs" :max-pages="3" :reserve="260" :pickable="started" @start="start = $event" />
@@ -237,8 +264,8 @@ async function makePdf() {
     </div>
 
     <footer class="action">
-      <span class="summary" v-if="tpl"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(pages.length) }} {{ sheet.paper }}</span>
-      <button type="button" class="generate" :disabled="!tpl || !total || busy" @click="makePdf">
+      <span class="summary" v-if="tpl"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(totalPages) }} {{ sheet.paper }}</span>
+      <button type="button" class="generate" :disabled="!tpl || !total || busy || selection.loading || !!selection.recordsError" @click="makePdf">
         <Icon name="download" :size="24" />{{ busy ? t('Generating…') : t('Generate the PDF') }}
       </button>
     </footer>
@@ -345,4 +372,6 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
   .generate { min-width: 0; flex: 1; }
   .summary { flex: none; }
 }
+.grow { flex: 1; }
+.err .tbtn { min-height: 40px; padding: 0 14px; flex: none; }
 </style>

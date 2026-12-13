@@ -2,7 +2,7 @@
 import { onMounted, onBeforeUnmount } from 'vue'
 import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
-const props = defineProps({ title: String, wide: Boolean })
+defineProps({ title: String, wide: Boolean })
 const emit = defineEmits(['close'])
 const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); emit('close') } }
 onMounted(() => window.addEventListener('keydown', onKey, true))

@@ -94,20 +94,20 @@ const ALIGN_BTNS = [
   { m: 'bottom', icon: 'alignBottom', t: t('Align bottom'), tl: t('Align bottom on the label') },
 ]
 
-function setType(t) {
+function setType(type) {
   const e = el.value
-  if (e.type === t) return
-  if (t === 'barcode') {
+  if (e.type === type) return
+  if (type === 'barcode') {
     Object.assign(e.style, { font: 'plex-mono', size: Math.min(e.style.size, 6), align: 'center', padding: 0 })
     e.h = Math.max(e.h, 8)
   }
-  if (t === 'qr') {
+  if (type === 'qr') {
     const s = Math.max(8, Math.min(e.w, e.h, 20))
     e.w = s; e.h = s
     e.style.padding = 0
   }
-  if (t === 'text' && e.source === null) e.source = 'free'
-  e.type = t
+  if (type === 'text' && e.source === null) e.source = 'free'
+  e.type = type
 }
 
 const KBD_ALL = '<span class="kbd">Ctrl A</span>'
