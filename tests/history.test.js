@@ -5,12 +5,15 @@ import { nextTick } from 'vue'
 
 let h // editor/history.js
 let state
+let elements // editor/elements.js
 
 beforeEach(async () => {
   localStorage.clear()
   vi.resetModules()
   ;({ state } = await import('../src/editor/state.js'))
   h = await import('../src/editor/history.js')
+  elements = await import('../src/editor/elements.js')
+  state.template.images = []
   state.template.elements = []
   state.template.label.width = 70
   h.initHistory()
@@ -108,5 +111,70 @@ describe('editor history', () => {
     h.resetHistory()
     expect(h.history).toEqual({ canUndo: false, canRedo: false })
     expect(draft().label.width).toBe(50)
+  })
+
+  describe('with images', () => {
+    const SRC = 'data:image/jpeg;base64,' + 'A'.repeat(300)
+    const addImage = (name = 'a.jpg', src = SRC) => {
+      const img = elements.registerImage({ name, src, width: 40, height: 30 })
+      elements.addImage(img.id)
+      return img
+    }
+
+    it('undoes and redoes the addition of an image and of its element', () => {
+      const img = addImage()
+      h.checkpoint()
+      expect(state.template.elements).toHaveLength(1)
+      h.undo()
+      expect(state.template.images).toEqual([])
+      expect(state.template.elements).toEqual([])
+      expect(draft().images).toEqual([])
+      h.redo()
+      expect(state.template.images).toEqual([img])
+      expect(state.template.elements[0].imageId).toBe(img.id)
+      expect(draft().images[0].src).toBe(SRC)
+    })
+
+    it('undoes the removal of an image and of its occurrences', () => {
+      const img = addImage()
+      h.checkpoint()
+      elements.removeImage(img.id)
+      h.checkpoint()
+      expect(state.template.images).toEqual([])
+      expect(state.template.elements).toEqual([])
+      h.undo()
+      expect(state.template.images).toEqual([img])
+      expect(state.template.elements[0].imageId).toBe(img.id)
+    })
+
+    it('keeps every step as it was, whatever is changed in place afterwards', () => {
+      const first = { ...addImage('first.jpg') }
+      h.checkpoint()
+      state.template.images[0].name = 'second.jpg'
+      h.checkpoint()
+      state.template.label.width = 50
+      h.checkpoint()
+      h.undo()
+      h.undo()
+      expect(state.template.images[0].name).toBe('first.jpg')
+      // the image restored by undo is a copy: changing it leaves the step alone
+      state.template.images[0].name = 'changed in place'
+      h.redo()
+      h.undo()
+      expect(state.template.images[0]).toEqual(first)
+    })
+
+    it('does not read the images back from text when undoing a change of another kind', () => {
+      addImage()
+      h.checkpoint()
+      state.template.label.width = 50
+      h.checkpoint()
+      const parse = vi.spyOn(JSON, 'parse')
+      h.undo()
+      expect(width()).toBe(70)
+      expect(state.template.images[0].src).toBe(SRC)
+      expect(parse.mock.calls.some(([s]) => String(s).includes(SRC))).toBe(false)
+      parse.mockRestore()
+    })
   })
 })

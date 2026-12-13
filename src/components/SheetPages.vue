@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { computeLayout, paginate } from '../lib/engine'
+import { computeLayout, paginate, pageCount } from '../lib/engine'
 import { PX_PER_MM as PX } from '../lib/units'
 import { t, tn } from '../lib/i18n'
 import LabelRender from './LabelRender.vue'
@@ -27,7 +27,9 @@ onBeforeUnmount(() => ro?.disconnect())
 
 const L = computed(() => props.template.label)
 const layout = computed(() => computeLayout(props.sheet, L.value))
-const pages = computed(() => paginate(layout.value, props.sheet, props.records))
+// Only the sheets shown are built; their number comes from pageCount (the pagination stops at maxPages)
+const pages = computed(() => paginate(layout.value, props.sheet, props.records, props.maxPages))
+const pageTotal = computed(() => pageCount(props.template, props.sheet, props.records))
 const P = computed(() => layout.value.paper)
 const vh = ref(window.innerHeight)
 const onResize = () => { vh.value = window.innerHeight }
@@ -36,13 +38,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 // Whole page visible: fit both the column width and the window height
 const z = computed(() => Math.min((width.value - 8) / (P.value.w * PX), (vh.value - props.reserve) / (P.value.h * PX), 1.1))
 const mm = (v) => v + 'mm'
-defineExpose({ pages, layout })
 </script>
 
 <template>
   <div ref="box" class="pages">
-    <div v-for="(page, pi) in pages.slice(0, maxPages)" :key="pi" class="pwrap">
-      <div class="pcap">{{ tn('Sheet {i} of {total} · {n} label', 'Sheet {i} of {total} · {n} labels', page.count, { i: pi + 1, total: pages.length }) }}</div>
+    <div v-for="(page, pi) in pages" :key="pi" class="pwrap">
+      <div class="pcap">{{ tn('Sheet {i} of {total} · {n} label', 'Sheet {i} of {total} · {n} labels', page.count, { i: pi + 1, total: pageTotal }) }}</div>
       <div class="page" :style="{ width: P.w * PX * z + 'px', height: P.h * PX * z + 'px' }">
         <div class="scaled" :style="{ transform: `scale(${z})`, width: mm(P.w), height: mm(P.h) }">
           <div v-for="cell in page.cells" :key="cell.index" class="cell"
@@ -56,7 +57,7 @@ defineExpose({ pages, layout })
         </div>
       </div>
     </div>
-    <p v-if="pages.length > maxPages" class="more">{{ tn('+ {n} sheet not shown, included in the print job.', '+ {n} sheets not shown, included in the print job.', pages.length - maxPages) }}</p>
+    <p v-if="pageTotal > maxPages" class="more">{{ tn('+ {n} sheet not shown, included in the print job.', '+ {n} sheets not shown, included in the print job.', pageTotal - maxPages) }}</p>
   </div>
 </template>
 

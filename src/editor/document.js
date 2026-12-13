@@ -1,9 +1,10 @@
 // Template open in the editor as a library document: open, new, save, save as, rename, delete, import and
 // export a file; changes not saved (dirty). Plugin: field catalogue of the template's table for the palette.
-import { ref, computed, watch } from 'vue'
+import { shallowRef, computed, watch } from 'vue'
 import { state } from './state.js'
 import { origin, setOrigin, detach, writeDraft } from './draft.js'
 import { resetHistory } from './history.js'
+import { canonWithoutImages, copyImages, sameImages } from './snapshot.js'
 import { createDefaultTemplate, normalizeTemplate, toSchemaV2 } from '../lib/template.js'
 import { apiMode } from '../lib/api.js'
 import { selection } from '../lib/selection.js'
@@ -58,15 +59,14 @@ export function initDocument({ pristine }) {
   }
 }
 
-// Canonical JSON (sorted keys) to compare the editor content with the saved version
-export function canon(v) {
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
-  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
-  return JSON.stringify(v ?? null)
+// Saved version of the open template (null: never saved): canonical JSON without the images, and the images
+// apart, so that the test below, run at every change, does not serialize the images (editor/snapshot.js)
+const saved = shallowRef(null)
+function markSaved(tpl) {
+  saved.value = tpl ? { doc: canonWithoutImages(tpl), images: copyImages(tpl.images) } : null
 }
-
-const savedCanon = ref(null)
-export const dirty = computed(() => savedCanon.value === null || canon(state.template) !== savedCanon.value)
+export const dirty = computed(() => !saved.value || canonWithoutImages(state.template) !== saved.value.doc
+  || !sameImages(state.template.images, saved.value.images))
 // In-place save: template of the library, writable, and opened from it in this editor (known origin)
 export const canSaveInPlace = computed(() => !!state.template.id && origin.id === state.template.id
   && !!getEntry(state.template.id) && canWrite(state.template.scope))
@@ -76,7 +76,7 @@ export async function initLibrary(table = null) {
   const e = state.template.id ? getEntry(state.template.id) : null
   // plugin: same template on the server, and a revision to send back
   const linked = e && origin.id === e.id && (!apiMode || (origin.serverId === e.serverId && origin.revision != null))
-  if (linked) savedCanon.value = canon(e.template)
+  if (linked) markSaved(e.template)
   else if (state.template.id) {
     detach(state.template)
     setOrigin(null)
@@ -87,7 +87,7 @@ export async function initLibrary(table = null) {
 export function openTemplate(tpl, { asNew = false } = {}) {
   state.template = normalizeTemplate(JSON.parse(JSON.stringify(tpl)))
   state.ui.selected = []
-  savedCanon.value = asNew ? null : canon(state.template)
+  markSaved(asNew ? null : state.template)
   setOrigin(!asNew && state.template.id ? getEntry(state.template.id) : null)
   resetHistory()
 }
@@ -101,7 +101,7 @@ export async function saveCurrent() {
   if (!canSaveInPlace.value) return false
   // revision of the version the editor started from, not the latest one read in the library
   const e = await saveToLibrary(state.template, state.template.scope, null, origin.revision)
-  savedCanon.value = canon(e.template)
+  markSaved(e.template)
   setOrigin(e)
   writeDraft(JSON.stringify(state.template))
   toast(t('Template “{name}” saved', { name: state.template.name }))
@@ -115,7 +115,7 @@ export async function saveAs(name, scope, groupId = null) {
   state.template.name = name
   state.template.id = e.id
   state.template.scope = scope
-  savedCanon.value = canon(e.template)
+  markSaved(e.template)
   setOrigin(e)
   resetHistory()
   toast(t('Template “{name}” saved', { name }))
@@ -131,7 +131,7 @@ export async function renameCurrent(name) {
     await renameEntry(id, name, origin.revision)
     state.template.name = name
     const e = getEntry(id)
-    if (e) savedCanon.value = canon(e.template)
+    if (e) markSaved(e.template)
     setOrigin(e)
     return
   }
@@ -150,7 +150,7 @@ export async function renameInLibrary(id, name) {
   const e = getEntry(id)
   if (!inStep || !e || e.name !== name) return
   state.template.name = name
-  savedCanon.value = canon(e.template)
+  markSaved(e.template)
   setOrigin(e)
 }
 

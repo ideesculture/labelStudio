@@ -1,183 +1,38 @@
 <script setup>
 // Screen #/configuration[/<table>] (configure right, CONTRAT.md § b.3 and e.6): fields offered in the editor,
 // per table and per type (checkboxes, label, renamable groups, drag-and-drop order), and main settings.
-// A group exists on the server side only through its fields (group property of each field, rank): an empty group is not saved.
+// Groups of fields: composables/useFieldGroups.js; reading and saving: composables/useFieldConfig.js.
 // Without the plugin (demo) and as long as batch L2 has not delivered the catalogue, the data is simulated.
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { api, apiMode } from '../lib/api'
+import { ref, onMounted, nextTick } from 'vue'
+import { apiMode } from '../lib/api'
 import { route, go } from '../router'
 import { closeApp } from '../lib/host'
-import { DEMO_CONFIG_TABLES, demoConfigFields } from '../data/demo'
-import { toast } from '../toast'
 import { t } from '../lib/i18n'
-import { norm, firstFreeName } from '../lib/text'
+import { norm } from '../lib/text'
+import { useFieldGroups } from '../composables/useFieldGroups'
+import { useFieldConfig } from '../composables/useFieldConfig'
 import Icon from './Icon.vue'
 
-const tables = ref([])
-const table = ref(route.templateId || 'ca_objects')
-const type = ref('')
-// Groups in display order: [{ id, name, fields }]; the order of the fields is that of the groups, then of the rows
-const groups = ref([])
-let groupSeq = 0
-const fields = computed(() => groups.value.flatMap((g) => g.fields))
-function buildGroups(list) {
-  const empty = groups.value.filter((g) => !g.fields.length)
-  const by = new Map()
-  for (const f of [...list].sort((a, b) => a.rank - b.rank)) {
-    const name = f.group || t('Record')
-    if (!by.has(name)) by.set(name, [])
-    by.get(name).push(f)
-  }
-  groups.value = [...by.entries()].map(([name, fs]) => ({ id: ++groupSeq, name, fields: fs }))
-  for (const g of empty) if (!by.has(g.name)) groups.value.push(g)
-}
-const loading = ref(false)
-// Unsaved changes: to the fields of the table and type shown, and to the settings
-const fieldsDirty = ref(false)
-const settingsDirty = ref(false)
-// The fields shown were read from the server (not while loading, nor after a failed reading): only then may
-// they be saved, since an empty list sent to FieldsSave brings the table back to the default catalogue
-const fieldsLoaded = ref(false)
-const fieldsError = ref(null)
-// Settings read from the server: otherwise the defaults shown must not be saved over the real ones
-const settingsLoaded = ref(!apiMode)
-const canSave = computed(() => !loading.value
-  && ((fieldsDirty.value && fieldsLoaded.value) || (settingsDirty.value && settingsLoaded.value)))
-const q = ref('')
-const settings = ref({ singlePageEngine: 'server', openMode: 'iframe' })
-
-async function loadTables() {
-  tables.value = apiMode ? (await api.get('Tables')).data : DEMO_CONFIG_TABLES
-  if (!tables.value.some((tb) => tb.table === table.value)) table.value = tables.value[0]?.table || 'ca_objects'
-}
-// Sequence number of the latest reading of the fields: the answer to an older request is ignored
-let fieldsSeq = 0
-async function loadFields() {
-  const n = ++fieldsSeq
-  loading.value = true
-  fieldsLoaded.value = false
-  fieldsError.value = null
-  groups.value = []
-  try {
-    const list = apiMode
-      ? (await api.get('Fields', { table: table.value, type: type.value || null, mode: 'config' })).data.fields
-      : demoConfigFields()
-    if (n !== fieldsSeq) return
-    buildGroups(list)
-    fieldsDirty.value = false
-    fieldsLoaded.value = true
-  } catch (e) {
-    if (n !== fieldsSeq) return
-    fieldsError.value = e
-    toast(e.message, 'error')
-  } finally {
-    if (n === fieldsSeq) loading.value = false
-  }
-}
-async function loadSettings() {
-  if (!apiMode) return
-  settings.value = (await api.get('Settings')).data
-  settingsLoaded.value = true
-}
-// Reading at the opening: tables and fields of the first table, then settings. A failure is shown with
-// “Retry”, which reads again only what is missing (fields being edited are not read over)
-let tablesLoaded = false
-const startError = ref(null)
-async function start() {
-  startError.value = null
-  try {
-    if (!tablesLoaded) {
-      await loadTables()
-      tablesLoaded = true
-      await loadFields()
-    }
-    if (!settingsLoaded.value) await loadSettings()
-  } catch (e) {
-    startError.value = e
-    toast(e.message, 'error')
-  }
-}
+const fg = useFieldGroups()
+const { groups, fields, enabledCount, touch, setAll, renameGroup, moveGroup, removeGroup, place } = fg
+const {
+  tables, table, type, types, settings, settingsDirty, loading, fieldsError, startError, canSave, start, loadFields, save,
+} = useFieldConfig(fg, route.templateId)
 onMounted(start)
-// Changes of table or type made here (going back after a refusal, type reset with the table): no reading
-let quiet = false
-watch([table, type], ([tb], [oldTable, oldType]) => {
-  if (quiet) {
-    quiet = false
-    return
-  }
-  if (fieldsDirty.value) {
-    if (!confirm(t('The changes to the fields have not been saved. Discard them?'))) {
-      quiet = true
-      table.value = oldTable
-      type.value = oldType
-      return
-    }
-    // discarded: no second question if the table or the type changes again while the fields load
-    fieldsDirty.value = false
-  }
-  // the types of the previous table do not apply to this one: a single reading, for all types
-  if (tb !== oldTable && type.value) {
-    quiet = true
-    type.value = ''
-  }
-  loadFields()
-  if (route.templateId !== table.value) history.replaceState(null, '', `${location.pathname}${location.search}#/configuration/${table.value}`)
-})
 
-const types = computed(() => tables.value.find((tb) => tb.table === table.value)?.types || [])
+const q = ref('')
 const matches = (f) => !q.value || norm(f.label + ' ' + f.key).includes(norm(q.value))
 const shown = (g) => g.fields.filter(matches)
-const enabledCount = computed(() => fields.value.filter((f) => f.enabled).length)
-function setAll(list, on) { for (const f of list) f.enabled = on; fieldsDirty.value = true }
-
-/* ---------- groups: add, rename, move, remove ---------- */
 
 function addGroup() {
-  const names = new Set(groups.value.map((x) => x.name))
-  const g = { id: ++groupSeq, name: firstFreeName(t('New group'), names, (b, n) => `${b} ${n}`), fields: [] }
-  groups.value.push(g)
+  const g = fg.addGroup()
   nextTick(() => { const el = document.querySelector(`[data-group="${g.id}"] .gname`); if (el) { el.focus(); el.select() } })
-}
-// Rename: an empty name is refused; the name of another group merges the two
-function renameGroup(g, value) {
-  const name = String(value).trim().slice(0, 100)
-  if (!name || name === g.name) return
-  const other = groups.value.find((x) => x !== g && x.name === name)
-  if (other) {
-    other.fields.push(...g.fields)
-    groups.value.splice(groups.value.indexOf(g), 1)
-    for (const f of other.fields) f.group = name
-  } else {
-    g.name = name
-    for (const f of g.fields) f.group = name
-  }
-  fieldsDirty.value = true
-}
-function moveGroup(g, d) {
-  const i = groups.value.indexOf(g)
-  const j = i + d
-  if (j < 0 || j >= groups.value.length) return
-  groups.value.splice(i, 1)
-  groups.value.splice(j, 0, g)
-  fieldsDirty.value = true
-}
-function removeGroup(g) {
-  if (!g.fields.length) groups.value.splice(groups.value.indexOf(g), 1)
 }
 
 /* ---------- fields: drag and drop by the handle, or keyboard arrows on the handle ---------- */
 
 const drag = ref(null) // field being moved
 const over = ref(null) // target: { key, pos: 'before' | 'after' } or { group: id }
-function place(f, g, ref_ = null, pos = 'after') {
-  if (ref_ === f) return
-  const from = groups.value.find((x) => x.fields.includes(f))
-  if (from) from.fields.splice(from.fields.indexOf(f), 1)
-  const i = ref_ ? g.fields.indexOf(ref_) + (pos === 'after' ? 1 : 0) : g.fields.length
-  g.fields.splice(i, 0, f)
-  f.group = g.name
-  fieldsDirty.value = true
-}
 function onDragStart(e, f) {
   drag.value = f
   e.dataTransfer.effectAllowed = 'move'
@@ -216,47 +71,8 @@ function onGroupDrop(e, g) {
 }
 // Keyboard: up or down arrow on the handle; at the end of a group, the field moves to the neighbouring group
 function step(f, d) {
-  const gi = groups.value.findIndex((x) => x.fields.includes(f))
-  const g = groups.value[gi]
-  const i = g.fields.indexOf(f)
-  const j = i + d
-  if (j >= 0 && j < g.fields.length) {
-    g.fields.splice(i, 1)
-    g.fields.splice(j, 0, f)
-    fieldsDirty.value = true
-  } else {
-    const to = groups.value[gi + d]
-    if (!to) return
-    g.fields.splice(i, 1)
-    if (d < 0) to.fields.push(f); else to.fields.unshift(f)
-    f.group = to.name
-    fieldsDirty.value = true
-  }
+  if (!fg.step(f, d)) return
   nextTick(() => { const el = document.querySelector(`[data-field="${CSS.escape(f.key)}"] .grip`); if (el) el.focus() })
-}
-async function save() {
-  if (!canSave.value) return
-  const n = fieldsSeq
-  // only what was read and then changed is sent: settings alone are saved without FieldsSave
-  const sendFields = fieldsDirty.value && fieldsLoaded.value
-  const sendSettings = settingsDirty.value && settingsLoaded.value
-  try {
-    if (apiMode && sendFields) {
-      const body = { table: table.value, type: type.value || null, fields: groups.value.flatMap((g) => g.fields.map((f) => ({ f, group: g.name }))).map(({ f, group }, k) => ({
-        key: f.key, enabled: f.enabled, rank: k, label: f.label, group,
-        definition: f.source === 'custom' ? (f.kind === 'bundle' ? { kind: 'bundle', bundle: f.bundle } : { kind: 'template', template: f.template, options: f.options }) : null,
-      })) }
-      const saved = (await api.post('FieldsSave', body)).data.fields
-      // another table or type chosen while saving: the list shown is no longer this one
-      if (n === fieldsSeq) buildGroups(saved)
-    }
-    if (apiMode && sendSettings) {
-      await api.post('SettingsSave', { singlePageEngine: settings.value.singlePageEngine, openMode: settings.value.openMode })
-    }
-    if (sendFields && n === fieldsSeq) fieldsDirty.value = false
-    if (sendSettings) settingsDirty.value = false
-    toast(apiMode ? t('Configuration saved') : t('Demo: nothing is saved'))
-  } catch (e) { toast(e.message, 'error') }
 }
 </script>
 
@@ -314,8 +130,8 @@ async function save() {
             :class="{ off: !f.enabled, dragging: drag === f, before: over && over.key === f.key && over.pos === 'before', after: over && over.key === f.key && over.pos === 'after' }"
             @dragover="onRowOver($event, f)" @drop="onRowDrop($event, g, f)"
           >
-            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? t('Offered in the editor') : t('Hidden in the editor')" @change="fieldsDirty = true" />
-            <input v-model="f.label" class="input lbl" type="text" maxlength="255" @input="fieldsDirty = true" />
+            <input v-model="f.enabled" type="checkbox" :title="f.enabled ? t('Offered in the editor') : t('Hidden in the editor')" @change="touch" />
+            <input v-model="f.label" class="input lbl" type="text" maxlength="255" @input="touch" />
             <code class="key" :title="f.kind === 'template' ? f.template : f.bundle">{{ f.key }}</code>
             <span v-if="f.source === 'custom'" class="src">{{ t('added') }}</span>
             <button

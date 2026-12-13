@@ -84,6 +84,26 @@ export function addImage(id, cx, cy) {
   return el
 }
 
+/**
+ * Changes the rendering of a data element (text, barcode, QR code), with the settings that suit the new
+ * rendering: monospaced centred text for a barcode, and a QR code square.
+ */
+export function setElementType(e, type) {
+  if (e.type === type) return
+  if (type === 'barcode') {
+    Object.assign(e.style, { font: 'plex-mono', size: Math.min(e.style.size, 6), align: 'center', padding: 0 })
+    e.h = Math.max(e.h, 8)
+  }
+  if (type === 'qr') {
+    const s = Math.max(8, Math.min(e.w, e.h, 20))
+    e.w = s
+    e.h = s
+    e.style.padding = 0
+  }
+  if (type === 'text' && e.source === null) e.source = 'free'
+  e.type = type
+}
+
 /* ---------- Selection ---------- */
 
 export function removeSelected() {

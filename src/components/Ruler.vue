@@ -7,7 +7,9 @@ const props = defineProps({
   scale: { type: Number, default: 1 }, // px per mm
   length: { type: Number, default: 0 }, // label length in mm (highlighted)
   sel: { type: Array, default: null }, // [from, to] mm of the selection
-  cursor: { type: Number, default: null }, // mm
+  // pointer position (mm, or null): a function, called by the ruler itself, so that a pointer move only
+  // redraws the ruler and not the component that shows it
+  cursor: { type: Function, default: null },
 })
 
 const cv = ref(null)
@@ -95,8 +97,9 @@ watchEffect(() => {
   if (horiz) { ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5) } else { ctx.moveTo(w - 0.5, 0); ctx.lineTo(w - 0.5, h) }
   ctx.stroke()
   // cursor
-  if (props.cursor != null) {
-    const p = Math.round(o + props.cursor * k) + 0.5
+  const cursor = props.cursor?.() ?? null
+  if (cursor != null) {
+    const p = Math.round(o + cursor * k) + 0.5
     ctx.strokeStyle = '#2456d6'
     ctx.beginPath()
     if (horiz) { ctx.moveTo(p, 0); ctx.lineTo(p, h) } else { ctx.moveTo(0, p); ctx.lineTo(w, p) }

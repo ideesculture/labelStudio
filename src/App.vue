@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch, computed, nextTick } from 'vue'
 import { initLibrary } from './store'
 import { activeToast, closeToast } from './toast'
 import { route, status } from './router'
@@ -8,12 +8,15 @@ import { apiMode } from './lib/api'
 import { postToParent } from './lib/host'
 import { initSelection, selection } from './lib/selection'
 import { t } from './lib/i18n'
-import TabletScreen from './components/TabletScreen.vue'
-import EditorScreen from './components/EditorScreen.vue'
-import PrintScreen from './components/PrintScreen.vue'
-import InstallScreen from './components/InstallScreen.vue'
-import ConfigScreen from './components/ConfigScreen.vue'
 import Icon from './components/Icon.vue'
+import { screen, loadScreen } from './screens'
+
+// Screens loaded on demand (screens.js)
+const TabletScreen = screen(() => import('./components/TabletScreen.vue'))
+const EditorScreen = screen(() => import('./components/EditorScreen.vue'))
+const PrintScreen = screen(() => import('./components/PrintScreen.vue'))
+const InstallScreen = screen(() => import('./components/InstallScreen.vue'))
+const ConfigScreen = screen(() => import('./components/ConfigScreen.vue'))
 
 const ready = computed(() => !apiMode || selection.ready)
 const usable = computed(() => ['ok', 'newer'].includes(status.schema) && status.engine === 'ok')
@@ -41,10 +44,34 @@ async function start() {
   }
 }
 
+// Screen shown, or null while one of the start-up states (preparing, errors) is shown instead
+const view = computed(() => {
+  if (route.name === 'install') return InstallScreen
+  if (route.name === 'config') return ConfigScreen
+  if (!ready.value || (selection.error && apiMode) || libraryError.value) return null
+  if (device.tablet) return TabletScreen
+  return route.name === 'print' ? PrintScreen : EditorScreen
+})
+
+// Waits until the screen chosen at start-up is shown: its file loaded (or its loading failed, the error screen
+// is then shown), and Vue has rendered it
+async function viewShown() {
+  await nextTick()
+  try {
+    await loadScreen(view.value)
+  } catch {
+    // shown by ScreenFallback, reported by the error safety net
+  }
+  // the rendering of the loaded screen (or of its error screen) is done in the microtasks that follow
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 onMounted(async () => {
   // Not usable: the router shows the installation (or configuration) screen, which needs no selection;
   // selection.ready stays false so that nothing is read from the plugin tables before the installation
   if (!apiMode || usable.value) await start()
+  // The host page removes its own "Close" button on "ready": only once a screen is really there
+  await viewShown()
   postToParent('ready', { route: route.name })
 })
 watch(usable, (now, before) => { if (apiMode && now && !before && !started.value) start() })
@@ -57,8 +84,7 @@ watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); post
   <div v-if="apiMode && status.schema === 'newer'" class="newer">
     <Icon name="warning" :size="14" />{{ t('Plugin version older than the database: template editing disabled') }}
   </div>
-  <InstallScreen v-if="route.name === 'install'" />
-  <ConfigScreen v-else-if="route.name === 'config'" />
+  <component :is="view" v-if="view" />
   <div v-else-if="!ready" class="boot"><Icon name="clock" :size="18" />{{ t('Preparing the selection…') }}</div>
   <div v-else-if="selection.error && apiMode" class="boot err">
     <Icon name="warning" :size="18" />{{ selection.error.message }}
@@ -68,9 +94,6 @@ watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); post
     <Icon name="warning" :size="18" />{{ t('The template library could not be loaded: {message}', { message: libraryError.message }) }}
     <button class="btn" @click="start">{{ t('Retry') }}</button>
   </div>
-  <TabletScreen v-else-if="device.tablet" />
-  <PrintScreen v-else-if="route.name === 'print'" />
-  <EditorScreen v-else />
   <transition name="toast">
     <div v-if="activeToast" class="toast" :class="activeToast.kind">
       <Icon :name="activeToast.kind === 'error' ? 'warning' : 'check'" :size="14" />{{ activeToast.msg }}

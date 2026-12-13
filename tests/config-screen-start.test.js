@@ -92,4 +92,26 @@ describe('ConfigScreen opening', () => {
     expect(count('Settings')).toBe(2)
     expect(document.querySelector('.row .lbl').value).toBe('Edited')
   })
+
+  it('never offers to save fields that could not be read, even after a change of the groups', async () => {
+    failing.add('Fields')
+    await mount()
+    expect(document.querySelector('.fields-error')).not.toBeNull()
+    document.querySelector('.addg button').click()
+    await flush()
+    const name = document.querySelector('.gname')
+    name.value = 'Renamed'
+    name.dispatchEvent(new Event('change'))
+    await flush()
+    expect(document.querySelector('.gname').value).toBe('Renamed')
+    expect(document.querySelector('.actions .btn.primary').disabled).toBe(true)
+    // the settings, read, can still be saved alone
+    document.querySelector('input[type="radio"][value="iframe"]').click()
+    await flush()
+    expect(document.querySelector('.actions .btn.primary').disabled).toBe(false)
+    document.querySelector('.actions .btn.primary').click()
+    await flush()
+    expect(count('FieldsSave')).toBe(0)
+    expect(count('SettingsSave')).toBe(1)
+  })
 })

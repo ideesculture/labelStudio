@@ -9,6 +9,14 @@ import { createApp } from 'vue'
 // The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
+// Messages to the host page: the screen shown when each one is sent
+const hostPosts = vi.hoisted(() => [])
+vi.mock('../src/lib/host.js', async (importOriginal) => {
+  const m = await importOriginal()
+  const shownScreen = () => ['pscreen', 'install'].find((c) => document.querySelector('#app > .' + c)) || null
+  return { ...m, postToParent: (type) => hostPosts.push({ type, screen: shownScreen() }) }
+})
+
 const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 5))
 const schemaOf = (state) => ({ state, version: 1, latest: 1, pending: [], missingTables: [], history: [] })
@@ -41,6 +49,10 @@ async function start(schema, hash) {
     return json({ ok: true, data: { fields: [], records: [] } })
   }))
   const App = (await import('../src/App.vue')).default
+  // The screens are loaded on demand (defineAsyncComponent): their modules are read beforehand, so that the
+  // loading done by App.vue does not depend on the speed of the transformation of the files
+  await Promise.all([import('../src/components/PrintScreen.vue'), import('../src/components/InstallScreen.vue')])
+  hostPosts.length = 0
   stopApp = (await import('../src/startup.js')).initApp()
   document.body.innerHTML = '<div id="app"></div>'
   app = createApp(App)
@@ -50,6 +62,16 @@ async function start(schema, hash) {
 }
 
 const shown = (cls) => !!document.querySelector('#app > .' + cls)
+// Waits until the screen is shown (loaded on demand), 10 s at most
+async function shownSoon(cls) {
+  for (let i = 0; i < 2000 && !shown(cls); i++) await flush()
+  return shown(cls)
+}
+// Waits for the "ready" message to the host page, 10 s at most
+async function readyPost() {
+  for (let i = 0; i < 2000 && !hostPosts.some((p) => p.type === 'ready'); i++) await flush()
+  return hostPosts.find((p) => p.type === 'ready')
+}
 const tableReadings = () => calls.filter((a) => a === 'Fields' || a === 'Records')
 
 afterEach(async () => {
@@ -64,15 +86,22 @@ describe('App start-up', () => {
   for (const [schema, hash] of [['absent', '#/imprimer'], ['outdated', '#/imprimer'], ['error', '#/editeur']]) {
     it(`shows the installation screen without reading the plugin tables (schema ${schema})`, async () => {
       await start(schema, hash)
-      expect(shown('install')).toBe(true)
+      expect(await shownSoon('install')).toBe(true)
       expect(tableReadings()).toEqual([])
     })
   }
 
   it('shows the print screen when the plugin is usable', async () => {
     await start('ok', '#/imprimer')
-    expect(shown('pscreen')).toBe(true)
+    expect(await shownSoon('pscreen')).toBe(true)
     expect(calls).toContain('Templates')
+  })
+
+  it('tells the host page it is ready only once the screen is shown', async () => {
+    await start('ok', '#/imprimer')
+    expect(await readyPost()).toEqual({ type: 'ready', screen: 'pscreen' })
+    await start('absent', '#/imprimer')
+    expect(await readyPost()).toEqual({ type: 'ready', screen: 'install' })
   })
 
   it('goes from the installation to the print screen without reloading the page', async () => {
@@ -90,6 +119,6 @@ describe('App start-up', () => {
     go('print')
     await flush()
     await flush()
-    expect(shown('pscreen')).toBe(true)
+    expect(await shownSoon('pscreen')).toBe(true)
   })
 })

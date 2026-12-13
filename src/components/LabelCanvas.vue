@@ -1,14 +1,17 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import {
-  state, records, selectedEls, toggleSelect, addField, addImage, pauseHistory, resumeHistory, bbox,
+  state, records, selectedEls, toggleSelect, addField, addImage, bbox,
 } from '../store'
-import { PX_PER_MM as PX, round, fmt } from '../lib/units'
+import { PX_PER_MM as PX, round, fmt, pxBox } from '../lib/units'
 import { useZoomPan } from '../composables/useZoomPan'
+import { usePointerDrag } from '../composables/usePointerDrag'
 import { elementName } from '../lib/template'
-import { bestSnap } from '../lib/snap'
+import { snapTargets, snapMove, snapEdge } from '../lib/snap'
+import { resizeBox } from '../lib/resize'
 import LabelRender from './LabelRender.vue'
 import Ruler from './Ruler.vue'
+import SelectionOverlay from './SelectionOverlay.vue'
 import ViewFooter from './ViewFooter.vue'
 import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
@@ -38,8 +41,6 @@ const record = computed(() => records[state.ui.record] || records[0])
 
 const selBox = computed(() => bbox(selectedEls.value))
 const single = computed(() => (selectedEls.value.length === 1 ? selectedEls.value[0] : null))
-
-const rect = (e) => ({ left: e.x * k.value + 'px', top: e.y * k.value + 'px', width: e.w * k.value + 'px', height: e.h * k.value + 'px' })
 
 // Elements extending beyond the safety margin
 const outside = computed(() => {
@@ -109,11 +110,10 @@ onMounted(() => {
 })
 let fitTimer
 watch(() => [L.value.width, L.value.height], () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 250) })
+// a drag in progress at unmount (view switched by a shortcut…) is ended by usePointerDrag: history resumed
 onBeforeUnmount(() => {
   ro?.disconnect()
   clearTimeout(fitTimer)
-  // unmounted in the middle of a drag (view switched by a shortcut…): the history must not stay paused
-  endDrag()
 })
 
 /* ---------- Coordinates & snapping ---------- */
@@ -123,41 +123,29 @@ function toMm(e) {
   return { x: (e.clientX - r.left) / k.value, y: (e.clientY - r.top) / k.value }
 }
 
-function snapTargets(exclude) {
-  const W = L.value.width
-  const H = L.value.height
-  const s = L.value.safety
-  const xs = [0, W / 2, W]
-  const ys = [0, H / 2, H]
-  if (s > 0) { xs.push(s, W - s); ys.push(s, H - s) }
-  for (const e of els.value) {
-    if (exclude.has(e.id) || e.hidden) continue
-    xs.push(e.x, e.x + e.w / 2, e.x + e.w)
-    ys.push(e.y, e.y + e.h / 2, e.y + e.h)
-  }
-  return { xs, ys }
-}
-const gridSnap = (v) => Math.round(v / state.ui.grid.step) * state.ui.grid.step
+// Snapping at the current zoom (a guide attracts within 5 screen px) and with the current settings
+const snapOptions = () => ({ threshold: 5 / k.value, guides: state.ui.smartGuides, grid: state.ui.grid.snap ? state.ui.grid.step : 0 })
 
-/* ---------- Pointer interactions ---------- */
+/* ---------- Pointer interactions: move, resize, selection frame (usePointerDrag) ---------- */
 
-let drag = null
-
-function listen() {
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
-  window.addEventListener('pointercancel', onUp)
-}
-function unlisten() {
-  window.removeEventListener('pointermove', onMove)
-  window.removeEventListener('pointerup', onUp)
-  window.removeEventListener('pointercancel', onUp)
-}
+const pointer = usePointerDrag({
+  onMove,
+  onRelease(drag) {
+    // click without moving on an element of a multiple selection: that element alone is selected
+    if (drag.kind === 'move' && !drag.moved && !drag.shift && state.ui.selected.length > 1) {
+      state.ui.selected = [drag.el.id]
+    }
+  },
+  onEnd() {
+    guides.value = []
+    marquee.value = null
+  },
+})
 
 function onElDown(el, e) {
   if (e.button !== 0) return
   e.stopPropagation()
-  endDrag() // a drag whose release was never received is closed first
+  pointer.end() // a drag whose release was never received is closed first
   if (e.shiftKey || e.ctrlKey || e.metaKey) {
     toggleSelect(el.id)
     if (!state.ui.selected.includes(el.id)) return
@@ -167,47 +155,34 @@ function onElDown(el, e) {
   state.ui.panelTab = 'element'
   const moving = selectedEls.value.filter((x) => !x.locked)
   if (!moving.length) return
-  drag = {
+  pointer.begin({
     kind: 'move', el, p0: toMm(e), moved: false, shift: e.shiftKey,
     starts: moving.map((x) => ({ el: x, x: x.x, y: x.y })),
     bb: bbox(moving),
-    targets: snapTargets(new Set(moving.map((x) => x.id))),
-  }
-  pauseHistory()
-  listen()
+    targets: snapTargets(L.value, els.value, new Set(moving.map((x) => x.id))),
+  }, { pausesHistory: true })
 }
 
 function onHandleDown(dir, e) {
   if (e.button !== 0 || !single.value) return
   e.stopPropagation()
-  endDrag()
+  pointer.end()
   const el = single.value
-  drag = { kind: 'resize', el, dir, p0: toMm(e), r0: { x: el.x, y: el.y, w: el.w, h: el.h }, targets: snapTargets(new Set([el.id])) }
-  pauseHistory()
-  listen()
+  pointer.begin({
+    kind: 'resize', el, dir, p0: toMm(e), r0: { x: el.x, y: el.y, w: el.w, h: el.h },
+    targets: snapTargets(L.value, els.value, new Set([el.id])),
+  }, { pausesHistory: true })
 }
 
 function onBgDown(e) {
   if (e.button !== 0) return
-  endDrag()
+  pointer.end()
   const p = toMm(e)
   if (!(e.shiftKey || e.ctrlKey || e.metaKey)) state.ui.selected = []
-  drag = { kind: 'marquee', p0: p, base: [...state.ui.selected], moved: false }
-  listen()
+  pointer.begin({ kind: 'marquee', p0: p, base: [...state.ui.selected], moved: false })
 }
 
-function snapAxis(v, axis, alt) {
-  if (alt) return { v, g: null }
-  const thr = 5 / k.value
-  if (state.ui.smartGuides) {
-    const s = bestSnap([v], axis === 'x' ? drag.targets.xs : drag.targets.ys, thr)
-    if (s) return { v: s.t, g: s.t }
-  }
-  return { v: state.ui.grid.snap ? gridSnap(v) : v, g: null }
-}
-
-function onMove(e) {
-  if (!drag) return
+function onMove(drag, e) {
   const p = toMm(e)
   state.ui.cursor = p
   if (drag.kind === 'move') {
@@ -216,56 +191,17 @@ function onMove(e) {
     if (!drag.moved && Math.hypot(dx, dy) * k.value < 3) return
     drag.moved = true
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0 }
-    const bb = drag.bb
-    const r = { x: bb.x + dx, y: bb.y + dy }
-    const g = []
-    if (!e.altKey) {
-      const thr = 5 / k.value
-      const sx = state.ui.smartGuides ? bestSnap([r.x, r.x + bb.w / 2, r.x + bb.w], drag.targets.xs, thr) : null
-      if (sx) { dx += sx.d; g.push({ axis: 'x', pos: sx.t }) } else if (state.ui.grid.snap) dx += gridSnap(r.x) - r.x
-      const sy = state.ui.smartGuides ? bestSnap([r.y, r.y + bb.h / 2, r.y + bb.h], drag.targets.ys, thr) : null
-      if (sy) { dy += sy.d; g.push({ axis: 'y', pos: sy.t }) } else if (state.ui.grid.snap) dy += gridSnap(r.y) - r.y
-    }
+    let g = []
+    // Alt held: no snapping
+    if (!e.altKey) ({ dx, dy, guides: g } = snapMove(drag.bb, dx, dy, drag.targets, snapOptions()))
     for (const s of drag.starts) { s.el.x = round(s.x + dx); s.el.y = round(s.y + dy) }
     guides.value = g
   } else if (drag.kind === 'resize') {
-    const { r0, dir, el } = drag
-    const dx = p.x - drag.p0.x
-    const dy = p.y - drag.p0.y
-    let x1 = r0.x, y1 = r0.y, x2 = r0.x + r0.w, y2 = r0.y + r0.h
-    const g = []
-    const ap = (res, axis) => { if (res.g != null) g.push({ axis, pos: res.g }); return res.v }
-    if (dir.includes('w')) x1 = ap(snapAxis(x1 + dx, 'x', e.altKey), 'x')
-    if (dir.includes('e')) x2 = ap(snapAxis(x2 + dx, 'x', e.altKey), 'x')
-    if (dir.includes('n')) y1 = ap(snapAxis(y1 + dy, 'y', e.altKey), 'y')
-    if (dir.includes('s')) y2 = ap(snapAxis(y2 + dy, 'y', e.altKey), 'y')
-    const minW = el.type === 'line' ? 0.2 : 1
-    const minH = el.type === 'line' ? 0.2 : 1
-    if (x2 - x1 < minW) { if (dir.includes('w')) x1 = x2 - minW; else x2 = x1 + minW }
-    if (y2 - y1 < minH) { if (dir.includes('n')) y1 = y2 - minH; else y2 = y1 + minH }
-    // Keep proportions: always for QR codes (kept square); by default for images (Shift frees them);
-    // for other elements only while Shift is held
-    const keepRatio = el.type === 'qr' || (el.type === 'image' ? !e.shiftKey : e.shiftKey)
-    const ar = el.type === 'qr' ? 1 : r0.w / r0.h
-    // Side handle: the other dimension follows, centred on the original box
-    if (keepRatio && dir.length === 1 && (el.type === 'image' || el.type === 'qr')) {
-      if (dir === 'e' || dir === 'w') {
-        const nh = (x2 - x1) / ar, cy = r0.y + r0.h / 2
-        y1 = cy - nh / 2; y2 = cy + nh / 2
-      } else {
-        const nw = (y2 - y1) * ar, cx = r0.x + r0.w / 2
-        x1 = cx - nw / 2; x2 = cx + nw / 2
-      }
-    }
-    if (keepRatio && dir.length === 2) {
-      let nw = x2 - x1
-      let nh = y2 - y1
-      if (nw / nh > ar) nh = nw / ar; else nw = nh * ar
-      if (dir.includes('w')) x1 = x2 - nw; else x2 = x1 + nw
-      if (dir.includes('n')) y1 = y2 - nh; else y2 = y1 + nh
-    }
-    el.x = round(x1); el.y = round(y1); el.w = round(x2 - x1); el.h = round(y2 - y1)
-    guides.value = g
+    const o = snapOptions()
+    const snap = e.altKey ? null : (v, axis) => snapEdge(v, axis === 'x' ? drag.targets.xs : drag.targets.ys, o)
+    const r = resizeBox(drag.r0, drag.dir, p.x - drag.p0.x, p.y - drag.p0.y, { type: drag.el.type, shift: e.shiftKey, snap })
+    Object.assign(drag.el, { x: r.x, y: r.y, w: r.w, h: r.h })
+    guides.value = r.guides
   } else if (drag.kind === 'marquee') {
     const x = Math.min(drag.p0.x, p.x)
     const y = Math.min(drag.p0.y, p.y)
@@ -278,25 +214,6 @@ function onMove(e) {
       && el.x < x + w && el.x + el.w > x && el.y < y + h && el.y + el.h > y).map((el) => el.id)
     state.ui.selected = [...new Set([...drag.base, ...hit])]
   }
-}
-
-// Pointer released (pointerup) or taken away by the system (pointercancel)
-function onUp() {
-  if (!drag) return
-  if (drag.kind === 'move' && !drag.moved && !drag.shift && state.ui.selected.length > 1) {
-    state.ui.selected = [drag.el.id]
-  }
-  endDrag()
-}
-
-// Ends the drag in progress, if any: history resumed (move and resize pause it), listeners removed
-function endDrag() {
-  if (!drag) return
-  if (drag.kind !== 'marquee') resumeHistory()
-  drag = null
-  guides.value = []
-  marquee.value = null
-  unlisten()
 }
 
 /* ---------- Panning (space + drag, or middle button): useZoomPan ---------- */
@@ -330,12 +247,11 @@ function onDrop(e) {
   addField(key, p.x, p.y)
 }
 
-const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
-const handlePos = (d) => ({
-  left: (d.includes('w') ? 0 : d.includes('e') ? 100 : 50) + '%',
-  top: (d.includes('n') ? 0 : d.includes('s') ? 100 : 50) + '%',
-})
-
+// Pointer position for the rulers: read by each ruler itself (a function, not a value), so that a pointer
+// move redraws the rulers without rendering the whole canvas again
+const cursorX = () => state.ui.cursor?.x ?? null
+const cursorY = () => state.ui.cursor?.y ?? null
+// Footer coordinates: shown in the slot of ViewFooter, which is the one rendered again
 const cursorText = computed(() => {
   const c = state.ui.cursor
   return c ? `X ${fmt(c.x, 1)}  Y ${fmt(c.y, 1)} mm` : '—'
@@ -348,11 +264,11 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
     <div class="corner" :title="t('Units: millimetres')">mm</div>
     <div class="ruler-h">
       <Ruler orient="h" :origin="offX - scroll.x" :scale="k" :length="L.width"
-        :sel="selBox ? [selBox.x, selBox.x + selBox.w] : null" :cursor="state.ui.cursor?.x ?? null" />
+        :sel="selBox ? [selBox.x, selBox.x + selBox.w] : null" :cursor="cursorX" />
     </div>
     <div class="ruler-v">
       <Ruler orient="v" :origin="offY - scroll.y" :scale="k" :length="L.height"
-        :sel="selBox ? [selBox.y, selBox.y + selBox.h] : null" :cursor="state.ui.cursor?.y ?? null" />
+        :sel="selBox ? [selBox.y, selBox.y + selBox.h] : null" :cursor="cursorY" />
     </div>
 
     <div ref="vp" class="viewport scroll" @scroll="onScroll" @wheel="onWheel" @pointerdown.capture="onDownCapture"
@@ -372,20 +288,12 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
           <!-- hit boxes -->
           <div v-for="el in els" v-show="!el.hidden" :key="el.id" class="hit"
             :class="{ sel: state.ui.selected.includes(el.id), locked: el.locked, warn: outside.has(el.id), hover: hoverId === el.id, thin: el.type === 'line' }"
-            :style="rect(el)" :title="elementName(el, state.template.fields)"
+            :style="pxBox(el, k)" :title="elementName(el, state.template.fields)"
             @pointerdown="onElDown(el, $event)" @pointerenter="hoverId = el.id" @pointerleave="hoverId = null"></div>
 
-          <!-- selection -->
-          <div v-if="selBox && selectedEls.length > 1" class="multi" :style="rect(selBox)"></div>
-          <div v-if="single && !single.locked" class="handles" :style="rect(single)">
-            <span v-for="d in HANDLES" :key="d" class="hdl" :class="'hdl-' + d" :style="handlePos(d)"
-              @pointerdown="onHandleDown(d, $event)"></span>
-            <span class="dim">{{ fmt(single.w, 1) }} × {{ fmt(single.h, 1) }}</span>
-          </div>
-
-          <div v-for="(g, i) in guides" :key="i" class="guide" :class="g.axis"
-            :style="g.axis === 'x' ? { left: g.pos * k + 'px' } : { top: g.pos * k + 'px' }"></div>
-          <div v-if="marquee" class="marquee" :style="rect(marquee)"></div>
+          <SelectionOverlay :scale="k" :box="selectedEls.length > 1 ? selBox : null"
+            :element="single && !single.locked ? single : null" :guides="guides" :marquee="marquee"
+            @handle-down="onHandleDown" />
         </div>
 
         <div v-if="!els.length" class="empty-hint" :style="{ top: offY + lh + 16 + 'px' }">
@@ -456,28 +364,6 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
 .hit.sel { outline: 1px solid var(--accent); background: rgba(36, 86, 214, .05); }
 .hit.warn:not(.sel) { outline: 1px dashed #e08a00; }
 .hit.locked { cursor: default; }
-.multi { position: absolute; outline: 1px dashed var(--accent); pointer-events: none; }
-
-.handles { position: absolute; pointer-events: none; }
-.hdl {
-  position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
-  background: #fff; border: 1.5px solid var(--accent); border-radius: 2px; pointer-events: auto;
-  box-shadow: 0 1px 2px rgba(0,0,0,.15);
-}
-.hdl:hover { background: var(--accent); }
-.hdl-nw, .hdl-se { cursor: nwse-resize; }
-.hdl-ne, .hdl-sw { cursor: nesw-resize; }
-.hdl-n, .hdl-s { cursor: ns-resize; }
-.hdl-e, .hdl-w { cursor: ew-resize; }
-.dim {
-  position: absolute; left: 50%; top: 100%; transform: translate(-50%, 8px);
-  background: var(--accent); color: #fff; font-size: 10px; font-weight: 600; white-space: nowrap;
-  padding: 1px 6px; border-radius: 3px; font-variant-numeric: tabular-nums;
-}
-.guide { position: absolute; pointer-events: none; background: var(--guide); }
-.guide.x { width: 1px; top: -24px; bottom: -24px; }
-.guide.y { height: 1px; left: -24px; right: -24px; }
-.marquee { position: absolute; background: rgba(36, 86, 214, .08); outline: 1px solid var(--accent-line); pointer-events: none; }
 
 .empty-hint {
   position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 6px;

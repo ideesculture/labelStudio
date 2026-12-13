@@ -74,6 +74,8 @@ export default {
   "Something went wrong.": "Une erreur est survenue.",
   "An unexpected error occurred. If it happens again, reload the page.": "Une erreur inattendue est survenue. Si elle se reproduit, rechargez la page.",
   "The template library could not be loaded: {message}": "La bibliothèque de modèles n'a pas pu être chargée : {message}",
+  "This screen could not be loaded.": "Cet écran n'a pas pu être chargé.",
+  "Reload the page": "Recharger la page",
   "Retry": "Réessayer",
   "The template could not be saved.": "Le modèle n'a pas pu être enregistré.",
   "unknown error": "erreur inconnue",

@@ -1,19 +1,34 @@
-// Undo history of the editor: snapshots (JSON) of the template, each step also saved as the local draft.
+// Undo history of the editor: steps of the template, each one also saved as the local draft. A step keeps the
+// template as JSON text without its images, and the images apart: an image list that did not change is
+// shared by the steps that follow (editor/snapshot.js), so that 200 steps do not keep 200 copies of the
+// images (base64) nor serialize them at every change.
 import { reactive, watch } from 'vue'
 import { state } from './state.js'
 import { writeDraft } from './draft.js'
+import { copyImages, sameImages } from './snapshot.js'
 
 // Steps kept for undo
 const MAX_STEPS = 200
 // Changes closer together than this delay (ms) make a single step (typing, dragging)
 const STEP_DELAY = 300
 
+/** @typedef {{ json: string, images: object[] | undefined }} Step */
+
+/** @type {Step[]} */
 const undoStack = []
+/** @type {Step[]} */
 const redoStack = []
 export const history = reactive({ canUndo: false, canRedo: false })
-let last = JSON.stringify(state.template)
+let last = snapshot(null)
 let paused = 0
 let timer = null
+
+/** The template in place as a step; the images of the previous step are reused when they did not change. */
+function snapshot(previous) {
+  const { images, ...rest } = state.template
+  const kept = previous && sameImages(images, previous.images) ? previous.images : copyImages(images)
+  return { json: JSON.stringify(rest), images: kept }
+}
 
 function syncHistory() {
   history.canUndo = undoStack.length > 0
@@ -24,19 +39,19 @@ function syncHistory() {
 export function checkpoint() {
   clearTimeout(timer)
   timer = null
-  const cur = JSON.stringify(state.template)
-  if (cur === last) return
+  const cur = snapshot(last)
+  if (cur.json === last.json && cur.images === last.images) return
   undoStack.push(last)
   if (undoStack.length > MAX_STEPS) undoStack.shift()
   redoStack.length = 0
   last = cur
-  writeDraft(cur)
+  writeDraft(JSON.stringify(state.template))
   syncHistory()
 }
 
 /** Starts the history from the template in place (the draft), then records its changes. */
 export function initHistory() {
-  last = JSON.stringify(state.template)
+  last = snapshot(null)
   syncHistory()
   watch(() => state.template, () => {
     if (paused) return
@@ -59,14 +74,17 @@ export function resetHistory() {
   timer = null
   undoStack.length = 0
   redoStack.length = 0
-  last = JSON.stringify(state.template)
-  writeDraft(last)
+  last = snapshot(null)
+  writeDraft(JSON.stringify(state.template))
   syncHistory()
 }
 
-function restore(s) {
-  state.template = JSON.parse(s)
-  writeDraft(s)
+/** Puts a step back in the editor; its images are copied, so that the step stays as it was. */
+function restore(step) {
+  const tpl = JSON.parse(step.json)
+  if (step.images) tpl.images = copyImages(step.images)
+  state.template = tpl
+  writeDraft(JSON.stringify(tpl))
   const ids = new Set(state.template.elements.map((e) => e.id))
   state.ui.selected = state.ui.selected.filter((id) => ids.has(id))
   syncHistory()

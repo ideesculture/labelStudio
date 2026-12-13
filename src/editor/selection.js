@@ -6,6 +6,9 @@ export const selectedEls = computed(() =>
   state.template.elements.filter((e) => state.ui.selected.includes(e.id)),
 )
 
+/** The selected element when exactly one is selected, null otherwise. */
+export const selectedEl = computed(() => (selectedEls.value.length === 1 ? selectedEls.value[0] : null))
+
 export function select(ids) {
   state.ui.selected = [...ids]
 }

@@ -54,6 +54,19 @@ function pluginBuildOnly(command, mode) {
   }
 }
 
+// File names of the build: LsAssetsController serves only names made of letters, digits, '.', '_' and '-' that
+// start with a letter or a digit. Rollup may name a shared chunk after a virtual module ("_plugin-vue_export-helper"):
+// the name is cleaned up so that every file of the build is served.
+export function servedName(name) {
+  const clean = String(name || '').replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '')
+  return clean || 'chunk'
+}
+function assetFileName(info) {
+  const base = path.basename(info.names?.[0] ?? info.name ?? 'asset')
+  const ext = path.extname(base)
+  return `assets/${servedName(base.slice(0, base.length - ext.length))}-[hash][extname]`
+}
+
 // Development behind an HTTPS proxy under /labelstudio-dev/.
 // Plugin build (vite build): relative base, manifest .vite/manifest.json read by
 // LsHost, all files flat in assets/ (served by LsAssets/Get/assets, including the interface
@@ -85,5 +98,12 @@ export default defineConfig(({ command, mode }) => ({
     assetsDir: 'assets',
     assetsInlineLimit: (file) => (file.endsWith('.ttf') ? false : undefined),
     chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      output: {
+        entryFileNames: (chunk) => `assets/${servedName(chunk.name)}-[hash].js`,
+        chunkFileNames: (chunk) => `assets/${servedName(chunk.name)}-[hash].js`,
+        assetFileNames: assetFileName,
+      },
+    },
   },
 }))
