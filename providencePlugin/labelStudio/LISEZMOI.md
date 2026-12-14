@@ -28,7 +28,7 @@ Chemin de wkhtmltopdf : il se règle uniquement dans les fichiers de configurati
 
 Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du plugin interdit tout accès direct au répertoire, et le plugin écrit le même `.htaccess` (plus un `index.html` vide) dans son répertoire temporaire. Ces fichiers n'agissent que sous Apache avec `AllowOverride` : l'écran d'installation vérifie l'accès direct (voir « Durcissement de l'hébergement »).
 
-Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.17, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
+Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.18, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
 ## Droits
 
@@ -49,7 +49,23 @@ L'administrateur de Providence et les rôles « administrateur » ont les trois 
 
 Remplacer le répertoire `app/plugins/labelStudio/` par la nouvelle version, puis ouvrir labelstudio en administrateur : si les tables doivent évoluer, l'écran d'installation propose **Mettre à jour**. Aucune mise à jour de tables ne s'exécute toute seule.
 
-**Depuis la 1.0.0-rc.17 ou avant : chemin de wkhtmltopdf.** Un chemin saisi dans l'écran d'installation par une version précédente (réglage `wkhtmltopdfPath` de la table `labelstudio_settings`) n'est plus pris en compte, ni exécuté. L'écran d'installation le signale et donne la ligne à copier : l'inscrire dans `conf/labelstudio.conf` (`wkhtmltopdf_path = <chemin>`), vérifier que le programme respecte les règles ci-dessus (par exemple le déplacer dans `/usr/local/bin`, propriétaire root, mode 755), puis cliquer sur **Vérifier de nouveau**. Tant que ce n'est pas fait, si wkhtmltopdf ne se trouve dans aucun des répertoires explorés, l'impression reste bloquée. L'avertissement disparaît dès que `wkhtmltopdf_path` est défini dans le fichier ; la ligne de la table est alors supprimée au prochain **Vérifier de nouveau**, ou au prochain enregistrement des réglages par un administrateur (suppression écrite au journal). À la main : `DELETE FROM labelstudio_settings WHERE setting_key = 'wkhtmltopdfPath'`.
+**Depuis la 1.0.0-rc.18 ou avant : chemin de wkhtmltopdf.** Un chemin saisi dans l'écran d'installation par une version précédente (réglage `wkhtmltopdfPath` de la table `labelstudio_settings`) n'est plus pris en compte, ni exécuté. L'écran d'installation le signale et donne la ligne à copier : l'inscrire dans `conf/labelstudio.conf` (`wkhtmltopdf_path = <chemin>`), vérifier que le programme respecte les règles ci-dessus (par exemple le déplacer dans `/usr/local/bin`, propriétaire root, mode 755), puis cliquer sur **Vérifier de nouveau**. Tant que ce n'est pas fait, si wkhtmltopdf ne se trouve dans aucun des répertoires explorés, l'impression reste bloquée. L'avertissement disparaît dès que `wkhtmltopdf_path` est défini dans le fichier ; la ligne de la table est alors supprimée au prochain **Vérifier de nouveau**, ou au prochain enregistrement des réglages par un administrateur (suppression écrite au journal). À la main : `DELETE FROM labelstudio_settings WHERE setting_key = 'wkhtmltopdfPath'`.
+
+### Mise à jour depuis rc.17
+
+Ce qui change pour une installation existante avec le durcissement de sécurité (lots A, B et C) :
+
+- **Chemin de wkhtmltopdf** : lu seulement dans `conf/labelstudio.conf` (`wkhtmltopdf_path`) ou `external_applications.conf`, sinon cherché dans les répertoires système. Le programme et son répertoire doivent appartenir à root et n'être inscriptibles ni par le serveur web ni par tous ; `conf/labelstudio.conf` et `conf/` aussi (`chown root:root`, `chmod 644`). Voir le paragraphe précédent.
+- **Plafonds du moteur** : le rendu tourne sous `prlimit` avec un espace d'adressage de 4 fois `jobMemoryLimit` (4 Go au moins) et un temps processeur de 2 fois `pdfTimeoutSeconds` plus 30 s. Si les gros documents échouent en `ENGINE_CRASHED`, augmenter `jobMemoryLimit` ou poser `engine_limits = 0`.
+- **Sous mod_php (sans PHP-FPM)** : une requête ne rend plus que son propre travail ; les travaux restés en file sont repris par le suivi de leur propriétaire. Planifier la tâche périodique de Providence ou `bin/process-jobs.php` (cron) pour qu'aucun travail n'attende.
+- **Quotas** : 3 travaux PDF actifs et 20 créations par minute par utilisateur, 120 lectures de fiches par minute et par action ; au-delà, `429`. Réglables dans `conf/labelstudio.conf`.
+- **Scripts maison qui appellent l'API** : chaque POST doit porter `Content-Type: application/json` (sinon `415`) et le jeton CSRF renouvelé de la réponse précédente.
+- **Réglages hors bornes ramenés au défaut, sans message** : `jobMemoryLimit` hors de 128M à 2G devient `1024M` ; un `dateFormat` qui n'est pas fait de `dd`, `MM`, `yyyy`, `yy` et des séparateurs `/ . -` ou espace devient `dd/MM/yyyy`. Vérifier l'écran de configuration après la mise à jour.
+- **`Status` et données de démarrage** : sans le droit de configuration, plus de versions (plugin, Providence, PHP, wkhtmltopdf), de migrations ni d'avertissements ; l'état seul.
+- **Mandataire HTTPS** : une origine `https://` du même hôte est acceptée derrière un mandataire non déclaré (le journal reçoit une fois `[proxy.undeclared]`) ; déclarer le mandataire dans `trusted_proxies` pour que `X-Forwarded-Proto` soit pris en compte partout (voir « Mandataire inverse et HTTPS »).
+- **Champs de fiches liées sous contrôle d'accès par fiche** : si `perform_item_level_access_checking` est actif, les champs configurés qui lisent une autre table ou d'autres fiches de la même table (`related`, `parent`, `children`, `hierarchy`…) sont refusés : retirés de la palette, imprimés vides, et un modèle qui les utilise ne peut plus être enregistré. Seuls restent les champs « fiches liées » filtrés du catalogue par défaut. L'écran d'installation liste les champs concernés, avec la raison.
+- **Gabarits d'affichage avec entités HTML** (`&#94;`, `&lt;`, `&eacute;`…) : refusés, car Providence les décode et réévalue le résultat. Écrire les caractères eux-mêmes.
+- **Vignettes de modèles non conformes** (base64 invalide, signature PNG ou JPEG absente) : masquées à l'affichage, refusées à l'enregistrement.
 
 ## Vocabulaire des modèles partagés
 
@@ -128,6 +144,12 @@ for f in app/plugins/labelStudio/fonts/fonts.json app/plugins/labelStudio/LISEZM
 	printf '%s %s\n' "$(curl -sk -o /dev/null -w '%{http_code}' --max-redirs 0 "https://ca.example/$f")" "$f"
 done
 ```
+
+### Mandataire inverse et HTTPS
+
+Quand le HTTPS se termine sur un mandataire inverse (nginx, HAProxy, répartiteur) qui parle en HTTP au serveur web de Providence, déclarer ce mandataire dans `conf/labelstudio.conf` : `trusted_proxies = [127.0.0.1]` (liste d'adresses IP ou plages CIDR, telles que le serveur web les voit dans `REMOTE_ADDR`). L'en-tête `X-Forwarded-Proto` n'est lu que s'il vient de l'une de ces adresses. Sans cette déclaration, l'interface continue de fonctionner : pour le seul contrôle d'origine des requêtes POST, l'origine `https://<hôte de la requête>` est acceptée en plus de l'origine calculée (un navigateur n'envoie cette origine que depuis le site lui-même), et le journal reçoit une fois `[proxy.undeclared]` pour signaler le mandataire à déclarer. Toute autre origine reste refusée (`CSRF_INVALID`). Autre solution : faire poser `HTTPS=on` par le serveur web (`fastcgi_param HTTPS on;` sous nginx, `SetEnvIf X-Forwarded-Proto https HTTPS=on` sous Apache derrière un mandataire de confiance).
+
+Les requêtes POST de l'API doivent être envoyées en `Content-Type: application/json` (réponse `415` sinon) : l'interface et l'écran d'installation le font (le lanceur poste un formulaire vers `LsHost/Open`, qui n'est pas concerné) ; un script maison qui appelle l'API doit le faire aussi. Les en-têtes attendus, les écarts assumés et la liste des contrôles de recette sont dans `SECURITY.md`.
 
 ### Isolation du moteur PDF
 

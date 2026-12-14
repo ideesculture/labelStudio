@@ -24,6 +24,26 @@ final class TemplateStore
 	public const LIST_MAX = 500;
 	public const PREVIEW_MAX = 60000;
 
+	/** Signatures of the thumbnail formats, by media type of the data: URI. */
+	private const PREVIEW_SIGNATURES = ['png' => "\x89PNG\r\n\x1A\n", 'jpeg' => "\xFF\xD8\xFF"];
+
+	/**
+	 * Thumbnail of a template (security plan 2.7): data: URI of a PNG or JPEG
+	 * image, PREVIEW_MAX characters at most, strict base64 (alphabet and
+	 * padding only, no spaces) whose decoded content starts with the signature
+	 * of the declared type, as for the images of the template.
+	 */
+	public static function isValidPreview(mixed $preview): bool
+	{
+		if (!is_string($preview) || strlen($preview) > self::PREVIEW_MAX
+			|| !preg_match('#^data:image/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$#D', $preview, $m) || strlen($m[2]) % 4 !== 0) {
+			return false;
+		}
+		$bin = base64_decode($m[2], true);
+		$signature = self::PREVIEW_SIGNATURES[$m[1]];
+		return is_string($bin) && strncmp($bin, $signature, strlen($signature)) === 0;
+	}
+
 	private static function db(): \Db
 	{
 		return Schema::db();
@@ -192,7 +212,8 @@ final class TemplateStore
 			'createdOn' => Plugin::isoDate((int)$row['created_on']),
 			'updatedOn' => Plugin::isoDate((int)$row['updated_on']),
 			'updatedBy' => self::userName((int)$row['updated_by']),
-			'preview' => isset($row['preview']) && $row['preview'] !== '' ? (string)$row['preview'] : null,
+			// a thumbnail saved before the strict check (security plan 2.7) that fails it is left out
+			'preview' => isset($row['preview']) && $row['preview'] !== '' && self::isValidPreview((string)$row['preview']) ? (string)$row['preview'] : null,
 		];
 		if ($withJson && isset($row['json'])) {
 			$tpl = json_decode((string)$row['json']);
@@ -270,7 +291,7 @@ final class TemplateStore
 			}
 		}
 		$preview = $body['preview'] ?? null;
-		if ($preview !== null && (!is_string($preview) || strlen($preview) > self::PREVIEW_MAX || !preg_match('#^data:image/(png|jpeg);base64,#', $preview))) {
+		if ($preview !== null && !self::isValidPreview($preview)) {
 			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/preview', 'message' => I18n::t('template.error.preview_invalid')]]]);
 		}
 		$id = isset($body['id']) && $body['id'] !== null ? $body['id'] : null;

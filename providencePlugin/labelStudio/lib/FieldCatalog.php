@@ -595,6 +595,43 @@ final class FieldCatalog
 	}
 
 	/**
+	 * Enabled fields of the configuration refused at render time because
+	 * item-level access control is enabled (freeTemplateRefusal): they leave
+	 * the palette of the editor, print empty and stop the saving of a template
+	 * that uses them. Shown to the configure right on the installation screen,
+	 * with the reason. Empty when access control is off or the catalogue
+	 * cannot be read.
+	 * @return list<array{table: string, key: string, label: string, reason: string}>
+	 */
+	public static function aclRefusedFields(): array
+	{
+		if (!Access::itemCheckingEnabled()) {
+			return [];
+		}
+		$out = [];
+		try {
+			foreach (self::activeTables() as $table) {
+				$codes = array_merge([null], array_map(static fn (array $r): string => (string)$r['idno'], self::typeRows($table)));
+				foreach ($codes as $code) {
+					foreach (self::merged($table, $code) as $f) {
+						$id = $table . '/' . (string)$f['key'];
+						if (empty($f['enabled']) || isset($out[$id])) {
+							continue;
+						}
+						$reason = self::freeTemplateRefusal($table, self::definitionOf($f), (string)$f['key']);
+						if ($reason !== null) {
+							$out[$id] = ['table' => $table, 'key' => (string)$f['key'], 'label' => (string)($f['label'] ?? $f['key']), 'reason' => $reason];
+						}
+					}
+				}
+			}
+		} catch (\Throwable $e) {
+			return [];
+		}
+		return array_values($out);
+	}
+
+	/**
 	 * Catalogue of the editor: enabled fields, minus those whose bundle the
 	 * user cannot read (§ e.6).
 	 * @return list<array<string, mixed>>
@@ -705,27 +742,91 @@ final class FieldCatalog
 	}
 
 	/**
-	 * Tables other than $table read by a display template: <unit relativeTo="X">,
-	 * code="X…" (ifcount, ifdef…) and ^X.… tags where X is a Providence
-	 * table. @return list<string>
+	 * Paths from a record to other records of the same table, as the parser
+	 * of the core reads them (DisplayTemplateParser: <unit relativeTo="T.x">,
+	 * ^T.x.… tags). None of them is filtered by item-level access control.
+	 */
+	public const SAME_TABLE_PATHS = ['related', 'parent', 'children', 'hierarchy', 'siblings', 'descendants', 'branch', 'next', 'previous'];
+
+	/**
+	 * True when a display template holds an HTML entity (&#94;, &#x5e;, &lt;,
+	 * &amp;…). Such a template is refused (freeTemplateRefusal): the parser of
+	 * the core decodes the content of a <unit> (ganon getInnerText,
+	 * html_entity_decode) and evaluates the result as a template again, so an
+	 * entity can hide a tag, a unit or a table name from the analysis. Write
+	 * the characters themselves instead (é, &, <).
+	 */
+	public static function hasHtmlEntity(string $template): bool
+	{
+		return (bool)preg_match('/&[#A-Za-z0-9]+;/', $template);
+	}
+
+	/**
+	 * Names of fields and tables a display template refers to, as the parser
+	 * of the core may read them (security plan 2.9):
+	 * - values of the relativeTo, code and sort attributes, whatever the case
+	 *   of the attribute name, quoted with " or ' or not quoted at all (the
+	 *   HTML parser of the core, ganon, accepts the three forms), every item
+	 *   of a list (code="a b", "a,b", "a|b"; leading ^ removed);
+	 * - every ^tag of the text, attributes included (rule, skipIfExpression,
+	 *   skipWhen, <expression> content…), ^{tag} too.
+	 * A name may be listed more than once. @return list<string>
+	 */
+	public static function templateReferences(string $template): array
+	{
+		$names = [];
+		if (preg_match_all('/\b(?:relativeTo|code|sort)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>"\']+))/i', $template, $m, PREG_SET_ORDER)) {
+			foreach ($m as $hit) {
+				$value = ($hit[1] ?? '') !== '' ? $hit[1] : ((($hit[2] ?? '') !== '') ? $hit[2] : ($hit[3] ?? ''));
+				foreach (preg_split('/[\s,;|]+/', $value) ?: [] as $code) {
+					$code = ltrim($code, '^');
+					if ($code !== '') {
+						$names[] = $code;
+					}
+				}
+			}
+		}
+		if (preg_match_all('/\^\{?([A-Za-z_][A-Za-z0-9_.]*)/', $template, $m)) {
+			foreach ($m[1] as $n) {
+				$names[] = $n;
+			}
+		}
+		return $names;
+	}
+
+	/**
+	 * Tables other than $table read by a display template: any part of a
+	 * name (templateReferences) that is a Providence table, compared without
+	 * case. @return list<string>
 	 */
 	public static function foreignTables(string $table, string $template): array
 	{
 		$found = [];
-		$consider = static function (string $name) use ($table, &$found): void {
-			$first = strtolower((string)strtok($name, '.'));
-			if ($first !== '' && $first !== strtolower($table) && \Datamodel::tableExists($first)) {
-				$found[$first] = true;
-			}
-		};
-		if (preg_match_all('/\b(?:relativeTo|code)\s*=\s*["\']\s*([A-Za-z0-9_.]+)/i', $template, $m)) {
-			foreach ($m[1] as $n) {
-				$consider($n);
+		$own = strtolower($table);
+		foreach (self::templateReferences($template) as $name) {
+			foreach (explode('.', $name) as $part) {
+				$part = strtolower(trim($part));
+				if ($part !== '' && $part !== $own && preg_match('/^[a-z_][a-z0-9_]*$/', $part) && \Datamodel::tableExists($part)) {
+					$found[$part] = true;
+				}
 			}
 		}
-		if (preg_match_all('/\^([A-Za-z_][A-Za-z0-9_]*)/', $template, $m)) {
-			foreach ($m[1] as $n) {
-				$consider($n);
+		return array_keys($found);
+	}
+
+	/**
+	 * Other records of the same table read by a display template:
+	 * <unit relativeTo="ca_objects.related">, ^ca_objects.parent.idno… (see
+	 * SAME_TABLE_PATHS). Returns "table.path" items. @return list<string>
+	 */
+	public static function sameTablePaths(string $table, string $template): array
+	{
+		$found = [];
+		$own = strtolower($table);
+		foreach (self::templateReferences($template) as $name) {
+			$parts = array_map(static fn (string $p): string => strtolower(trim($p)), explode('.', $name));
+			if (($parts[0] ?? '') === $own && isset($parts[1]) && in_array($parts[1], self::SAME_TABLE_PATHS, true)) {
+				$found[$own . '.' . $parts[1]] = true;
 			}
 		}
 		return array_keys($found);
@@ -761,15 +862,22 @@ final class FieldCatalog
 		if (($def['kind'] ?? '') !== 'template' || !is_string($def['template'] ?? null)) {
 			return null;
 		}
-		$foreign = self::foreignTables($table, (string)$def['template']);
-		if (!$foreign) {
-			return null;
+		if (self::hasHtmlEntity((string)$def['template'])) {
+			// security plan 2.9: the core decodes the entities of a <unit> content and evaluates it again as a
+			// template (&#94;ca_entities… becomes ^ca_entities…, at every level of encoding): never analysable here
+			return I18n::t('catalog.refusal.entity');
 		}
+		$foreign = self::foreignTables($table, (string)$def['template']);
 		if (Access::itemCheckingEnabled()) {
-			if (self::isAclFilteredDefault($table, $key, $def)) {
+			// other records of the same table (related, parent, children…) are not filtered by ACL either (plan 2.9)
+			$read = array_merge($foreign, self::sameTablePaths($table, (string)$def['template']));
+			if (!$read || self::isAclFilteredDefault($table, $key, $def)) {
 				return null;
 			}
-			return I18n::t('catalog.refusal.acl', ['prefix' => self::aclRefusalPrefix(), 'tables' => implode(', ', $foreign)]);
+			return I18n::t('catalog.refusal.acl', ['prefix' => self::aclRefusalPrefix(), 'tables' => implode(', ', $read)]);
+		}
+		if (!$foreign) {
+			return null;
 		}
 		if (Settings::get('allowCrossTableTemplates') === true || self::isDefaultDefinition($table, $def)) {
 			return null;

@@ -201,13 +201,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 			// then ignores this hook: when the list of entries changes (installation done,
 			// tables or engine lost), that cache is cleared so that "Install labelStudio"
 			// and "Label configuration" never show up at the same time.
-			$signature = implode(',', array_keys($entries));
-			if (class_exists('\Session') && (string)\Session::getVar('labelstudio_menu_entries') !== $signature) {
-				\Session::setVar('labelstudio_menu_entries', $signature);
-				\Session::setVar('ca_nav_menubar_cache_lasttime', 0);
-				\Session::setVar('ca_nav_menubar_cache', null);
-				\Session::setVar('ca_nav_menubar_link_cache', null);
-			}
+			Launcher::syncMenuCache(implode(',', array_keys($entries)));
 			if (!$entries) {
 				return $menu_bar;
 			}

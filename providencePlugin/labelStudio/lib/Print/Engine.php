@@ -662,20 +662,20 @@ final class Engine
 	}
 
 	/**
-	 * Public view: path, source, reason and sandbox reserved for the configure
-	 * right, which also sees the path left in the table by an earlier version
+	 * Public view: path, source, reason, sandbox and versions reserved for the
+	 * configure right (the other users get the state only, security plan 2.1),
+	 * which also sees the path left in the table by an earlier version
 	 * (ignoredSetting: never run, to be moved to conf/labelstudio.conf).
 	 * @param array<string, mixed> $state @return array<string, mixed>
 	 */
 	public static function publicView(array $state, bool $configure): array
 	{
 		if (!$configure) {
-			$state['path'] = null;
-			$state['source'] = null;
-			$state['reason'] = null;
-			$state['sandbox'] = null;
-			$state['ignoredSetting'] = null;
-			return $state;
+			// security plan 2.1: the state only, without the versions (wkhtmltopdf, plugin), path or reason
+			return [
+				'state' => (string)($state['state'] ?? 'missing'), 'name' => 'wkhtmltopdf', 'version' => null, 'patchedQt' => null,
+				'path' => null, 'source' => null, 'reason' => null, 'sandbox' => null, 'ignoredSetting' => null,
+			];
 		}
 		$state['sandbox'] ??= null;
 		// no longer worth a warning once the path is set in the configuration file

@@ -113,6 +113,14 @@ final class StubResponse
 		$this->code = (int)$code;
 	}
 
+	/** Headers as they were when ResponseHTTP::sendHeaders() was called (streamed answers), or null. */
+	public ?array $sentHeaders = null;
+
+	public function sendHeaders(): void
+	{
+		$this->sentHeaders = $this->headers;
+	}
+
 	public function addContent($content, $segment = 'default'): void
 	{
 		$this->content .= $content;
@@ -319,11 +327,19 @@ function hasHeaders(StubResponse $r, string $csp, bool $isolate = true): bool
 	return !isset($r->headers['X-Content-Security-Policy']) && ($isolate ? $coop === ['same-origin'] : $coop === null);
 }
 
-/** Calls an action of the API; returns the response. $body: JSON body of a POST; $user: another account. */
-function api(string $action, string $method = 'POST', ?string $token = null, array $get = [], ?string $body = null, ?ca_users $user = null): StubResponse
+/**
+ * Calls an action of the API; returns the response. $body: JSON body of a POST; $user: another account;
+ * $contentType: Content-Type of the request, as the interface sends it unless given (null: none).
+ */
+function api(string $action, string $method = 'POST', ?string $token = null, array $get = [], ?string $body = null, ?ca_users $user = null, ?string $contentType = 'application/json'): StubResponse
 {
 	$_SERVER['HTTP_X_CSRF_TOKEN'] = $token ?? '';
 	unset($_SERVER['HTTP_ORIGIN']);
+	if ($contentType === null) {
+		unset($_SERVER['CONTENT_TYPE']);
+	} else {
+		$_SERVER['CONTENT_TYPE'] = $contentType;
+	}
 	Http::$lastRaw = null;
 	Http::$inputOverride = $body;
 	$resp = new StubResponse();
@@ -370,6 +386,7 @@ check('POST with the token of an exception: 200', $r->code === 200 && is_string(
 $r = api('EngineCheck', 'POST', 'f00');
 check('unknown token: 403, no new token, body not read', $r->code === 403 && $r->header('X-CSRF-Token') === null && Http::$lastRaw === null);
 $_SERVER['HTTP_ORIGIN'] = 'https://evil.example';
+$_SERVER['CONTENT_TYPE'] = 'application/json';
 $_SERVER['HTTP_X_CSRF_TOKEN'] = $t5 = caGenerateCSRFToken();
 Http::$lastRaw = null;
 $resp = new StubResponse();
@@ -389,14 +406,60 @@ $resp = new StubResponse();
 check('no user: 403 JSON (never HTML, never a redirection)', $resp->code === 403 && ($resp->json()['error']['code'] ?? '') === 'FORBIDDEN'
 	&& $resp->header('Content-Type') === 'application/json; charset=utf-8' && !isset($resp->headers['Location']));
 
-// ------------------------------------------------------------------ PDF of a job (plan 1.4)
-$pdf = tempnam(sys_get_temp_dir(), 'lspdf');
-file_put_contents($pdf, "%PDF-1.4\n%essai\n");
-Jobs::$rows['k1'] = ['status' => 'done', 'file_path' => $pdf, 'user_id' => 7, 'expires_on' => null, 'file_name' => 'etiquettes.pdf'];
-$r = api('JobFile', 'GET', null, ['id' => 'k1', 'disposition' => 'inline']);
-check('PDF: 200 application/pdf, shown inline', $r->code === 200 && $r->header('Content-Type') === 'application/pdf' && $r->header('Content-Disposition') === 'inline; filename="etiquettes.pdf"', json_encode($r->headers));
-check('PDF: headers of the plugin, policy of PDF files, no token', hasHeaders($r, CSP_PDF) && $r->header('X-CSRF-Token') === null && str_starts_with($r->content, '%PDF-'));
-@unlink($pdf);
+// ------------------------------------------------------------------ PDF of a job (plan 1.4, 2.2)
+// the PDF lives in the temporary directory of the plugin (Plugin::$tempOverride here); it is sent in pieces
+// after the headers (ResponseHTTP::sendHeaders), never put into the content of the response
+$pdfDir = sys_get_temp_dir() . '/labelstudio-pdf-' . bin2hex(random_bytes(4));
+mkdir($pdfDir, 0700, true);
+Plugin::$tempOverride = $pdfDir;
+$pdfBody = "%PDF-1.4\n%essai\n" . str_repeat('x', 200000);
+$pdf = $pdfDir . '/' . str_repeat('a', 32) . '.pdf';
+file_put_contents($pdf, $pdfBody);
+$outside = tempnam(sys_get_temp_dir(), 'lspdf');
+file_put_contents($outside, "%PDF-1.4\n%outside\n");
+symlink($outside, $pdfDir . '/link.pdf');
+$jobFile = static function (string $path): array {
+	Jobs::$rows['k1'] = ['job_key' => 'k1', 'status' => 'done', 'file_path' => $path, 'user_id' => 7, 'expires_on' => null, 'file_name' => 'etiquettes.pdf'];
+	ob_start();
+	$r = api('JobFile', 'GET', null, ['id' => 'k1', 'disposition' => 'inline']);
+	return [$r, (string)ob_get_clean()];
+};
+try {
+	[$r, $out] = $jobFile($pdf);
+	check('PDF: 200 application/pdf, shown inline', $r->code === 200 && $r->header('Content-Type') === 'application/pdf' && $r->header('Content-Disposition') === 'inline; filename="etiquettes.pdf"', json_encode($r->headers));
+	check('PDF: headers of the plugin, policy of PDF files, no token', hasHeaders($r, CSP_PDF) && $r->header('X-CSRF-Token') === null);
+	check('PDF: Content-Length of the file', $r->header('Content-Length') === (string)strlen($pdfBody));
+	$sent = new StubResponse();
+	$sent->headers = (array)$r->sentHeaders;
+	check('PDF: every header set before sendHeaders(), then the file streamed', $r->sentHeaders !== null && hasHeaders($sent, CSP_PDF)
+		&& ($r->sentHeaders['Content-Length'] ?? null) === [(string)strlen($pdfBody)] && ($r->sentHeaders['Content-Type'] ?? null) === ['application/pdf']);
+	check('PDF: file sent as it is, nothing kept in the content of the response', $out === $pdfBody && $r->content === '');
+	[$r, $out] = $jobFile($outside);
+	check('PDF: file_path outside the temporary directory: 404, nothing sent', $r->code === 404 && $out === '' && ($r->json()['error']['code'] ?? '') === 'NOT_FOUND', $r->content);
+	[$r, $out] = $jobFile($pdfDir . '/link.pdf');
+	check('PDF: link of the temporary directory to a file outside: 404 (realpath)', $r->code === 404 && $out === '');
+	[$r, $out] = $jobFile($pdfDir . '/../' . basename($pdfDir) . '/../' . basename($outside));
+	check('PDF: path climbing out of the temporary directory: 404', $r->code === 404 && $out === '');
+	// file removed between the check and the opening (purge running in another process)
+	$gone = $pdfDir . '/' . str_repeat('b', 32) . '.pdf';
+	file_put_contents($gone, $pdfBody);
+	Http::$beforeOpen = static function (string $p): void {
+		@unlink($p);
+	};
+	try {
+		[$r, $out] = $jobFile($gone);
+	} finally {
+		Http::$beforeOpen = null;
+	}
+	check('PDF removed before its opening: 410 JOB_EXPIRED in JSON, nothing sent, no header of the PDF', $r->code === 410 && ($r->json()['error']['code'] ?? '') === 'JOB_EXPIRED'
+		&& $out === '' && $r->sentHeaders === null && $r->header('Content-Length') === null && $r->header('Content-Disposition') === null
+		&& $r->header('Content-Type') === 'application/json; charset=utf-8' && hasHeaders($r, CSP_DATA), $r->code . ' ' . $r->content . json_encode($r->headers));
+} finally {
+	Plugin::$tempOverride = null;
+	exec('rm -rf ' . escapeshellarg($pdfDir));
+	@unlink($outside);
+}
+check('PDF: witness files removed', !file_exists($pdfDir) && !file_exists($outside));
 
 // ------------------------------------------------------------------ parameters of the wrong type (die() of the core avoided)
 foreach ([
@@ -874,6 +937,186 @@ try {
 	exec('rm -rf ' . escapeshellarg($base) . ' ' . escapeshellarg($base . '-outside'));
 }
 check('exposure: witness files removed', !file_exists($base) && !file_exists($base . '-outside'));
+
+
+// ------------------------------------------------------------------ security plan, lot C
+/** Account without any role action of the plugin (print right only). */
+class PrintOnlyUser extends ca_users
+{
+	public function getPrimaryKey()
+	{
+		return 9;
+	}
+
+	public function canDoAction($action)
+	{
+		return false;
+	}
+}
+
+/** POST of the API as a browser sends it, with the headers given; returns the response. */
+$direct = static function (string $action, string $token, array $server, ?string $body = null): StubResponse {
+	foreach (['HTTP_ORIGIN', 'HTTP_SEC_FETCH_SITE', 'HTTP_X_FORWARDED_PROTO', 'REMOTE_ADDR', 'HTTP_HOST', 'HTTPS'] as $k) {
+		unset($_SERVER[$k]);
+	}
+	$_SERVER['CONTENT_TYPE'] = 'application/json';
+	$_SERVER['HTTP_X_CSRF_TOKEN'] = $token;
+	foreach ($server as $k => $v) {
+		if ($v === null) {
+			unset($_SERVER[$k]);
+		} else {
+			$_SERVER[$k] = $v;
+		}
+	}
+	Http::$lastRaw = null;
+	Http::$inputOverride = $body;
+	$resp = new StubResponse();
+	(new LsApiController(new StubRequest('POST'), $resp))->{$action}();
+	Http::$inputOverride = null;
+	foreach (['HTTP_ORIGIN', 'HTTP_SEC_FETCH_SITE', 'HTTP_X_FORWARDED_PROTO', 'REMOTE_ADDR', 'HTTP_HOST', 'HTTPS'] as $k) {
+		unset($_SERVER[$k]);
+	}
+	return $resp;
+};
+$codeOf = static fn (StubResponse $r): string => (string)($r->json()['error']['code'] ?? '');
+
+// 2.5: Content-Type: application/json required, checked before the token (a refused request never spends it)
+foreach (['no Content-Type' => null, 'text/plain' => 'text/plain', 'form' => 'application/x-www-form-urlencoded', 'multipart' => 'multipart/form-data; boundary=x'] as $label => $type) {
+	$tok = caGenerateCSRFToken();
+	$r = api('EngineCheck', 'POST', $tok, [], '{}', null, $type);
+	check('2.5 POST with ' . $label . ': 415 UNSUPPORTED_MEDIA_TYPE, JSON headers, no new token', $r->code === 415 && $codeOf($r) === 'UNSUPPORTED_MEDIA_TYPE'
+		&& hasHeaders($r, CSP_DATA) && $r->header('X-CSRF-Token') === null && !isset($r->json()['meta']), $r->code . ' ' . $r->content);
+	check('2.5 POST with ' . $label . ': token not spent, body not read', !isset($CSRF['used'][$tok]) && Http::$lastRaw === null);
+	$r = api('EngineCheck', 'POST', $tok);
+	check('2.5 the same token sent again as JSON: accepted (200)', $r->code === 200, $r->content);
+}
+$r = api('EngineCheck', 'POST', caGenerateCSRFToken(), [], null, null, 'application/json; charset=utf-8');
+check('2.5 application/json; charset=utf-8 accepted', $r->code === 200);
+$spent = caGenerateCSRFToken();
+api('EngineCheck', 'POST', $spent);
+$r = api('EngineCheck', 'POST', $spent, [], null, null, 'text/plain');
+check('2.5 order: the type is checked first (415 even with a spent token)', $r->code === 415);
+// 2.5: Sec-Fetch-Site
+$tok = caGenerateCSRFToken();
+$r = $direct('EngineCheck', $tok, ['HTTP_SEC_FETCH_SITE' => 'cross-site']);
+check('2.5 Sec-Fetch-Site: cross-site: 403 CSRF_INVALID, token not spent', $r->code === 403 && $codeOf($r) === 'CSRF_INVALID' && !isset($CSRF['used'][$tok]) && $r->header('X-CSRF-Token') === null);
+$r = $direct('EngineCheck', $tok, ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+check('2.5 Sec-Fetch-Site: same-origin accepted', $r->code === 200, $r->content);
+$r = $direct('EngineCheck', caGenerateCSRFToken(), []);
+check('2.5 no Sec-Fetch-Site (older browser, curl): accepted', $r->code === 200);
+// 2.5: X-Forwarded-Proto trusted behind a declared proxy only
+$behind = ['HTTP_HOST' => 'ca.example', 'HTTP_ORIGIN' => 'https://ca.example', 'HTTP_X_FORWARDED_PROTO' => 'https', 'REMOTE_ADDR' => '10.0.0.9'];
+Plugin::$confOverride = [];
+// event log of these tests: without the Eventlog class of Providence, EventLog falls back to caLogEvent()
+if (!function_exists('caLogEvent')) {
+	function caLogEvent($code, $message, $source)
+	{
+		$GLOBALS['CU_LOG'][] = $code . ' ' . $message;
+		return true;
+	}
+}
+$GLOBALS['CU_LOG'] = [];
+$proxyLogs = static fn (): int => count(array_filter($GLOBALS['CU_LOG'], static fn (string $m): bool => str_contains($m, '[proxy.undeclared]')));
+Http::$proxyNoted = false;
+CompositeCache::$data = [];
+// undeclared proxy ending HTTPS: Origin https://<same host> accepted for the comparison of origins only
+$r = $direct('EngineCheck', caGenerateCSRFToken(), $behind);
+check('2.5 Origin https://same host behind an undeclared proxy: accepted (200)', $r->code === 200, $r->content);
+check('2.5 undeclared proxy: written once to the event log', $proxyLogs() === 1, json_encode($GLOBALS['CU_LOG']));
+$r = $direct('EngineCheck', caGenerateCSRFToken(), $behind);
+check('2.5 undeclared proxy: not written again', $r->code === 200 && $proxyLogs() === 1);
+$tok = caGenerateCSRFToken();
+$r = $direct('EngineCheck', $tok, ['HTTP_ORIGIN' => 'https://evil.example'] + $behind);
+check('2.5 undeclared proxy, Origin of another site: 403 CSRF_INVALID, token not spent', $r->code === 403 && $codeOf($r) === 'CSRF_INVALID' && !isset($CSRF['used'][$tok]));
+$r = $direct('EngineCheck', caGenerateCSRFToken(), ['HTTP_ORIGIN' => 'https://ca.example.evil.example'] + $behind);
+check('2.5 undeclared proxy, Origin of a longer host: 403', $r->code === 403);
+$r = $direct('EngineCheck', caGenerateCSRFToken(), ['HTTP_HOST' => 'evil.example/x'] + ['HTTP_ORIGIN' => 'https://evil.example/x'] + $behind);
+check('2.5 invalid Host header: the https://Host origin is not accepted', $r->code === 403);
+check('2.5 siteOrigin still ignores X-Forwarded-Proto of an undeclared address', (static function (): bool {
+	$_SERVER['HTTP_HOST'] = 'ca.example';
+	$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+	$_SERVER['REMOTE_ADDR'] = '10.0.0.9';
+	$ok = Http::siteOrigin() === 'http://ca.example';
+	unset($_SERVER['HTTP_HOST'], $_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['REMOTE_ADDR']);
+	return $ok;
+})());
+Plugin::$confOverride = ['trusted_proxies' => '10.0.0.9'];
+$r = $direct('EngineCheck', caGenerateCSRFToken(), $behind);
+check('2.5 Origin https behind the proxy of trusted_proxies: 200', $r->code === 200, $r->content);
+$r = $direct('EngineCheck', caGenerateCSRFToken(), ['HTTP_ORIGIN' => 'https://evil.example', 'REMOTE_ADDR' => '203.0.113.7'] + $behind);
+check('2.5 declared proxy, Origin of another site: 403', $r->code === 403);
+Plugin::$confOverride = null;
+
+// 2.1: Status and start-up data: versions, migrations and warnings for the configure right only
+Schema::$state = ['state' => 'ok', 'version' => 1, 'latest' => 1, 'pending' => [], 'missingTables' => [],
+	'applied' => [['version' => 1, 'name' => 'initial', 'appliedOn' => '2026-12-01T10:00:00+01:00']], 'warnings' => ['Migration 001 modified after application']];
+$r = api('Status', 'GET', null, [], null, new PrintOnlyUser());
+$data = (array)($r->json()['data'] ?? []);
+check('2.1 Status without configure: no Providence or PHP version', $r->code === 200 && !array_key_exists('providence', $data)
+	&& !str_contains($r->content, PHP_VERSION) && !str_contains($r->content, '2.0.8'), $r->content);
+check('2.1 Status without configure: state of the schema only (no migrations, no warnings), no plugin version', ($data['schema'] ?? null) === ['state' => 'ok']
+	&& array_key_exists('pluginVersion', $data) && $data['pluginVersion'] === null && !str_contains($r->content, Plugin::VERSION) && !str_contains($r->content, 'modified after'), $r->content);
+check('2.1 Status without configure: rights, settings, limits and token kept', ($data['rights']['configure'] ?? true) === false && isset($data['settings']['dateFormat'], $data['limits'], $data['csrfToken']));
+$r = api('Status', 'GET');
+$data = (array)($r->json()['data'] ?? []);
+check('2.1 Status with configure: versions, migrations and warnings', ($data['providence']['php'] ?? '') === PHP_VERSION && ($data['providence']['version'] ?? '') === '2.0.8'
+	&& ($data['pluginVersion'] ?? '') === Plugin::VERSION && ($data['schema']['warnings'] ?? []) === ['Migration 001 modified after application'] && isset($data['schema']['applied']), $r->content);
+if (is_file(Plugin::path('ui/dist/.vite/manifest.json'))) {
+	$resp = new StubResponse();
+	$req = new StubRequest('GET', ['route' => 'imprimer']);
+	$req->user = new PrintOnlyUser();
+	(new LsHostController($req, $resp))->Index();
+	preg_match('#id="labelstudio-boot">(.*?)</script>#s', $resp->content, $m);
+	$boot = (array)json_decode($m[1] ?? '', true);
+	check('2.1 start-up data of the application without configure: state only, no version', $resp->code === 200 && ($boot['schema'] ?? null) === ['state' => 'ok']
+		&& !array_key_exists('providence', $boot) && array_key_exists('pluginVersion', $boot) && $boot['pluginVersion'] === null && !str_contains($resp->content, PHP_VERSION), substr($resp->content, 0, 300));
+}
+$html = (string)$call('fallbackPage', [['csrfToken' => 'abc', 'apiBase' => '/index.php/labelStudio/LsApi', 'schema' => ['state' => 'ok'], 'rights' => ['configure' => false], 'engine' => ['state' => 'ok']]]);
+check('2.1 fallback page without configure: no schema version, no engine', !str_contains($html, 'labelstudio-schema-ok') && !str_contains($html, 'labelstudio-engine') && str_contains($html, 'labelstudio-result'), $html);
+Schema::$state = ['state' => 'ok', 'version' => 1, 'latest' => 1, 'pending' => [], 'missingTables' => [], 'applied' => [], 'warnings' => []];
+
+// 2.4: failure of a migration: generic message and request identifier, no message of the database
+Schema::$migrateError = "Migration 001_initial: SQLSTATE[42000]: You have an error in your SQL syntax near 'labelstudio_secret' at line 1";
+$r = api('Migrate', 'POST', caGenerateCSRFToken(), [], '{"target":1}');
+$err = (array)($r->json()['error'] ?? []);
+check('2.4 Migrate failed: 500 INTERNAL_ERROR, nothing of the database in the answer', $r->code === 500 && ($err['code'] ?? '') === 'INTERNAL_ERROR'
+	&& !str_contains($r->content, 'SQLSTATE') && !str_contains($r->content, 'labelstudio_secret'), $r->content);
+check('2.4 Migrate failed: requestId in the error and in the message', is_string($err['requestId'] ?? null) && $err['requestId'] !== '' && str_contains((string)($err['message'] ?? ''), $err['requestId']), $r->content);
+Schema::$migrateError = null;
+
+// 2.3: settings out of the bounds refused; a value of the table out of the pattern gives the default
+$r = api('SettingsSave', 'POST', caGenerateCSRFToken(), [], json_encode(['jobMemoryLimit' => '4G', 'dateFormat' => '<img src=x>']));
+$paths = array_column((array)($r->json()['error']['details']['errors'] ?? []), 'path');
+check('2.3 SettingsSave jobMemoryLimit 4G and dateFormat with HTML: 422 for both', $r->code === 422 && in_array('/jobMemoryLimit', $paths, true) && in_array('/dateFormat', $paths, true), $r->content);
+Schema::$tables = ['labelstudio_settings'];
+Schema::$db = new class {
+	public function query($sql, $params = [])
+	{
+		return new class {
+			private array $rows = [['setting_key' => 'jobMemoryLimit', 'value' => '"8G"'], ['setting_key' => 'dateFormat', 'value' => '"<script>alert(1)</script>yyyy"'],
+				['setting_key' => 'openMode', 'value' => '"tab"']];
+			private ?array $row = null;
+			public function nextRow(): bool
+			{
+				$this->row = array_shift($this->rows);
+				return $this->row !== null;
+			}
+			public function get($k)
+			{
+				return $this->row[$k] ?? null;
+			}
+		};
+	}
+};
+Settings::reset();
+check('2.3 jobMemoryLimit of the table out of the bounds (8G): default 1024M', Settings::get('jobMemoryLimit') === '1024M' && Settings::get('openMode') === 'tab');
+check('2.3 dateFormat of the table out of the pattern: default, date of the day without HTML', Settings::get('dateFormat') === 'dd/MM/yyyy'
+	&& LsApiController::formatToday((string)Settings::get('dateFormat')) === date('d/m/Y'));
+$r = api('Status', 'GET', null, [], null, new PrintOnlyUser());
+check('2.3 Status: dateFormat published to the interface is the default', ($r->json()['data']['settings']['dateFormat'] ?? '') === 'dd/MM/yyyy');
+Schema::$tables = [];
+Schema::$db = null;
+Settings::reset();
 
 // guard of the whole file: the getParameter() of the core was never called by the controllers
 check('getParameter() of the core never called, in any test', StubRequest::$getParameterCalls === 0, (string)StubRequest::$getParameterCalls);

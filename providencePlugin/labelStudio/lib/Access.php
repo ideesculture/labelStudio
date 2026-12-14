@@ -49,24 +49,49 @@ final class Access
 	public static function purgeStaleRoleActionCache(): void
 	{
 		try {
-			if (!class_exists('\CompositeCache')) {
+			// guards against changes of the core (plan P3): every class, method and property is checked
+			// before use; when one is missing, nothing is done and the cache is rebuilt when it expires
+			if (!class_exists('\CompositeCache') || !method_exists('\CompositeCache', 'fetch') || !method_exists('\CompositeCache', 'delete')) {
 				return;
 			}
 			$list = \CompositeCache::fetch('role_action_list', 'ApplicationPluginManager');
 			if (is_array($list) && !isset($list[self::ACTION_CONFIGURE])) {
 				\CompositeCache::delete('role_action_list', 'ApplicationPluginManager');
-				if (class_exists('\ca_user_roles')) {
-					// list already loaded in this request: to be rebuilt
-					$prop = new \ReflectionProperty('\ca_user_roles', 's_action_list');
-					if ($prop->isStatic()) {
-						$prop->setAccessible(true);
-						$prop->setValue(null, null);
-					}
-				}
+				self::resetLoadedRoleActions(self::$roleClass);
 			}
 		} catch (\Throwable $e) {
 			// harmless: the cache will be rebuilt when it expires
 		}
+	}
+
+	/** Tests only: class whose static list of role actions is reset (null: ca_user_roles of the core). */
+	public static ?string $roleClass = null;
+
+	/**
+	 * Forgets the list of role actions already loaded in this request
+	 * (static property s_action_list of ca_user_roles), so that it is rebuilt
+	 * with the actions of the plugin. True when it was reset; false when the
+	 * class or a static property of that name is missing (the core changed):
+	 * nothing is touched then.
+	 */
+	public static function resetLoadedRoleActions(?string $class = null): bool
+	{
+		$class ??= '\ca_user_roles';
+		if (!class_exists($class) || !property_exists($class, 's_action_list')) {
+			return false;
+		}
+		$prop = new \ReflectionProperty($class, 's_action_list');
+		if (!$prop->isStatic()) {
+			return false;
+		}
+		$prop->setAccessible(true);
+		$type = $prop->getType();
+		if ($type !== null && !$type->allowsNull()) {
+			// a typed property that refuses null: setting it would throw, the core changed
+			return false;
+		}
+		$prop->setValue(null, null);
+		return true;
 	}
 
 	public static function isAdministrator(?\ca_users $user): bool

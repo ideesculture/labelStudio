@@ -498,6 +498,7 @@ $c['lsimprimeur']->get('JobFile?id=' . $job);
 check('JobFile creator: PDF', $c['lsimprimeur']->status === 200 && str_starts_with($c['lsimprimeur']->raw, '%PDF-'));
 check('headers: PDF (policy of PDF files, no token)', $common($c['lsimprimeur']) && $c['lsimprimeur']->header('Content-Security-Policy') === LabelStudio\Http::CSP_PDF
 	&& $c['lsimprimeur']->header('X-CSRF-Token') === null);
+check('lot C 2.2: PDF streamed with Content-Length equal to the size received', (string)$c['lsimprimeur']->header('Content-Length') === (string)strlen($c['lsimprimeur']->raw));
 $c['lsimprimeur']->get('JobFile?id=' . $job . '&disposition=inline');
 check('PDF shown inline: inline disposition, policy of PDF files', $c['lsimprimeur']->status === 200 && str_starts_with((string)$c['lsimprimeur']->header('Content-Disposition'), 'inline;')
 	&& $common($c['lsimprimeur']) && $c['lsimprimeur']->header('Content-Security-Policy') === LabelStudio\Http::CSP_PDF);
@@ -609,6 +610,56 @@ for ($i = 0; $i < 6; $i++) {
 	}
 }
 check('lot B: Jobs beyond the quota of the user -> 429 (' . implode(',', $codes) . '); depends on the speed of the server', in_array(429, $codes, true) || !in_array(202, $codes, true));
+
+// ------------------------------------------------------------------ security plan, lot C (2.1, 2.3, 2.4, 2.5, 2.9)
+// 2.5: Content-Type application/json required, checked before the token (a 415 does not spend it)
+$cl = $c['lsimprimeur'];
+$tok = (string)$cl->token;
+foreach (['text/plain', 'application/x-www-form-urlencoded'] as $type) {
+	$cl->request('POST', '/index.php/labelStudio/LsApi/Selection', json_encode(['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]),
+		['X-Requested-With: XMLHttpRequest', 'Content-Type: ' . $type, 'X-CSRF-Token: ' . $tok]);
+	check('lot C 2.5: POST as ' . $type . ' -> 415 UNSUPPORTED_MEDIA_TYPE, no new token', $cl->status === 415 && str_contains($cl->raw, 'UNSUPPORTED_MEDIA_TYPE') && $cl->header('X-CSRF-Token') === null, $cl->raw);
+}
+$cl->post('Selection', ['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']], true, $tok);
+check('lot C 2.5: the token refused with 415 still works as JSON (not spent)', $cl->status === 200, $cl->raw);
+$tok = (string)$cl->token;
+$cl->request('POST', '/index.php/labelStudio/LsApi/Selection', json_encode(['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]),
+	['X-Requested-With: XMLHttpRequest', 'Content-Type: application/json', 'X-CSRF-Token: ' . $tok, 'Sec-Fetch-Site: cross-site']);
+check('lot C 2.5: Sec-Fetch-Site: cross-site -> 403 CSRF_INVALID', $cl->status === 403 && str_contains($cl->raw, 'CSRF_INVALID'));
+$cl->post('Selection', ['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']], true, $tok);
+check('lot C 2.5: token refused for Sec-Fetch-Site still works (not spent)', $cl->status === 200, $cl->raw);
+$cl->request('POST', '/index.php/labelStudio/LsApi/Selection', json_encode(['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]),
+	['X-Requested-With: XMLHttpRequest', 'Content-Type: application/json', 'X-CSRF-Token: ' . (string)$cl->token, 'X-Forwarded-Proto: https', 'Origin: https://' . (string)parse_url($base, PHP_URL_HOST)]);
+check('lot C 2.5: Origin https://same host with X-Forwarded-Proto from an undeclared proxy: accepted', $cl->status === 200, (string)$cl->status . ' ' . substr($cl->raw, 0, 200));
+if (($t = $cl->header('X-CSRF-Token')) !== null && $t !== '') {
+	$cl->token = $t;
+}
+$cl->request('POST', '/index.php/labelStudio/LsApi/Selection', json_encode(['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]),
+	['X-Requested-With: XMLHttpRequest', 'Content-Type: application/json', 'X-CSRF-Token: ' . (string)$cl->token, 'X-Forwarded-Proto: https', 'Origin: https://evil.example']);
+check('lot C 2.5: Origin of another site, even with X-Forwarded-Proto: 403', $cl->status === 403, (string)$cl->status);
+// 2.1: Status without the configure right: state only
+$r = $c['lsutilisateur']->get('Status');
+check('lot C 2.1: Status without configure: no providence, no plugin version, schema state only', !isset($r['data']['providence']) && ($r['data']['pluginVersion'] ?? null) === null
+	&& array_keys((array)($r['data']['schema'] ?? [])) === ['state'] && ($r['data']['engine']['version'] ?? null) === null, substr($c['lsutilisateur']->raw, 0, 400));
+check('lot C 2.1: Status without configure: no PHP version in the answer', !preg_match('/"php"\s*:/', $c['lsutilisateur']->raw));
+$r = $c['lsconfigurateur']->get('Status');
+check('lot C 2.1: Status with configure: Providence and PHP versions, migrations applied', isset($r['data']['providence']['php'], $r['data']['schema']['applied']) && is_string($r['data']['pluginVersion'] ?? null));
+// 2.3: bounds of the settings
+$c['admin']->post('SettingsSave', ['jobMemoryLimit' => '4G']);
+check('lot C 2.3: jobMemoryLimit 4G refused (422)', $c['admin']->status === 422 && str_contains($c['admin']->raw, '/jobMemoryLimit'));
+$c['admin']->post('SettingsSave', ['dateFormat' => '<b>dd</b>/MM']);
+check('lot C 2.3: dateFormat with HTML refused (422)', $c['admin']->status === 422 && str_contains($c['admin']->raw, '/dateFormat'));
+// 2.9: display template reading another table through an unquoted attribute
+$c['lsconfigurateur']->post('FieldPreview', ['table' => 'ca_objects', 'definition' => ['label' => 'x', 'kind' => 'template', 'template' => '<unit relativeTo=ca_entities>^preferred_labels</unit>']]);
+check('lot C 2.9: unquoted relativeTo to another table refused (422)', $c['lsconfigurateur']->status === 422, substr($c['lsconfigurateur']->raw, 0, 300));
+$c['lsconfigurateur']->post('FieldPreview', ['table' => 'ca_objects', 'definition' => ['label' => 'x', 'kind' => 'template', 'template' => '<ifdef code="ca_objects.idno ca_entities.idno">x</ifdef>']]);
+check('lot C 2.9: second code of a list reading another table refused (422)', $c['lsconfigurateur']->status === 422, substr($c['lsconfigurateur']->raw, 0, 300));
+foreach (['<unit relativeTo="ca_objects">&#94;ca_entities.preferred_labels</unit>', '<unit relativeTo="ca_objects">&#x5e;ca_entities.preferred_labels</unit>',
+	'<unit relativeTo="ca_objects">&lt;unit relativeTo=&quot;ca_entities&quot;&gt;^preferred_labels&lt;/unit&gt;</unit>', '<unit relativeTo="ca_&#101;ntities">^preferred_labels</unit>',
+	'<unit relativeTo="ca_objects">&amp;#94;ca_entities.idno</unit>'] as $tpl) {
+	$c['lsconfigurateur']->post('FieldPreview', ['table' => 'ca_objects', 'definition' => ['label' => 'x', 'kind' => 'template', 'template' => $tpl]]);
+	check('lot C 2.9: display template with an HTML entity refused (422): ' . $tpl, $c['lsconfigurateur']->status === 422, substr($c['lsconfigurateur']->raw, 0, 300));
+}
 
 // ------------------------------------------------------------------ clean-up of the EXEMPLE templates
 foreach ([$tUser => 'lsediteur', $tGroupA => 'lsgestionnaire', $tGlobal => 'lsgestionnaire'] as $id => $u) {

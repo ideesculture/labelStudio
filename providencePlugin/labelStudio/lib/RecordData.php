@@ -223,6 +223,8 @@ final class RecordData
 		self::$loggedRefusals[$table . '/' . $key] = true;
 		EventLog::sys('acl.cross_table_refused', sprintf('Field "%s" (%s) refused: it reads another table while item-level access control is enabled', $key, $table), [
 			'table' => $table, 'key' => $key, 'tables' => FieldCatalog::foreignTables($table, (string)($def['template'] ?? '')),
+			// other records of the same table (related, parent, children…), not filtered by ACL either (plan 2.9)
+			'paths' => FieldCatalog::sameTablePaths($table, (string)($def['template'] ?? '')),
 		]);
 	}
 

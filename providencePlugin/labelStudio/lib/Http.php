@@ -69,6 +69,7 @@ final class Http
 		'JOB_NOT_READY' => 409,
 		'JOB_EXPIRED' => 410,
 		'TOO_LARGE' => 413,
+		'UNSUPPORTED_MEDIA_TYPE' => 415,
 		'RATE_LIMITED' => 429,
 		'INTERNAL_ERROR' => 500,
 		'NOT_IMPLEMENTED' => 501,
@@ -81,7 +82,7 @@ final class Http
 	private const REASONS = [
 		200 => 'OK', 202 => 'Accepted', 303 => 'See Other', 400 => 'Bad Request', 403 => 'Forbidden',
 		404 => 'Not Found', 405 => 'Method Not Allowed', 409 => 'Conflict', 410 => 'Gone',
-		413 => 'Payload Too Large', 422 => 'Unprocessable Entity', 429 => 'Too Many Requests',
+		413 => 'Payload Too Large', 415 => 'Unsupported Media Type', 422 => 'Unprocessable Entity', 429 => 'Too Many Requests',
 		500 => 'Internal Server Error', 501 => 'Not Implemented', 503 => 'Service Unavailable',
 	];
 
@@ -288,20 +289,228 @@ final class Http
 	/** Origin of the site (scheme, host, port). */
 	public static function siteOrigin(): string
 	{
-		$https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
-			|| (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 		$host = (string)($_SERVER['HTTP_HOST'] ?? (defined('__CA_SITE_HOSTNAME__') ? __CA_SITE_HOSTNAME__ : ''));
-		return ($https ? 'https' : 'http') . '://' . $host;
+		return (self::isHttps() ? 'https' : 'http') . '://' . $host;
+	}
+
+	/**
+	 * True when the request reached the site over HTTPS: HTTPS set by the web
+	 * server, or X-Forwarded-Proto: https sent by a reverse proxy declared in
+	 * trusted_proxies of conf/labelstudio.conf (security plan 2.5). The header
+	 * of any other client is ignored: a direct client could otherwise choose
+	 * the origin the plugin compares the Origin header with.
+	 */
+	public static function isHttps(): bool
+	{
+		if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
+			return true;
+		}
+		$forwarded = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
+		if (!is_string($forwarded) || $forwarded === '') {
+			return false;
+		}
+		// several proxies: the first value is the one of the proxy that the browser reached
+		$first = strtolower(trim(explode(',', $forwarded)[0]));
+		return $first === 'https' && self::fromTrustedProxy();
+	}
+
+	/**
+	 * True when the peer of the request (REMOTE_ADDR) is a reverse proxy
+	 * declared in trusted_proxies of conf/labelstudio.conf: list of IP
+	 * addresses or CIDR ranges (IPv4 or IPv6), as a list or a string separated
+	 * by commas or spaces. False when the key is missing or empty.
+	 */
+	public static function fromTrustedProxy(): bool
+	{
+		$peer = $_SERVER['REMOTE_ADDR'] ?? '';
+		if (!is_string($peer) || filter_var($peer, FILTER_VALIDATE_IP) === false) {
+			return false;
+		}
+		foreach (self::trustedProxies() as $entry) {
+			if (self::ipInRange($peer, $entry)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Entries of trusted_proxies (conf/labelstudio.conf). @return list<string> */
+	public static function trustedProxies(): array
+	{
+		$conf = Plugin::conf('trusted_proxies');
+		if (is_string($conf)) {
+			$conf = preg_split('/[\s,;]+/', $conf) ?: [];
+		}
+		if (!is_array($conf)) {
+			return [];
+		}
+		return array_values(array_filter(array_map(static fn ($v): string => is_string($v) ? trim($v) : '', $conf), static fn (string $v): bool => $v !== ''));
+	}
+
+	/** True when $ip is the address $range or belongs to the CIDR range $range (same family). */
+	public static function ipInRange(string $ip, string $range): bool
+	{
+		$bits = null;
+		if (str_contains($range, '/')) {
+			[$range, $len] = explode('/', $range, 2);
+			if (!ctype_digit($len)) {
+				return false;
+			}
+			$bits = (int)$len;
+		}
+		$a = @inet_pton($ip);
+		$b = @inet_pton($range);
+		if ($a === false || $b === false || strlen($a) !== strlen($b)) {
+			return false;
+		}
+		$max = strlen($a) * 8;
+		$bits ??= $max;
+		if ($bits < 0 || $bits > $max) {
+			return false;
+		}
+		$bytes = intdiv($bits, 8);
+		if (substr($a, 0, $bytes) !== substr($b, 0, $bytes)) {
+			return false;
+		}
+		$rest = $bits % 8;
+		if ($rest === 0) {
+			return true;
+		}
+		$mask = (0xFF << (8 - $rest)) & 0xFF;
+		return (ord($a[$bytes]) & $mask) === (ord($b[$bytes]) & $mask);
+	}
+
+	/**
+	 * True when the body of the request is declared as JSON (Content-Type:
+	 * application/json, parameters such as charset allowed). Every POST of
+	 * the API must declare it (security plan 2.5): a form or a text/plain
+	 * request, the only ones a page of another site can send without a
+	 * preflight request, is refused.
+	 */
+	public static function isJsonContentType(): bool
+	{
+		$type = $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '';
+		if (!is_string($type)) {
+			return false;
+		}
+		return strtolower(trim(explode(';', $type, 2)[0])) === 'application/json';
+	}
+
+	/**
+	 * True when the browser says that the request comes from another site
+	 * (Sec-Fetch-Site: cross-site, security plan 2.5). Missing header (older
+	 * browsers, command-line clients): false, the other checks apply.
+	 */
+	public static function crossSiteFetch(): bool
+	{
+		$site = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
+		return is_string($site) && strtolower(trim($site)) === 'cross-site';
+	}
+
+	/** Tests only: called with the path just before streamFile() opens it (a file removed in between). */
+	public static ?\Closure $beforeOpen = null;
+
+	/**
+	 * Sends the headers of the Providence response (ResponseHTTP::sendHeaders)
+	 * and then the file in pieces, without reading it whole into memory
+	 * (security plan 2.2). The headers, security ones included, must be set
+	 * beforehand; the content of the response stays empty, so the later
+	 * sendResponse() of the core adds nothing (its headers are already sent).
+	 * @return int bytes sent, -1 when the file cannot be opened
+	 */
+	public static function streamFile(object $response, string $path, int $chunk = 65536): int
+	{
+		if (self::$beforeOpen !== null) {
+			(self::$beforeOpen)($path);
+		}
+		$fh = @fopen($path, 'rb');
+		if ($fh === false) {
+			return -1;
+		}
+		if (method_exists($response, 'sendHeaders')) {
+			$response->sendHeaders();
+		}
+		$sent = 0;
+		try {
+			while (!feof($fh)) {
+				$data = fread($fh, $chunk);
+				if ($data === false || $data === '') {
+					break;
+				}
+				echo $data;
+				$sent += strlen($data);
+				if (connection_aborted()) {
+					break;
+				}
+			}
+		} finally {
+			fclose($fh);
+		}
+		return $sent;
 	}
 
 	/** True if the Origin header is missing or equal to the origin of the site. */
 	public static function originAllowed(): bool
 	{
+		self::noteUndeclaredProxy();
 		$origin = $_SERVER['HTTP_ORIGIN'] ?? null;
 		if ($origin === null || $origin === '') {
 			return true;
 		}
-		return strcasecmp(rtrim((string)$origin, '/'), self::siteOrigin()) === 0;
+		$origin = rtrim((string)$origin, '/');
+		if (strcasecmp($origin, self::siteOrigin()) === 0) {
+			return true;
+		}
+		// HTTPS ended by a reverse proxy that is not declared in trusted_proxies: the web server sees http, the
+		// browser sends https://<this host>. A browser only sends that origin from the real site itself, so it is
+		// accepted for this comparison only; X-Forwarded-Proto stays ignored everywhere else (isHttps)
+		$host = self::validHost();
+		return $host !== null && strcasecmp($origin, 'https://' . $host) === 0;
+	}
+
+	/** Host header of the request when it is a plain host name or address, with an optional port; otherwise null. */
+	public static function validHost(): ?string
+	{
+		$host = $_SERVER['HTTP_HOST'] ?? null;
+		if (!is_string($host) || $host === '' || strlen($host) > 255) {
+			return null;
+		}
+		return preg_match('/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?$/D', $host) ? $host : null;
+	}
+
+	/** Tests only: set once the undeclared proxy has been reported by this process. */
+	public static bool $proxyNoted = false;
+
+	/**
+	 * X-Forwarded-Proto: https received from an address that is not in
+	 * trusted_proxies: written once to the event log (once per process, and
+	 * at most once a day when the cache of Providence is available), so that
+	 * the administrator can declare the proxy.
+	 */
+	private static function noteUndeclaredProxy(): void
+	{
+		$forwarded = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
+		if (self::$proxyNoted || !is_string($forwarded) || strtolower(trim(explode(',', $forwarded)[0])) !== 'https'
+			|| !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off' || self::fromTrustedProxy()) {
+			return;
+		}
+		self::$proxyNoted = true;
+		$cached = false;
+		if (class_exists('\CompositeCache')) {
+			try {
+				if (\CompositeCache::fetch('undeclared_proxy', 'labelstudio') !== false) {
+					return;
+				}
+				\CompositeCache::save('undeclared_proxy', time(), 'labelstudio', 86400);
+				$cached = true;
+			} catch (\Throwable $e) {
+				// cache unavailable: once per process
+			}
+		}
+		$peer = $_SERVER['REMOTE_ADDR'] ?? '';
+		EventLog::sys('proxy.undeclared', 'Undeclared reverse proxy detected: X-Forwarded-Proto https from an address missing from trusted_proxies', [
+			'remote_addr' => is_string($peer) ? mb_substr($peer, 0, 64) : null, 'daily' => $cached,
+		]);
 	}
 
 	/** Reads and decodes the JSON body. @return array<string, mixed>|null null if unreadable */

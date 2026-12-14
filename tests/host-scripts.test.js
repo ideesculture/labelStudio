@@ -144,6 +144,16 @@ describe('install.js (installation screen, fallback page)', () => {
     expect(FakeXHR.sent[1].headers['X-CSRF-Token']).toBe('tok2')
   })
 
+  it('declares every POST as JSON, the only type the API accepts (security plan 2.5)', () => {
+    installPage({ apiBase: API, csrfToken: 'tok1', target: 1 })
+    document.getElementById('labelstudio-recheck').click()
+    installPage({ apiBase: API, csrfToken: 'tok1', target: 1 }, '<button type="button" id="labelstudio-migrate">Installer</button>')
+    document.getElementById('labelstudio-migrate').click()
+    const posts = FakeXHR.sent.filter((x) => x.method === 'POST')
+    expect(posts.map((x) => x.url)).toEqual([API + '/EngineCheck', API + '/Migrate'])
+    for (const x of posts) expect(x.headers['Content-Type']).toBe('application/json')
+  })
+
   it('never sends a path of wkhtmltopdf: EngineCheck only (security plan 1.2)', () => {
     installPage({ apiBase: API, csrfToken: 'tok1', target: 1 }, '<input type="text" id="labelstudio-path" value="/tmp/evil/wkhtmltopdf">')
     document.getElementById('labelstudio-recheck').click()

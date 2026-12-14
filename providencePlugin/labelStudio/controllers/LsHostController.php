@@ -18,6 +18,7 @@ use LabelStudio\Access;
 use LabelStudio\ApiException;
 use LabelStudio\EventLog;
 use LabelStudio\Exposure;
+use LabelStudio\FieldCatalog;
 use LabelStudio\Http;
 use LabelStudio\I18n;
 use LabelStudio\Plugin;
@@ -120,6 +121,10 @@ class LsHostController extends ActionController
 			if (!empty($boot['rights']['configure'])) {
 				// direct exposure of the files (plan 1.5): last result, or a check when there is none
 				$boot['exposure'] = Exposure::state(true);
+				// fields that item-level access control makes unusable (related, parent, other tables…), with the reason
+				if ($schemaReady) {
+					$boot['aclRefusedFields'] = FieldCatalog::aclRefusedFields();
+				}
 			}
 			$this->view->setVar('boot', $boot);
 			$this->render('installation_html.php');
@@ -314,10 +319,10 @@ class LsHostController extends ActionController
 				$title = $schema['state'] === 'outdated' ? I18n::t('host.upgrade_title') : I18n::t('host.install_title');
 				$btn = $schema['state'] === 'outdated' ? I18n::t('host.upgrade_button') : I18n::t('host.install_button');
 				$items = '';
-				foreach ($schema['pending'] as $m) {
+				foreach ((array)($schema['pending'] ?? []) as $m) {
 					$items .= '<li>' . sprintf('%03d', (int)$m['version']) . ' ' . self::e((string)$m['name']) . '</li>';
 				}
-				foreach ($schema['missingTables'] as $t) {
+				foreach ((array)($schema['missingTables'] ?? []) as $t) {
 					$items .= '<li>' . self::e((string)$t) . '</li>';
 				}
 				$body .= '<h2 id="labelstudio-install">' . self::e($title) . '</h2><ul>' . $items . '</ul>'
@@ -325,8 +330,9 @@ class LsHostController extends ActionController
 			} else {
 				$body .= '<p id="labelstudio-not-installed">' . self::e(I18n::t('host.not_installed')) . '</p>';
 			}
-		} else {
-			$body .= '<p id="labelstudio-schema-ok">' . self::e(I18n::t('host.schema_ok', ['version' => (int)$schema['version']])) . '</p>';
+		} elseif ($rights['configure']) {
+			// the schema version is given to the configure right only (security plan 2.1)
+			$body .= '<p id="labelstudio-schema-ok">' . self::e(I18n::t('host.schema_ok', ['version' => (int)($schema['version'] ?? 0)])) . '</p>';
 		}
 		if ($rights['configure']) {
 			$body .= '<h2>' . self::e(I18n::t('host.engine')) . '</h2><p id="labelstudio-engine" data-state="' . self::e((string)$engine['state']) . '">'
@@ -343,7 +349,7 @@ class LsHostController extends ActionController
 		$conf = [
 			'apiBase' => (string)$boot['apiBase'],
 			'csrfToken' => (string)($boot['csrfToken'] ?? ''),
-			'target' => (int)$schema['latest'],
+			'target' => (int)($schema['latest'] ?? 0),
 		];
 		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<title>' . self::e(I18n::t('host.title')) . '</title>'

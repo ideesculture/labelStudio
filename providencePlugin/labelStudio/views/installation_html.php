@@ -28,6 +28,7 @@ $canConfigure = !empty($rights['configure']);
 $schemaState = (string)($schema['state'] ?? '');
 $engineState = (string)($engine['state'] ?? '');
 $exposure = is_array($boot['exposure'] ?? null) ? $boot['exposure'] : null;
+$aclRefused = is_array($boot['aclRefusedFields'] ?? null) ? $boot['aclRefusedFields'] : [];
 $sandbox = is_array($engine['sandbox'] ?? null) ? $engine['sandbox'] : null;
 $ignored = is_string($engine['ignoredSetting'] ?? null) ? $engine['ignoredSetting'] : '';
 $needsInstall = in_array($schemaState, ['absent', 'error', 'outdated'], true);
@@ -43,7 +44,9 @@ $js = [
 ?>
 <div class="sectionBox" id="labelstudio-installation">
 	<h1><?= $e($upgrade ? I18n::t('host.upgrade_title') : I18n::t('host.install_title')); ?></h1>
+<?php if ($canConfigure) { ?>
 	<p><?= $e(I18n::t('host.versions', ['plugin' => (string)($boot['pluginVersion'] ?? ''), 'schema' => (int)($schema['version'] ?? 0), 'latest' => (int)($schema['latest'] ?? 0)])); ?></p>
+<?php } ?>
 
 	<h2><?= $e(I18n::t('host.tables')); ?></h2>
 <?php if ($needsInstall) { ?>
@@ -63,7 +66,7 @@ $js = [
 <?php 	} ?>
 <?php } elseif ($schemaState === 'newer') { ?>
 	<p id="labelstudio-schema-newer"><?= $e(I18n::t('error.SCHEMA_NEWER')); ?></p>
-<?php } else { ?>
+<?php } elseif ($canConfigure) { ?>
 	<p id="labelstudio-schema-ok"><?= $e(I18n::t('host.schema_ok', ['version' => (int)($schema['version'] ?? 0)])); ?></p>
 <?php } ?>
 
@@ -115,6 +118,16 @@ $js = [
 	<pre id="labelstudio-exposure-curl"><?php foreach ($outside as $p) { echo $e("curl -s -o /dev/null -w '%{http_code}\n' --max-redirs 0 " . Http::siteOrigin() . $p) . "\n"; } ?></pre>
 <?php 	} ?>
 	<p><?= $button('labelstudio-recheck', I18n::t('host.recheck_button')); ?></p>
+<?php 	if ($aclRefused) { ?>
+
+	<h2><?= $e(I18n::t('host.acl_fields')); ?></h2>
+	<p id="labelstudio-acl-fields"><?= $e(I18n::t('host.acl_fields_intro')); ?></p>
+	<ul>
+<?php 		foreach ($aclRefused as $f) { ?>
+		<li><code><?= $e(($f['table'] ?? '') . ' · ' . ($f['key'] ?? '')); ?></code> <?= $e($f['label'] ?? ''); ?> : <?= $e($f['reason'] ?? ''); ?></li>
+<?php 		} ?>
+	</ul>
+<?php 	} ?>
 <?php } ?>
 
 	<p id="labelstudio-result" hidden></p>

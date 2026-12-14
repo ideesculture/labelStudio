@@ -165,9 +165,18 @@ class LsApiController extends ActionController
 				return;
 			}
 			if ($method === 'POST') {
+				// security plan 2.5: a body declared as JSON, checked before the CSRF token. The order matters: the
+				// core accepts a token once (caValidateCSRFToken records it as used), and a request refused here
+				// never spends it, so the client may send it again with the right type. Nothing is read or done.
+				if (!Http::isJsonContentType()) {
+					$this->fail('UNSUPPORTED_MEDIA_TYPE');
+					return;
+				}
 				$token = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-				// refused before any effect and before the body is read; no new token in the answer
-				if ($token === '' || !Http::originAllowed() || caValidateCSRFToken($this->request, $token) !== true) {
+				// refused before any effect and before the body is read; no new token in the answer. A request that
+				// the browser marks as coming from another site, or from another origin, is refused before the token
+				// is checked (and so spent)
+				if ($token === '' || Http::crossSiteFetch() || !Http::originAllowed() || caValidateCSRFToken($this->request, $token) !== true) {
 					$this->fail('CSRF_INVALID');
 					return;
 				}
@@ -303,15 +312,12 @@ class LsApiController extends ActionController
 		$rights = Access::rights($user);
 		$engine = Engine::state();
 		$settings = Settings::all();
+		$schema = Schema::state();
 		$data = [
-			'pluginVersion' => Plugin::VERSION,
-			'schema' => Schema::state(),
+			// security plan 2.1: versions, migrations and their warnings for the configure right only
+			'pluginVersion' => $rights['configure'] ? Plugin::VERSION : null,
+			'schema' => $rights['configure'] ? $schema : ['state' => (string)($schema['state'] ?? 'error')],
 			'engine' => Engine::publicView($engine, $rights['configure']),
-			'providence' => [
-				'version' => defined('__CollectiveAccess__') ? (string)__CollectiveAccess__ : '',
-				'schemaRevision' => defined('__CollectiveAccess_Schema_Rev__') ? (int)__CollectiveAccess_Schema_Rev__ : 0,
-				'php' => PHP_VERSION,
-			],
 			'user' => Access::userInfo($user),
 			'rights' => $rights,
 			'csrfToken' => caGenerateCSRFToken($request),
@@ -326,6 +332,11 @@ class LsApiController extends ActionController
 			],
 		];
 		if ($rights['configure']) {
+			$data['providence'] = [
+				'version' => defined('__CollectiveAccess__') ? (string)__CollectiveAccess__ : '',
+				'schemaRevision' => defined('__CollectiveAccess_Schema_Rev__') ? (int)__CollectiveAccess_Schema_Rev__ : 0,
+				'php' => PHP_VERSION,
+			];
 			// last known direct exposure of the files (plan 1.5): no request to the web server here
 			$data['exposure'] = Exposure::state(false);
 		}
@@ -368,7 +379,10 @@ class LsApiController extends ActionController
 			$this->fail('CONFLICT', I18n::t('error.CONFLICT_MIGRATE'));
 			return;
 		} catch (MigrationException $e) {
-			$this->fail('INTERNAL_ERROR', I18n::t('api.migrate.failed', ['detail' => $e->getMessage()]));
+			// security plan 2.4: the message of the database stays in the event log (migrate.error, written by
+			// Schema::migrate with the request identifier); the client gets a generic message and requestId
+			EventLog::err('api.migrate.failed', 'Migration of the tables failed', ['error' => $e->getMessage()]);
+			$this->fail('INTERNAL_ERROR', I18n::t('api.migrate.failed', ['requestId' => Plugin::requestId()]));
 			return;
 		}
 		$this->send(200, Http::ok($res));
@@ -945,6 +959,13 @@ class LsApiController extends ActionController
 		if ($row['status'] !== 'done' || $path === '' || !is_file($path) || ($row['expires_on'] !== null && (int)$row['expires_on'] < time())) {
 			throw new ApiException($row['status'] === 'done' || $row['status'] === 'expired' ? 'JOB_EXPIRED' : 'NOT_FOUND');
 		}
+		// security plan 2.2: the path read from the database is trusted only inside the temporary directory
+		$real = Plugin::safeTempFile($path);
+		if ($real === null) {
+			EventLog::err('job.file_refused', 'PDF file of a job outside the temporary directory', ['job' => (string)($row['job_key'] ?? $key)]);
+			throw new ApiException('NOT_FOUND', I18n::t('api.jobs.not_found'));
+		}
+		$size = (int)filesize($real);
 		$disposition = $this->getString('disposition') === 'inline' ? 'inline' : 'attachment';
 		$name = preg_replace('/[^A-Za-z0-9._-]/', '_', (string)$row['file_name']) ?: 'etiquettes.pdf';
 		$this->request->isDownload(true);
@@ -952,8 +973,18 @@ class LsApiController extends ActionController
 		$this->response->addHeader('Content-Type', 'application/pdf', true);
 		$this->response->addHeader('Content-Disposition', $disposition . '; filename="' . $name . '"', true);
 		$this->response->addHeader('Cache-Control', 'no-store', true);
+		$this->response->addHeader('Content-Length', (string)$size, true);
 		Http::applySecurityHeaders($this->response, Http::CSP_PDF);
-		$this->response->addContent((string)file_get_contents($path));
+		// sent in pieces, after the headers above (security plan 2.2): never read whole into memory
+		if (Http::streamFile($this->response, $real) === -1) {
+			// removed between the check and the opening (purge): nothing was sent, the error answer replaces the headers
+			foreach (['Content-Disposition', 'Content-Length'] as $h) {
+				if (method_exists($this->response, 'clearHeader')) {
+					$this->response->clearHeader($h);
+				}
+			}
+			throw new ApiException('JOB_EXPIRED');
+		}
 	}
 
 	private function doJobCancel(\ca_users $user): void

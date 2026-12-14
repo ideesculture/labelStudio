@@ -51,6 +51,18 @@ namespace LabelStudio {
 			return 1;
 		}
 
+		/** Message of the MigrationException thrown by migrate() (null: the migration succeeds). */
+		public static ?string $migrateError = null;
+
+		/** @return array<string, mixed> */
+		public static function migrate(int $target, ?int $userId): array
+		{
+			if (self::$migrateError !== null) {
+				throw new MigrationException(self::$migrateError);
+			}
+			return ['applied' => [], 'schema' => self::$state];
+		}
+
 		public static function db(): object
 		{
 			if (self::$db === null) {
@@ -58,6 +70,16 @@ namespace LabelStudio {
 			}
 			return self::$db;
 		}
+	}
+
+	/** Failure of a migration (lib/Schema.php). */
+	final class MigrationException extends \RuntimeException
+	{
+	}
+
+	/** Migration lock already taken (lib/Schema.php). */
+	final class LockException extends \RuntimeException
+	{
 	}
 
 	final class Jobs

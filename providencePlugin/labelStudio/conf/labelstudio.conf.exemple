@@ -57,3 +57,12 @@ enabled = 1
 #    Readings of records (Records, Selection, FieldPreview), per minute and
 #    per action (10 to 6000, default 120):
 # max_reads_per_minute = 120
+
+# 7. Reverse proxies whose X-Forwarded-Proto header is trusted (HTTPS ended
+#    before the web server). Without this line the header is ignored: the
+#    origin of the site is then read from HTTPS of the web server only; the
+#    interface keeps working behind such a proxy (the origin https://<host of
+#    the request> is accepted for the check of the POST requests) and the
+#    event log gets [proxy.undeclared] once. IP addresses or CIDR
+#    ranges (IPv4, IPv6), as seen by the web server in REMOTE_ADDR.
+# trusted_proxies = [127.0.0.1, 10.0.0.0/8]

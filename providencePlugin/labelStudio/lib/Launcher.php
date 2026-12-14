@@ -60,6 +60,34 @@ final class Launcher
 		return Engine::launchersAllowed();
 	}
 
+	/** Tests only: class standing for the Session of the core (null: \Session). */
+	public static ?string $sessionClass = null;
+
+	/**
+	 * Clears the menu cache that Providence keeps in the session
+	 * (AppNavigation, do_menu_bar_caching) when the entries of the plugin
+	 * change, so that "Install labelStudio" and "Label configuration" never
+	 * show up together. The variables of the core are written only when the
+	 * Session class and its getVar and setVar methods exist (plan P3): if the
+	 * core changes, the cache simply expires on its own (ten minutes). True
+	 * when the cache was cleared.
+	 */
+	public static function syncMenuCache(string $signature): bool
+	{
+		$session = self::$sessionClass ?? '\Session';
+		if (!class_exists($session) || !method_exists($session, 'getVar') || !method_exists($session, 'setVar')) {
+			return false;
+		}
+		if ((string)$session::getVar('labelstudio_menu_entries') === $signature) {
+			return false;
+		}
+		$session::setVar('labelstudio_menu_entries', $signature);
+		$session::setVar('ca_nav_menubar_cache_lasttime', 0);
+		$session::setVar('ca_nav_menubar_cache', null);
+		$session::setVar('ca_nav_menubar_link_cache', null);
+		return true;
+	}
+
 	/** Active tables (§ g.1), same rule as the API (FieldCatalog). */
 	public static function isActiveTable(string $table): bool
 	{

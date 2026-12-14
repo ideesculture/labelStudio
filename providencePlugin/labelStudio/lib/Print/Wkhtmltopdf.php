@@ -47,6 +47,12 @@ final class Wkhtmltopdf
 	/** Last characters of the error stream kept for the event log. */
 	public const STDERR_TAIL = 2000;
 
+	/** Longest line of the engine kept for the event log (logExcerpt). */
+	public const LOG_LINE_MAX = 200;
+
+	/** Longest message of an LSERR line kept for the event log (its code is always kept). */
+	public const LOG_LSERR_MAX = 120;
+
 	/** Open files limit wanted for the rendering process (soft limit, capped by the hard limit). */
 	public const NOFILE_TARGET = 65536;
 
@@ -299,7 +305,7 @@ final class Wkhtmltopdf
 		$r = self::run($limited, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
 		if ($limited !== $plain && !$r['cancelled'] && !$r['timedOut'] && $r['exitCode'] !== 0 && preg_match('/^prlimit: /m', $r['stderr'])) {
 			// prlimit itself refused to set the limits: run the program (still in its sandbox) with the limits as they are
-			EventLog::err('engine.limits_refused', 'prlimit refused the limits of the rendering process', ['stderr' => substr($r['stderr'], 0, 500)]);
+			EventLog::err('engine.limits_refused', 'prlimit refused the limits of the rendering process', ['stderr' => mb_substr(self::logExcerpt($r['stderr']), 0, 500)]);
 			$lastPage = 0;
 			$totalPages = 0;
 			$r = self::run($plain, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
@@ -309,7 +315,8 @@ final class Wkhtmltopdf
 		$out = [
 			'ok' => false, 'errorCode' => null, 'message' => null, 'renderCode' => null,
 			'pages' => 0, 'labels' => 0, 'exitCode' => $r['exitCode'], 'signal' => $r['signal'], 'durationMs' => $r['durationMs'],
-			'stderrTail' => substr($stderr, -self::STDERR_TAIL), 'pdf' => $pdf, 'bytes' => 0, 'pid' => $r['pid'],
+			// filtered (security plan 2.8): the tail goes to the event log
+			'stderrTail' => self::logExcerpt($stderr), 'pdf' => $pdf, 'bytes' => 0, 'pid' => $r['pid'],
 		];
 		if ($r['cancelled']) {
 			$out['errorCode'] = 'CANCELLED';
@@ -379,6 +386,53 @@ final class Wkhtmltopdf
 		$out['pages'] = $pdfPages;
 		$out['bytes'] = $size;
 		return $out;
+	}
+
+	/**
+	 * Part of the error stream of wkhtmltopdf that may go to the event log
+	 * (security plan 2.8). With --debug-javascript the console of the page
+	 * comes out there, and the page holds the values of the records: only the
+	 * lines of the rendering engine are kept as they are (LSOK:pages:labels,
+	 * LSCHECK:name:ok|ko, LSERR:CODE with its message cut to LOG_LSERR_MAX
+	 * characters); the other messages of the page script (source:line text)
+	 * are left out and counted; the messages of wkhtmltopdf itself (loading,
+	 * network errors, Qt) are kept, each cut to LOG_LINE_MAX characters. The
+	 * last $max characters of the result are returned.
+	 */
+	public static function logExcerpt(string $stderr, int $max = self::STDERR_TAIL): string
+	{
+		$out = [];
+		$left = 0;
+		foreach (preg_split('/\r\n|\r|\n/', $stderr) ?: [] as $line) {
+			$line = trim((string)preg_replace('/[\x00-\x1F\x7F]+/', ' ', $line));
+			if ($line === '' || preg_match('/^\[[\s=>]*\]/', $line)) {
+				// empty lines and progress bars
+				continue;
+			}
+			if (preg_match('/(LSOK:\d+:\d+|LSCHECK:[A-Za-z0-9_.-]{1,40}:(?:ok|ko))/', $line, $m)) {
+				// details of LSCHECK left out: only the name and the outcome
+				$out[] = $m[1];
+				continue;
+			}
+			if (preg_match('/LSERR:([A-Z0-9_]{1,40}):?(.*)$/', $line, $m)) {
+				$out[] = 'LSERR:' . $m[1] . ($m[2] !== '' ? ':' . mb_substr($m[2], 0, self::LOG_LSERR_MAX) : '');
+				continue;
+			}
+			if (preg_match('/LS[A-Z]{2,10}:/', $line) || preg_match('/^(?:Warning:\s*)?\S*:\d+\s/', $line)) {
+				// other lines of the page script (LSCASE, console messages, script errors): may hold record values
+				$left++;
+				continue;
+			}
+			$out[] = mb_substr($line, 0, self::LOG_LINE_MAX);
+		}
+		if ($left > 0) {
+			$out[] = '[' . $left . ' message(s) of the page script left out]';
+		}
+		$text = implode("\n", $out);
+		if (mb_strlen($text) > $max) {
+			$text = mb_substr($text, -$max);
+		}
+		return $text;
 	}
 
 	/** Number of /Type /Page objects of a PDF (wkhtmltopdf does not use object streams). */

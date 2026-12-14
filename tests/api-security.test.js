@@ -413,6 +413,23 @@ describe('too many requests (HTTP 429, RATE_LIMITED)', () => {
   })
 })
 
+describe('type of the body (security plan 2.5)', () => {
+  it('declares every POST as JSON, with or without a body; GET declares none', async () => {
+    const fetch = server(() => json({ ok: true, data: {} }))
+    await mod.api.post('Records', { table: 'ca_objects', ids: [1] })
+    await mod.api.post('EngineCheck')
+    await mod.api.post('Log', { event: 'client.error', data: {} })
+    await mod.api.get('Status')
+    const calls = fetch.mock.calls.map(([url, init]) => [actionOf(url), init.method, init.headers['Content-Type']])
+    expect(calls).toEqual([
+      ['Records', 'POST', 'application/json'],
+      ['EngineCheck', 'POST', 'application/json'],
+      ['Log', 'POST', 'application/json'],
+      ['Status', 'GET', undefined],
+    ])
+  })
+})
+
 describe('delay of the print jobs', () => {
   it('waits for Jobs and Job longer than the longest rendering of the server', async () => {
     mod.applyStatus({ settings: { pdfTimeoutSeconds: 1800 } })

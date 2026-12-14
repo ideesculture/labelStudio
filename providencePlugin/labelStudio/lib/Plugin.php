@@ -20,7 +20,7 @@ namespace LabelStudio;
 final class Plugin
 {
 	/** Plugin version (SemVer), distinct from the schema version. */
-	public const VERSION = '1.0.0-rc.17';
+	public const VERSION = '1.0.0-rc.18';
 
 	/** Minimum Providence version. */
 	public const MIN_PROVIDENCE = '2.0';
@@ -196,6 +196,25 @@ final class Plugin
 		}
 		self::protectDir($dir);
 		return $dir;
+	}
+
+	/**
+	 * Resolved path of a regular file inside the temporary directory of the
+	 * plugin, or null (security plan 2.2): a path read from the database (PDF
+	 * of a job) is never trusted as it is. Links are resolved by realpath
+	 * before the comparison, so a link pointing outside is refused.
+	 */
+	public static function safeTempFile(string $path): ?string
+	{
+		if ($path === '' || str_contains($path, "\0")) {
+			return null;
+		}
+		$base = realpath(self::tempDir());
+		$real = realpath($path);
+		if ($base === false || $real === false || !is_file($real)) {
+			return null;
+		}
+		return str_starts_with($real, rtrim($base, '/') . '/') ? $real : null;
 	}
 
 	/** Writes the refusal .htaccess and the empty index.html of a directory when they are missing. */

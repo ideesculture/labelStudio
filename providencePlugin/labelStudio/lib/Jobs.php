@@ -144,19 +144,103 @@ final class Jobs
 		return ($res && $res->nextRow()) ? (int)$res->get('c') + 1 : null;
 	}
 
-	/** Claims a job (§ i.8, 2): true if this process got it. */
+	/** Named lock (MySQL GET_LOCK) held while a job is claimed (claimLockName), and its longest wait in seconds. */
+	public const CLAIM_LOCK = 'labelstudio_claim';
+
+	/**
+	 * Name of the claim lock, followed by the name of the database: the named
+	 * locks of MySQL are shared by every database of the server, and several
+	 * Providence instances may use the same server. A name too long for
+	 * GET_LOCK (64 characters) is replaced by the start of its SHA-1.
+	 */
+	public static function claimLockName(?string $database = null): string
+	{
+		$database ??= defined('__CA_DB_DATABASE__') ? (string)__CA_DB_DATABASE__ : '';
+		if ($database === '') {
+			return self::CLAIM_LOCK;
+		}
+		$suffix = (strlen($database) <= 46 && preg_match('/^[A-Za-z0-9_$-]+$/D', $database)) ? $database : substr(sha1($database), 0, 16);
+		return self::CLAIM_LOCK . '_' . $suffix;
+	}
+	public const CLAIM_LOCK_WAIT = 5;
+
+	/**
+	 * Claims a job (§ i.8, 2): true if this process got it.
+	 *
+	 * Counting the running jobs and taking one must not be split (plan P3):
+	 * two processes could both see a free place and exceed maxConcurrentJobs.
+	 * Both are done under a named lock of MySQL (GET_LOCK, already used by the
+	 * migrations; every Providence database is MySQL or MariaDB). If named
+	 * locks cannot be used, a single conditional UPDATE takes the job only
+	 * while the count of running jobs is below the limit. A lock held
+	 * elsewhere for more than CLAIM_LOCK_WAIT seconds: false, the job stays
+	 * queued for the next worker.
+	 */
 	public static function claim(int $jobId): bool
 	{
-		if (self::runningCount() >= (int)Settings::get('maxConcurrentJobs')) {
+		$db = self::db();
+		$max = (int)Settings::get('maxConcurrentJobs');
+		$now = time();
+		$locked = self::claimLock($db);
+		if ($locked === false) {
 			return false;
 		}
-		$db = self::db();
-		$db->query(
-			"UPDATE labelstudio_jobs SET status = 'running', phase = 'data', worker_pid = ?, started_on = ?, heartbeat_on = ? WHERE job_id = ? AND status = 'queued'",
-			[getmypid(), time(), time(), $jobId]
-		);
+		try {
+			if ($locked === true) {
+				if (self::runningCount() >= $max) {
+					return false;
+				}
+				$db->query(
+					"UPDATE labelstudio_jobs SET status = 'running', phase = 'data', worker_pid = ?, started_on = ?, heartbeat_on = ? WHERE job_id = ? AND status = 'queued'",
+					[getmypid(), $now, $now, $jobId]
+				);
+			} else {
+				// derived table: MySQL refuses a subquery on the table being updated, not on a derived table
+				$db->query(
+					"UPDATE labelstudio_jobs SET status = 'running', phase = 'data', worker_pid = ?, started_on = ?, heartbeat_on = ?
+					 WHERE job_id = ? AND status = 'queued'
+					 AND (SELECT r.c FROM (SELECT COUNT(*) AS c FROM labelstudio_jobs WHERE status = 'running') AS r) < ?",
+					[getmypid(), $now, $now, $jobId, $max]
+				);
+			}
+		} finally {
+			if ($locked === true) {
+				self::claimUnlock($db);
+			}
+		}
 		$res = $db->query('SELECT worker_pid, status FROM labelstudio_jobs WHERE job_id = ?', [$jobId]);
 		return $res && $res->nextRow() && (string)$res->get('status') === 'running' && (int)$res->get('worker_pid') === getmypid();
+	}
+
+	/**
+	 * Takes the named lock of the claims. True: taken; false: held by another
+	 * process beyond CLAIM_LOCK_WAIT; null: named locks unavailable (query
+	 * refused or GET_LOCK error), the conditional UPDATE is used instead.
+	 */
+	private static function claimLock(object $db): ?bool
+	{
+		try {
+			$res = $db->query('SELECT GET_LOCK(?, ?) AS l', [self::claimLockName(), self::CLAIM_LOCK_WAIT]);
+		} catch (\Throwable $e) {
+			return null;
+		}
+		if (!$res || !$res->nextRow()) {
+			return null;
+		}
+		$value = $res->get('l');
+		if ($value === null || $value === '') {
+			return null;
+		}
+		return (int)$value === 1;
+	}
+
+	private static function claimUnlock(object $db): void
+	{
+		try {
+			$db->query('SELECT RELEASE_LOCK(?) AS l', [self::claimLockName()]);
+		} catch (\Throwable $e) {
+			// released anyway when the connection closes
+		}
 	}
 
 	/**
@@ -382,7 +466,7 @@ final class Jobs
 		]);
 		$data = ['job' => $row['job_key'], 'error_code' => $code, 'error' => $message, 'labels_done' => (int)($row['labels_done'] ?? 0), 'engine_version' => $engineVersion];
 		if ($stderr) {
-			$data['stderr'] = substr($stderr, -Wkhtmltopdf::STDERR_TAIL);
+			$data['stderr'] = mb_substr($stderr, -Wkhtmltopdf::STDERR_TAIL);
 		}
 		EventLog::err('print.server.error', 'PDF job failed (' . $code . ')', $data);
 	}
@@ -449,8 +533,8 @@ final class Jobs
 		$res = $db->query("SELECT job_id, file_path FROM labelstudio_jobs WHERE status = 'done' AND expires_on IS NOT NULL AND expires_on < ?", [$now]);
 		while ($res && $res->nextRow()) {
 			$path = (string)$res->get('file_path');
-			if ($path !== '' && strncmp($path, Plugin::tempDir() . '/', strlen(Plugin::tempDir()) + 1) === 0) {
-				@unlink($path);
+			if (($real = Plugin::safeTempFile($path)) !== null) {
+				@unlink($real);
 			}
 			self::update((int)$res->get('job_id'), ['status' => 'expired']);
 		}
@@ -462,8 +546,7 @@ final class Jobs
 		while ($res && $res->nextRow()) {
 			$row = $res->getRow();
 			$pid = (int)$row['engine_pid'];
-			if ($pid > 0 && function_exists('posix_kill') && is_file('/proc/' . $pid . '/cmdline')
-				&& str_contains((string)file_get_contents('/proc/' . $pid . '/cmdline'), 'wkhtmltopdf')) {
+			if (self::mayKillEngine($pid)) {
 				@posix_kill($pid, 9);
 			}
 			$request = json_decode((string)$row['request'], true);
@@ -478,6 +561,36 @@ final class Jobs
 				'request' => json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
 			]);
 		}
+	}
+
+	/** Tests only: another root than /proc for mayKillEngine(). */
+	public static ?string $procRoot = null;
+
+	/**
+	 * May housekeeping send SIGKILL to this process identifier, read from the
+	 * database? Only when it is a wkhtmltopdf process (its command line) that
+	 * belongs to the user of this PHP process (plan P3): real or effective
+	 * user of /proc/<pid>/status, or owner of /proc/<pid> when the status
+	 * cannot be read. An identifier reused by another program or another
+	 * account is never killed. False without the POSIX extension or /proc.
+	 */
+	public static function mayKillEngine(int $pid): bool
+	{
+		if ($pid <= 1 || !function_exists('posix_kill') || !function_exists('posix_geteuid')) {
+			return false;
+		}
+		$dir = (self::$procRoot ?? '/proc') . '/' . $pid;
+		$cmdline = is_file($dir . '/cmdline') ? @file_get_contents($dir . '/cmdline') : false;
+		if (!is_string($cmdline) || !str_contains($cmdline, 'wkhtmltopdf')) {
+			return false;
+		}
+		$me = posix_geteuid();
+		$status = is_file($dir . '/status') ? @file_get_contents($dir . '/status') : false;
+		if (is_string($status) && preg_match('/^Uid:\s+(\d+)\s+(\d+)/m', $status, $m)) {
+			return (int)$m[1] === $me || (int)$m[2] === $me;
+		}
+		$owner = @fileowner($dir);
+		return $owner !== false && $owner === $me;
 	}
 
 	/**

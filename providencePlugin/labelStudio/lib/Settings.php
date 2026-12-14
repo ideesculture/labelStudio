@@ -56,7 +56,33 @@ final class Settings
 	];
 
 	/**
-	 * Former setting of the path of wkhtmltopdf (up to 1.0.0-rc.17), stored in
+	 * Bounds of jobMemoryLimit, in megabytes (security plan 2.3). The address
+	 * space of the rendering process is 4 times this value, at least 4 GB
+	 * (Wkhtmltopdf::limits): 2G gives 8 GB at most.
+	 */
+	public const MEMORY_MIN_MB = 128;
+	public const MEMORY_MAX_MB = 2048;
+
+	/**
+	 * Closed pattern of dateFormat (security plan 2.3): the tokens dd, MM,
+	 * yyyy and yy, separated by / . - or a space, 30 characters at most. The
+	 * interface formats the date of the preview the same way
+	 * (src/lib/fields.js formatDate). A value of the table outside the pattern
+	 * is ignored by all(): the default applies.
+	 */
+	public const DATE_FORMAT_PATTERN = '#^(?:dd|MM|yyyy|yy|[/. -]){1,30}$#D';
+
+	/** Megabytes of a jobMemoryLimit value (digits and M or G), or null. */
+	public static function memoryMegabytes(mixed $value): ?int
+	{
+		if (!is_string($value) || !preg_match('/^([0-9]{1,5})([MG])$/D', $value, $m)) {
+			return null;
+		}
+		return (int)$m[1] * ($m[2] === 'G' ? 1024 : 1);
+	}
+
+	/**
+	 * Former setting of the path of wkhtmltopdf (up to 1.0.0-rc.18), stored in
 	 * the table by the installation screen. No longer read nor written: the
 	 * path comes from conf/labelstudio.conf or external_applications.conf
 	 * only (security plan 1.2). A value still in the table is only reported.
@@ -180,11 +206,13 @@ final class Settings
 			case 'assetsMode':
 				return in_array($value, ['controller', 'direct'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'controller', 'b' => 'direct']));
 			case 'jobMemoryLimit':
-				return (is_string($value) && preg_match('/^[0-9]+[MG]$/', $value)) ? [] : $err(I18n::t('settings.memory_limit'));
+				$mb = self::memoryMegabytes($value);
+				return ($mb !== null && $mb >= self::MEMORY_MIN_MB && $mb <= self::MEMORY_MAX_MB) ? [] : $err(I18n::t('settings.memory_limit'));
 			case 'allowCrossTableTemplates':
 				return is_bool($value) ? [] : $err(I18n::t('settings.boolean'));
 			case 'dateFormat':
-				return (is_string($value) && $value !== '' && strlen($value) <= 50) ? [] : $err(I18n::t('settings.date_format'));
+				return (is_string($value) && strlen($value) <= 30 && preg_match(self::DATE_FORMAT_PATTERN, $value) && preg_match('/dd|MM|yy/', $value))
+					? [] : $err(I18n::t('settings.date_format'));
 		}
 		return [];
 	}
