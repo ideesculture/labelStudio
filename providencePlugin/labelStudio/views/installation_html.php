@@ -12,10 +12,13 @@
  *
  * Installation screen, rendered inside the classic Providence page (menu,
  * header, footer): plugin tables and PDF engine. The buttons call the
- * plugin API (Migrate, SettingsSave, EngineCheck).
+ * plugin API (Migrate, SettingsSave, EngineCheck) through host/install.js,
+ * whose settings sit in a JSON data element: no inline script or style.
  */
 
+use LabelStudio\Http;
 use LabelStudio\I18n;
+use LabelStudio\Plugin;
 
 $boot = (array)$this->getVar('boot');
 $schema = (array)($boot['schema'] ?? []);
@@ -82,53 +85,9 @@ $js = [
 	<p><?= $button('labelstudio-recheck', I18n::t('host.recheck_button')); ?></p>
 <?php } ?>
 
-	<p id="labelstudio-result" style="display:none"></p>
+	<p id="labelstudio-result" hidden></p>
 </div>
 <div class="editorBottomPadding"><!-- empty --></div>
 
-<script type="text/javascript">
-(function () {
-	var B = <?= json_encode($js, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES); ?>;
-	var busy = false;
-	function show(text) {
-		var r = document.getElementById('labelstudio-result');
-		r.textContent = text;
-		r.style.display = '';
-	}
-	// POST to the plugin API; calls done() on success, shows the server message otherwise
-	function post(action, body, done) {
-		var x = new XMLHttpRequest();
-		x.open('POST', B.apiBase + '/' + action);
-		x.setRequestHeader('Content-Type', 'application/json');
-		x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-		x.setRequestHeader('X-CSRF-Token', B.csrfToken);
-		x.onload = function () {
-			var data = null;
-			try { data = JSON.parse(x.responseText); } catch (err) { data = null; }
-			if (x.status >= 200 && x.status < 300 && data && data.ok !== false) { done(); return; }
-			busy = false;
-			show((data && data.error && data.error.message) ? data.error.message : ('HTTP ' + x.status));
-		};
-		x.onerror = function () { busy = false; show('HTTP 0'); };
-		x.send(JSON.stringify(body));
-	}
-	function reload() { window.location.reload(); }
-	function bind(id, handler) {
-		var el = document.getElementById(id);
-		if (!el) { return; }
-		el.addEventListener('click', function (ev) {
-			ev.preventDefault();
-			if (busy) { return; }
-			busy = true;
-			handler();
-		});
-	}
-	bind('labelstudio-migrate', function () { post('Migrate', { target: B.target }, reload); });
-	bind('labelstudio-recheck', function () {
-		var p = document.getElementById('labelstudio-path');
-		var path = p ? p.value.trim() : '';
-		var check = function () { post('EngineCheck', {}, reload); };
-		if (path !== '') { post('SettingsSave', { wkhtmltopdfPath: path }, check); } else { check(); }
-	});
-}());
-</script>
+<?= Http::jsonScript('labelstudio-install-conf', $js); ?>
+<script src="<?= $e(Plugin::hostAsset('install.js')); ?>"></script>

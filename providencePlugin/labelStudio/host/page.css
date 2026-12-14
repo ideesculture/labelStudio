@@ -1,0 +1,5 @@
+/* Message and fallback pages of the host page (LsHostController): no inline style. */
+body.labelstudio-page {
+	font-family: sans-serif;
+	margin: 2em;
+}

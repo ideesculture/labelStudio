@@ -36,12 +36,31 @@ class LsHostController extends ActionController
 {
 	private const ROUTES = ['imprimer', 'editeur', 'configuration', 'installation'];
 
+	/** Id of the JSON element of the start-up data (src/lib/hostBoot.js, BOOT_ELEMENT_ID). */
+	private const BOOT_ELEMENT_ID = 'labelstudio-boot';
+
 	public function Index(): void
 	{
 		$this->request->isDownload(true);
 		$this->response->addHeader('Content-Type', 'text/html; charset=utf-8', true);
 		if (!Plugin::isEnabled()) {
 			$this->page(404, $this->simplePage(I18n::t('error.PLUGIN_DISABLED')));
+			return;
+		}
+		// parameters read without the getParameter() of the core (die() on a wrong type, see Http::param):
+		// a value of the wrong type or length gives the message page of the plugin, except the return address:
+		// an invalid one is taken as missing (Referer, then the default), the application still opens
+		$p = [];
+		foreach (['route' => 50, 'ctx' => 50, 'sel' => 50, 'table' => 100, 'find_type' => 100, 'return' => Http::PARAM_MAX] as $name => $max) {
+			$p[$name] = Http::param($this->request, $name, $max);
+		}
+		foreach (['embed', 'id', 'set_id'] as $name) {
+			$p[$name] = Http::intParam($this->request, $name);
+		}
+		$p['return'] ??= '';
+		// strings: null when invalid; whole numbers: false when invalid (null when missing)
+		if (in_array(null, array_intersect_key($p, array_flip(['route', 'ctx', 'sel', 'table', 'find_type'])), true) || in_array(false, $p, true)) {
+			$this->page(400, $this->simplePage(I18n::t('error.BAD_REQUEST')));
 			return;
 		}
 		$user = $this->request->user ?? null;
@@ -51,16 +70,16 @@ class LsHostController extends ActionController
 			$this->page(503, $this->simplePage(I18n::t('host.unavailable')));
 			return;
 		}
-		$route = (string)$this->request->getParameter('route', pString);
+		$route = (string)$p['route'];
 		if (!in_array($route, self::ROUTES, true)) {
 			$route = 'imprimer';
 		}
 		if ($engine['state'] !== 'ok') {
 			$route = 'installation';
 		}
-		$ctx = (string)$this->request->getParameter('ctx', pString);
-		$sel = (string)$this->request->getParameter('sel', pString);
-		$table = (string)$this->request->getParameter('table', pString);
+		$ctx = (string)$p['ctx'];
+		$sel = (string)$p['sel'];
+		$table = (string)$p['table'];
 		$boot = LsApiController::statusData($this->request, $user);
 		$boot += [
 			'apiBase' => Plugin::apiBase(),
@@ -68,15 +87,15 @@ class LsHostController extends ActionController
 			'printBase' => Plugin::assetsBase('print'),
 			'fontsBase' => Plugin::assetsBase('fonts'),
 			'caUrlRoot' => Plugin::urlRoot(),
-			'embed' => ((int)$this->request->getParameter('embed', pInteger)) === 1,
-			'returnUrl' => Http::safeReturnPath((string)$this->request->getParameter('return', pString)) ?? self::refererPath(),
+			'embed' => $p['embed'] === 1,
+			'returnUrl' => Http::safeReturnPath((string)$p['return']) ?? self::refererPath(),
 			'context' => [
 				'sel' => preg_match('/^[0-9a-f]{32}$/', $sel) ? $sel : null,
 				'ctx' => in_array($ctx, ['record', 'set', 'find', 'none'], true) ? $ctx : 'none',
 				'table' => in_array($table, Plugin::TABLES, true) ? $table : null,
-				'id' => ($id = (int)$this->request->getParameter('id', pInteger)) > 0 ? $id : null,
-				'setId' => ($sid = (int)$this->request->getParameter('set_id', pInteger)) > 0 ? $sid : null,
-				'findType' => ($ft = (string)$this->request->getParameter('find_type', pString)) !== '' && preg_match('/^[a-z_]{1,50}$/', $ft) ? $ft : null,
+				'id' => ($p['id'] ?? 0) > 0 ? $p['id'] : null,
+				'setId' => ($p['set_id'] ?? 0) > 0 ? $p['set_id'] : null,
+				'findType' => ($ft = (string)$p['find_type']) !== '' && preg_match('/^[a-z_]{1,50}$/', $ft) ? $ft : null,
 			],
 			'route' => $route,
 			// UI language of the interface (Providence locale of the user)
@@ -90,6 +109,10 @@ class LsHostController extends ActionController
 		if (!$boot['embed'] && ($route === 'installation' || !$schemaReady)) {
 			$this->request->isDownload(false);
 			$this->response->addHeader('Cache-Control', 'no-store', true);
+			// page of Providence (menu, header, its own inline scripts): the policy of the core is kept, completed
+			$headers = $this->response->getHeaders();
+			$core = is_array($headers['Content-Security-Policy'] ?? null) ? end($headers['Content-Security-Policy']) : null;
+			Http::applySecurityHeaders($this->response, Http::extendCorePolicy(is_string($core) ? $core : null), false);
 			if (class_exists('\MetaTagManager')) {
 				\MetaTagManager::setWindowTitle(I18n::t('host.install_title'));
 			}
@@ -119,8 +142,10 @@ class LsHostController extends ActionController
 			$this->page(403, $this->simplePage(I18n::t('error.FORBIDDEN')));
 			return;
 		}
-		$token = (string)($_POST['csrfToken'] ?? '');
-		if ($token === '' || !Http::originAllowed() || !caValidateCSRFToken($this->request, $token)) {
+		// form fields read without the getParameter() of the core (see Http::param)
+		$form = fn (string $name, int $max): ?string => Http::param($this->request, $name, $max, ['POST']);
+		$token = (string)$form('csrfToken', 200);
+		if ($token === '' || !Http::originAllowed() || caValidateCSRFToken($this->request, $token) !== true) {
 			$this->page(403, $this->simplePage(I18n::t('error.CSRF_INVALID')));
 			return;
 		}
@@ -128,8 +153,8 @@ class LsHostController extends ActionController
 			$this->page(503, $this->simplePage(I18n::t('host.unavailable')));
 			return;
 		}
-		$embed = ((string)($_POST['embed'] ?? '0')) === '1' ? 1 : 0;
-		$return = Http::safeReturnPath(is_string($_POST['return'] ?? null) ? $_POST['return'] : null);
+		$embed = $form('embed', 10) === '1' ? 1 : 0;
+		$return = Http::safeReturnPath($form('return', Http::PARAM_MAX));
 		$params = ['embed' => $embed];
 		if ($return !== null) {
 			$params['return'] = $return;
@@ -140,8 +165,8 @@ class LsHostController extends ActionController
 			$this->redirect303($params + ['route' => 'installation']);
 			return;
 		}
-		$table = is_string($_POST['table'] ?? null) ? $_POST['table'] : '';
-		$raw = is_string($_POST['ids'] ?? null) ? trim($_POST['ids']) : '';
+		$table = (string)$form('table', 100);
+		$raw = trim((string)$form('ids', 1000000));
 		if ($raw === '' || !preg_match('/^[0-9]+(,[0-9]+)*$/', $raw)) {
 			$this->page(400, $this->simplePage(I18n::t('error.BAD_REQUEST')));
 			return;
@@ -166,6 +191,8 @@ class LsHostController extends ActionController
 		$this->response->setHTTPResponseCode(303, Http::reason(303));
 		$this->response->addHeader('Location', $url, true);
 		$this->response->addHeader('Cache-Control', 'no-store', true);
+		// no Cross-Origin-Opener-Policy: the redirection leads to the page opened by the launcher (see page())
+		Http::applySecurityHeaders($this->response, Http::CSP_DATA, false);
 	}
 
 	public function __call($method, $args)
@@ -198,11 +225,18 @@ class LsHostController extends ActionController
 		return Http::safeReturnPath((string)$parts['path'] . (isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : ''));
 	}
 
+	/**
+	 * HTML page of the plugin, under its strict policy (plan 1.4). Without
+	 * Cross-Origin-Opener-Policy: the launcher opens these pages in a tab with
+	 * rel="opener", from Providence pages that send no such policy; same-origin
+	 * would cut the link to the opener (closeApp could no longer close the tab).
+	 */
 	private function page(int $status, string $html): void
 	{
 		$this->response->setHTTPResponseCode($status, Http::reason($status));
 		$this->response->addHeader('Content-Type', 'text/html; charset=utf-8', true);
 		$this->response->addHeader('Cache-Control', 'no-store', true);
+		Http::applySecurityHeaders($this->response, Http::CSP_PAGE, false);
 		$this->response->addContent($html);
 	}
 
@@ -217,16 +251,11 @@ class LsHostController extends ActionController
 		return I18n::locale() === 'fr_FR' ? 'fr' : 'en';
 	}
 
-	/** JSON for <script>: no value can close the tag. */
-	private static function scriptJson(array $data): string
-	{
-		return (string)json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-	}
-
 	private function simplePage(string $message): string
 	{
 		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-			. '<title>' . self::e(I18n::t('host.title')) . '</title></head><body style="font-family:sans-serif;margin:2em">'
+			. '<title>' . self::e(I18n::t('host.title')) . '</title>'
+			. '<link rel="stylesheet" href="' . self::e(Plugin::hostAsset('page.css')) . '"></head><body class="labelstudio-page">'
 			. '<p id="labelstudio-message">' . self::e($message) . '</p></body></html>';
 	}
 
@@ -254,10 +283,12 @@ class LsHostController extends ActionController
 		$head .= '<link rel="stylesheet" href="' . self::e($print . '/print.css') . '">' . "\n";
 		$head .= '<script src="' . self::e($print . '/qrcode.js') . '"></script>' . "\n";
 		$head .= '<script src="' . self::e($print . '/render.js') . '"></script>' . "\n";
+		// start-up data: single JSON data element, before any script (src/lib/hostBoot.js); meta charset stays
+		// first, within the first 1,024 bytes of the page
 		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8">'
+			. Http::jsonScript(self::BOOT_ELEMENT_ID, $boot) . "\n"
 			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<title>' . self::e(I18n::t('host.title')) . '</title>' . "\n" . $head
-			. '<script>window.LABELSTUDIO_BOOT = ' . self::scriptJson($boot) . ';</script>' . "\n"
 			. '<script type="module" src="' . self::e($assets . '/' . $name((string)$entry['file'])) . '"></script>' . "\n"
 			. '</head><body><div id="app"></div></body></html>';
 	}
@@ -285,8 +316,7 @@ class LsHostController extends ActionController
 					$items .= '<li>' . self::e((string)$t) . '</li>';
 				}
 				$body .= '<h2 id="labelstudio-install">' . self::e($title) . '</h2><ul>' . $items . '</ul>'
-					. '<button type="button" id="labelstudio-migrate" data-target="' . (int)$schema['latest'] . '">' . self::e($btn) . '</button>'
-					. '<pre id="labelstudio-result"></pre>';
+					. '<button type="button" id="labelstudio-migrate">' . self::e($btn) . '</button>';
 			} else {
 				$body .= '<p id="labelstudio-not-installed">' . self::e(I18n::t('host.not_installed')) . '</p>';
 			}
@@ -302,28 +332,19 @@ class LsHostController extends ActionController
 			}
 			$body .= '<button type="button" id="labelstudio-recheck">' . self::e(I18n::t('host.recheck_button')) . '</button>';
 		}
-		$script = <<<'JS'
-(function () {
-  var B = window.LABELSTUDIO_BOOT;
-  function post(action, body) {
-    var x = new XMLHttpRequest();
-    x.open('POST', B.apiBase + '/' + action);
-    x.setRequestHeader('Content-Type', 'application/json');
-    x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-    x.setRequestHeader('X-CSRF-Token', B.csrfToken);
-    x.onload = function () { var r = document.getElementById('labelstudio-result'); if (r) { r.textContent = x.responseText; } setTimeout(function () { location.reload(); }, 800); };
-    x.send(JSON.stringify(body));
-  }
-  var m = document.getElementById('labelstudio-migrate');
-  if (m) { m.onclick = function () { m.disabled = true; post('Migrate', { target: parseInt(m.getAttribute('data-target'), 10) }); }; }
-  var c = document.getElementById('labelstudio-recheck');
-  if (c) { c.onclick = function () { c.disabled = true; post('EngineCheck', {}); }; }
-}());
-JS;
+		// outcome of the buttons (installation and new check alike): every failure is shown there
+		$body .= '<pre id="labelstudio-result" hidden></pre>';
+		// buttons: host/install.js, as on the installation screen (renewed CSRF token, no inline script)
+		$conf = [
+			'apiBase' => (string)$boot['apiBase'],
+			'csrfToken' => (string)($boot['csrfToken'] ?? ''),
+			'target' => (int)$schema['latest'],
+		];
 		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<title>' . self::e(I18n::t('host.title')) . '</title>'
-			. '<script>window.LABELSTUDIO_BOOT = ' . self::scriptJson($boot) . ';</script>'
-			. '</head><body style="font-family:sans-serif;margin:2em">' . $body
-			. '<script>' . $script . '</script></body></html>';
+			. '<link rel="stylesheet" href="' . self::e(Plugin::hostAsset('page.css')) . '">'
+			. '</head><body class="labelstudio-page">' . $body
+			. Http::jsonScript('labelstudio-install-conf', $conf)
+			. '<script src="' . self::e(Plugin::hostAsset('install.js')) . '"></script></body></html>';
 	}
 }

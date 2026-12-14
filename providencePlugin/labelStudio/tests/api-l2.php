@@ -24,8 +24,14 @@
  * The default identifiers are those of the preparation of 09/12/2026.
  * The script modifies the instance: EXEMPLE templates, field configuration
  * (restored at the end), settings (restored), selections and PDF jobs.
+ *
+ * Security plan (lot A): CSRF token renewed by every answer to a POST (the
+ * client takes it, as the interface does), consecutive POST requests,
+ * replayed token, security headers by type of answer.
  */
 declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/lib/Autoload.php';
 
 $base = rtrim($argv[1] ?? 'http://127.0.0.1:8742', '/');
 $password = trim((string)@file_get_contents($argv[2] ?? ''));
@@ -59,6 +65,8 @@ final class Client
 	public ?string $token = null;
 	public int $status = 0;
 	public string $raw = '';
+	/** @var array<string, list<string>> headers of the last answer, names in lower case, every value kept */
+	public array $headers = [];
 
 	public function __construct(private string $base, public string $user, string $password)
 	{
@@ -83,7 +91,19 @@ final class Client
 		curl_setopt_array($ch, [
 			CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $this->jar, CURLOPT_COOKIEFILE => $this->jar,
 			CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 120,
+			CURLOPT_HEADERFUNCTION => function ($ch, string $line): int {
+				if (str_starts_with($line, 'HTTP/')) {
+					// status line: headers of an interim answer (100 Continue) forgotten
+					$this->headers = [];
+				}
+				$parts = explode(':', $line, 2);
+				if (count($parts) === 2) {
+					$this->headers[strtolower(trim($parts[0]))][] = trim($parts[1]);
+				}
+				return strlen($line);
+			},
 		]);
+		$this->headers = [];
 		if ($body !== null) {
 			curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
 		}
@@ -100,14 +120,38 @@ final class Client
 	}
 
 	/** @return array<string, mixed> */
-	public function post(string $action, mixed $body, bool $withToken = true): array
+	public function post(string $action, mixed $body, bool $withToken = true, ?string $token = null): array
 	{
 		$h = ['X-Requested-With: XMLHttpRequest', 'Content-Type: application/json'];
-		if ($withToken && $this->token) {
-			$h[] = 'X-CSRF-Token: ' . $this->token;
+		$token ??= $withToken ? $this->token : null;
+		if ($token) {
+			$h[] = 'X-CSRF-Token: ' . $token;
 		}
 		$this->http('POST', '/index.php/labelStudio/LsApi/' . $action, is_string($body) ? $body : json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $h);
+		// new token of the answer (plan 1.1), as the interface does
+		if (($t = $this->header('X-CSRF-Token')) !== null && $t !== '') {
+			$this->token = $t;
+		}
 		return (array)json_decode($this->raw, true);
+	}
+
+	/**
+	 * Header of the last answer: null when missing, its value when sent once,
+	 * a value that matches no expectation when sent several times.
+	 */
+	public function header(string $name): ?string
+	{
+		$values = $this->headers[strtolower($name)] ?? [];
+		if (count($values) > 1) {
+			return 'DUPLICATE: ' . implode(' | ', $values);
+		}
+		return $values[0] ?? null;
+	}
+
+	/** Any request; returns the body of the answer. @param list<string> $headers */
+	public function request(string $method, string $path, ?string $body = null, array $headers = []): string
+	{
+		return $this->http($method, $path, $body, $headers);
 	}
 
 	public function page(string $path): string
@@ -126,6 +170,94 @@ foreach (['admin', 'lsutilisateur', 'lsimprimeur', 'lsediteur', 'lsgestionnaire'
 	check("login $u", $c[$u]->token !== null);
 }
 $code = static fn (array $r): ?string => $r['error']['code'] ?? null;
+
+// ------------------------------------------------------------------ CSRF token renewed (security plan 1.1)
+$cl = $c['lsimprimeur'];
+$t0 = (string)$cl->token;
+$r = $cl->post('Selection', ['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]);
+$t1 = (string)$cl->header('X-CSRF-Token');
+check('CSRF: POST success carries a new token (header and meta.csrfToken)', $cl->status === 200 && $t1 !== '' && $t1 !== $t0 && ($r['meta']['csrfToken'] ?? null) === $t1, $cl->raw);
+$cl->post('Selection', ['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o002']]);
+check('CSRF: two consecutive POST requests, the second with the new token', $cl->status === 200 && $cl->token !== $t1, $cl->raw);
+$r = $cl->post('Selection', ['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']], true, $t0);
+if ($cl->status === 200) {
+	echo "info  CSRF: replayed token accepted: this Providence accepts a token more than once (core before 2025-08)\n";
+} else {
+	check('CSRF: replayed token refused, 403 CSRF_INVALID without a new token', $cl->status === 403 && $code($r) === 'CSRF_INVALID' && $cl->header('X-CSRF-Token') === null && !isset($r['meta']));
+}
+$before = (string)$cl->token;
+$r = $cl->post('Records', ['table' => 'ca_objects', 'ids' => range(1, 1001)]);
+check('CSRF: error after validation (413) carries a new token', $cl->status === 413 && $cl->token !== $before && ($r['meta']['csrfToken'] ?? null) === $cl->token);
+$cl->post('Selection', ['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]);
+check('CSRF: POST after an error, with its token: 200', $cl->status === 200);
+$cl->post('Selection', 'pas du JSON');
+check('CSRF: unreadable body (400) carries a new token', $cl->status === 400 && $cl->header('X-CSRF-Token') !== null);
+$cl->get('Tables');
+check('CSRF: no token on a GET other than Status', $cl->status === 200 && $cl->header('X-CSRF-Token') === null);
+
+// ------------------------------------------------------------------ security headers by type of answer (security plan 1.4)
+$common = static function (Client $cl, bool $isolate = true): bool {
+	return $cl->header('X-Content-Type-Options') === 'nosniff' && $cl->header('Referrer-Policy') === 'same-origin'
+		&& $cl->header('X-XSS-Protection') === '0' && $cl->header('Cross-Origin-Resource-Policy') === 'same-origin'
+		&& $cl->header('X-Frame-Options') === 'SAMEORIGIN' && $cl->header('Permissions-Policy') === LabelStudio\Http::PERMISSIONS_POLICY
+		&& $cl->header('X-Content-Security-Policy') === null
+		&& $cl->header('Cross-Origin-Opener-Policy') === ($isolate ? 'same-origin' : null);
+};
+$cl->get('Status');
+check('headers: JSON (Status)', $common($cl) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_DATA && str_starts_with((string)$cl->header('Content-Type'), 'application/json'), json_encode($cl->headers));
+$cl->get('Inconnue');
+check('headers: JSON 404 of an unknown action', $cl->status === 404 && $common($cl) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_DATA);
+$page = $cl->page('/index.php/labelStudio/LsHost/Index/route/imprimer');
+check('headers: page of the application (strict policy, no opener policy)', $cl->status === 200 && $common($cl, false) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_PAGE, json_encode($cl->headers));
+check('page of the application: single start-up element, first after the charset', substr_count($page, 'id="labelstudio-boot"') === 1 && str_contains($page, '<head><meta charset="utf-8"><script type="application/json" id="labelstudio-boot">'));
+check('page of the application: no inline script or style', !preg_match('/<script(?![^>]*\ssrc=)(?![^>]*type="application\/json")[^>]*>|<style\b|\sstyle\s*=/i', $page));
+$cl->page('/index.php/labelStudio/LsAssets/Get/print/render.js');
+check('headers: static file (private cache)', $cl->status === 200 && $common($cl) && str_starts_with((string)$cl->header('Cache-Control'), 'private') && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_DATA);
+$cl->page('/index.php/labelStudio/LsAssets/Get/host/launcher.js');
+check('static file host/launcher.js served', $cl->status === 200 && str_starts_with((string)$cl->header('Content-Type'), 'text/javascript'));
+$cl->page('/index.php/labelStudio/LsAssets/Get/host/inconnu.js');
+check('static file outside the list: 404', $cl->status === 404 && $common($cl));
+$cl->page('/index.php/labelStudio/LsWidget/Block');
+check('headers: widget called through a URL (404)', $cl->status === 404 && $common($cl));
+// 304 of a static file: same headers
+$cl->page('/index.php/labelStudio/LsAssets/Get/print/render.js');
+$etag = (string)$cl->header('ETag');
+$cl->request('GET', '/index.php/labelStudio/LsAssets/Get/print/render.js', null, ['If-None-Match: ' . $etag]);
+check('headers: 304 of a static file', $etag !== '' && $cl->status === 304 && $common($cl) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_DATA
+	&& $cl->header('Expires') === null && $cl->header('Pragma') === null, json_encode($cl->headers));
+// parameters of the wrong type: answer of the plugin, never the die() of the core (no answer without policy or nosniff)
+foreach ([
+	'/index.php/labelStudio/LsHost/Index?embed=abc' => 400,
+	'/index.php/labelStudio/LsHost/Index?id=x' => 400,
+	'/index.php/labelStudio/LsHost/Index?set_id=x' => 400,
+	'/index.php/labelStudio/LsHost/Index?route%5B%5D=imprimer' => 400,
+	'/index.php/labelStudio/LsAssets/Get/print/render.js?v%5B%5D=1' => 404,
+	'/index.php/labelStudio/LsAssets/Get?host%5B%5D=launcher.js' => 404,
+	'/index.php/labelStudio/LsApi/Fields?table%5B%5D=ca_objects' => 400,
+	'/index.php/labelStudio/LsApi/Templates?q%5B%5D=x' => 400,
+	'/index.php/labelStudio/LsApi/Selection?sel%5B%5D=x' => 400,
+] as $path => $status) {
+	$body = $cl->page($path);
+	check('parameter of the wrong type ' . $path . ': ' . $status . ' with policy and nosniff', $cl->status === $status && $common($cl, str_contains($path, '/LsHost/') ? false : true)
+		&& $cl->header('Content-Security-Policy') !== null && !str_contains($body, 'Invalid parameter type'), $cl->status . ' ' . substr($body, 0, 200));
+}
+// LsHost/Open: form of the results block (token of the page, spent once)
+$tok = (string)($cl->get('Status')['data']['csrfToken'] ?? '');
+$form = http_build_query(['csrfToken' => $tok, 'table' => 'ca_objects', 'ids' => (string)$ids['o001'], 'embed' => '0', 'return' => '/index.php']);
+$cl->request('POST', '/index.php/labelStudio/LsHost/Open', $form, ['Content-Type: application/x-www-form-urlencoded']);
+check('Open with a valid token: 303 to the host page, headers of the plugin', $cl->status === 303 && str_contains((string)$cl->header('Location'), '/LsHost/Index?')
+	&& $common($cl, false) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_DATA, $cl->status . ' ' . json_encode($cl->headers));
+$cl->request('POST', '/index.php/labelStudio/LsHost/Open', $form, ['Content-Type: application/x-www-form-urlencoded']);
+if ($cl->status === 303) {
+	echo "info  Open: replayed token accepted: this Providence accepts a token more than once (core before 2025-08)\n";
+} else {
+	check('Open with a replayed token: 403 message page', $cl->status === 403 && $common($cl, false) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_PAGE);
+}
+// installation screen: page of Providence, policy of the core completed
+$c['admin']->page('/index.php/labelStudio/LsHost/Index/route/installation');
+$csp = (string)$c['admin']->header('Content-Security-Policy');
+check('headers: installation screen (policy of the core completed, no opener policy)', $c['admin']->status === 200 && $common($c['admin'], false)
+	&& str_contains($csp, "script-src 'self'") && str_ends_with($csp, "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"), $csp);
 
 // ------------------------------------------------------------------ rights announced
 $r = $c['lsutilisateur']->get('Status');
@@ -360,6 +492,11 @@ $job = $r['data']['id'] ?? '';
 check('Jobs printer: PDF produced, 2 labels (2 records denied)', ($r['data']['status'] ?? '') === 'done' && ($r['data']['labelsDone'] ?? 0) === 2, $c['lsimprimeur']->raw);
 $c['lsimprimeur']->get('JobFile?id=' . $job);
 check('JobFile creator: PDF', $c['lsimprimeur']->status === 200 && str_starts_with($c['lsimprimeur']->raw, '%PDF-'));
+check('headers: PDF (policy of PDF files, no token)', $common($c['lsimprimeur']) && $c['lsimprimeur']->header('Content-Security-Policy') === LabelStudio\Http::CSP_PDF
+	&& $c['lsimprimeur']->header('X-CSRF-Token') === null);
+$c['lsimprimeur']->get('JobFile?id=' . $job . '&disposition=inline');
+check('PDF shown inline: inline disposition, policy of PDF files', $c['lsimprimeur']->status === 200 && str_starts_with((string)$c['lsimprimeur']->header('Content-Disposition'), 'inline;')
+	&& $common($c['lsimprimeur']) && $c['lsimprimeur']->header('Content-Security-Policy') === LabelStudio\Http::CSP_PDF);
 $c['lsediteur']->get('JobFile?id=' . $job);
 check('JobFile of another user: 404', $c['lsediteur']->status === 404);
 $c['lsediteur']->get('Job?id=' . $job);

@@ -19,6 +19,8 @@ describe('compiled interface', () => {
     expect(NAME.test('index-BSLb4Gzq.js')).toBe(true)
     expect(NAME.test('_helper-BSLb4Gzq.js')).toBe(false)
     expect(EXT).toContain('js')
+    // source maps are never served (security plan 1.4)
+    expect(EXT).not.toContain('map')
   })
 
   it('gives the files of the build names that LsAssets serves', () => {

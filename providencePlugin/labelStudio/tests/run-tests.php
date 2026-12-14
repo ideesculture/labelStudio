@@ -109,6 +109,86 @@ $doc['records'][0]['values']['ca_objects.idno'] = '</script><script>alert(1)</sc
 $html = Document::html($doc, 'x');
 check('document: a value does not close <script>', substr_count(strtolower($html), '</script>') === 3);
 
+// security headers (plan 1.4)
+$h = Http::securityHeaders(Http::CSP_PAGE, false);
+check('headers: policy of the plugin pages, exact', $h['Content-Security-Policy'] === "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'");
+check('headers: no opener policy on the pages opened by the launcher', !isset($h['Cross-Origin-Opener-Policy']));
+$h = Http::securityHeaders(Http::CSP_DATA);
+check('headers: common set', $h['X-Content-Type-Options'] === 'nosniff' && $h['Referrer-Policy'] === 'same-origin' && $h['X-XSS-Protection'] === '0'
+	&& $h['Cross-Origin-Opener-Policy'] === 'same-origin' && $h['Cross-Origin-Resource-Policy'] === 'same-origin' && $h['X-Frame-Options'] === 'SAMEORIGIN'
+	&& str_contains($h['Permissions-Policy'], 'camera=()') && !str_contains($h['Permissions-Policy'], '*'));
+check('headers: policy of JSON and files', $h['Content-Security-Policy'] === "default-src 'none'; frame-ancestors 'self'");
+check('headers: policy of PDF files', Http::CSP_PDF === "default-src 'none'; object-src 'self'; frame-ancestors 'self'");
+// response of the core (index.php of Providence), then the headers of the plugin
+$resp = new class {
+	public array $h = [];
+	public function addHeader($name, $value, $replace = false): void
+	{
+		if ($replace || !isset($this->h[$name])) {
+			$this->h[$name] = [];
+		}
+		$this->h[$name][] = $value;
+	}
+	public function clearHeader($name): void
+	{
+		unset($this->h[$name]);
+	}
+};
+$coreCsp = "script-src 'self' maps.googleapis.com  'unsafe-inline' 'unsafe-eval';";
+foreach (['X-XSS-Protection' => '1; mode=block', 'X-Frame-Options' => 'SAMEORIGIN', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => $coreCsp, 'X-Content-Security-Policy' => $coreCsp] as $n => $v) {
+	$resp->addHeader($n, $v);
+}
+Http::applySecurityHeaders($resp, Http::CSP_DATA);
+check('headers: those of the core replaced, one value each', $resp->h['X-XSS-Protection'] === ['0'] && $resp->h['Content-Security-Policy'] === [Http::CSP_DATA] && count($resp->h['X-Frame-Options']) === 1);
+check('headers: X-Content-Security-Policy of the core removed', !isset($resp->h['X-Content-Security-Policy']));
+Http::applySecurityHeaders($resp, Http::CSP_PAGE, false);
+check('headers: opener policy removed when not wanted', !isset($resp->h['Cross-Origin-Opener-Policy']));
+$ext = Http::extendCorePolicy($coreCsp);
+check('core policy: kept and completed', str_starts_with($ext, "script-src 'self' maps.googleapis.com  'unsafe-inline' 'unsafe-eval'; ") && str_ends_with($ext, "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"));
+check('core policy: directives already present left as they are', Http::extendCorePolicy("frame-ancestors 'none'; OBJECT-SRC 'self'") === "frame-ancestors 'none'; OBJECT-SRC 'self'; base-uri 'self'");
+check('core policy: none in the core', Http::extendCorePolicy(null) === "object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
+
+// JSON data element (start-up data of the host page, settings of the launcher)
+$data = ['a' => "</script><script>alert(1)</script><!-- ' \" &", 'u' => "é\u{2028}", 'bad' => "x\xC3"];
+$el = Http::jsonScript('labelstudio-boot', $data);
+$inner = (string)preg_replace('#^<script type="application/json" id="labelstudio-boot">(.*)</script>$#s', '$1', $el);
+check('JSON element: one element, type application/json', str_starts_with($el, '<script type="application/json" id="labelstudio-boot">') && substr_count(strtolower($el), '</script') === 1);
+check('JSON element: no < > & \' in the content (quotes of the values escaped too)', !preg_match('/[<>&\']/', $inner) && str_contains($inner, '\u0022') && str_contains($inner, '\u003C'));
+$back = json_decode($inner, true);
+check('JSON element: content read back (invalid UTF-8 replaced)', is_array($back) && $back['a'] === $data['a'] && $back['u'] === $data['u'] && $back['bad'] === "x\u{FFFD}");
+
+// renewed CSRF token (plan 1.1)
+$p = Http::withCsrfToken(Http::ok(['x' => 1], ['total' => 3]), 'abc');
+check('CSRF: token in meta, meta kept', $p['meta'] === ['total' => 3, 'csrfToken' => 'abc'] && $p['ok'] === true);
+$p = Http::withCsrfToken(['ok' => false, 'error' => ['code' => 'BAD_REQUEST']], 'abc');
+check('CSRF: token in meta of an error', $p['meta'] === ['csrfToken' => 'abc'] && $p['error']['code'] === 'BAD_REQUEST');
+
+// request parameters read without the getParameter() of the core (die() on a wrong type)
+$req = new class {
+	public array $sets = ['GET' => ['a' => '%2Fx', 'arr' => ['1'], 'n' => '12', 'bad' => '1e3'], 'POST' => ['a' => 'post', 'f' => '/x%20y'], 'PATH' => ['a' => 'path', 'p' => 'b%2Ec']];
+	public function getParameters($methods = null): array
+	{
+		$out = [];
+		foreach ((array)$methods as $m) {
+			$out = array_merge($out, $this->sets[$m] ?? []);
+		}
+		return $out;
+	}
+};
+check('param: query string first, decoded like the core', Http::param($req, 'a') === '/x');
+check('param: path parameter decoded', Http::param($req, 'p') === 'b.c');
+check('param: form value (POST) taken as it is', Http::param($req, 'f', Http::PARAM_MAX, ['POST']) === '/x%20y' && Http::param($req, 'a', Http::PARAM_MAX, ['POST']) === 'post');
+check('param: missing, array, too long', Http::param($req, 'none') === '' && Http::param($req, 'arr') === null && Http::param($req, 'a', 1) === null);
+check('intParam: digits only', Http::intParam($req, 'n') === 12 && Http::intParam($req, 'bad') === false && Http::intParam($req, 'none') === null && Http::intParam($req, 'arr') === false);
+check('array parameter detected', Http::hasArrayParam($req) && !Http::hasArrayParam($req, ['POST', 'PATH']));
+
+// files of the host directory (served by LsAssets, versioned addresses)
+foreach (['launcher.js', 'launcher.css', 'install.js', 'page.css'] as $f) {
+	check('host/' . $f . ': present, version of 12 characters', is_file(Plugin::path('host/' . $f)) && preg_match('/^[0-9a-f]{12}$/', Plugin::fileVersion(Plugin::path('host/' . $f))) === 1);
+}
+check('host: versioned address', (bool)preg_match('#/LsAssets/Get/host/launcher\.js\?v=[0-9a-f]{12}$#', Plugin::hostAsset('launcher.js')));
+check('host: no version for a missing file', Plugin::fileVersion(Plugin::path('host/absent.js')) === '');
+
 // real rendering
 $bin = $argv[1] ?? '/usr/local/bin/wkhtmltopdf';
 if (Engine::isValidCandidate($bin)) {

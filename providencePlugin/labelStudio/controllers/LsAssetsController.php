@@ -13,18 +13,22 @@
 
 require_once dirname(__DIR__) . '/lib/Autoload.php';
 
+use LabelStudio\Http;
 use LabelStudio\Plugin;
 
 /**
  * Static files (CONTRAT.md § a): /LsAssets/Get/<dir>/<file>, which
- * Providence reads as the parameter <dir>=<file>. Three directories, allow
- * list of names and extensions; served even if wkhtmltopdf is missing.
+ * Providence reads as the parameter <dir>=<file>. Closed list of
+ * directories, names and extensions; served even if wkhtmltopdf is missing.
+ * The files sit behind the Providence authentication: the browser may keep
+ * them (private cache), shared caches may not.
  */
 class LsAssetsController extends ActionController
 {
 	private const DIRS = [
-		'assets' => ['path' => 'ui/dist/assets', 'ext' => ['js', 'mjs', 'css', 'json', 'svg', 'png', 'jpg', 'map', 'ttf', 'woff2']],
+		'assets' => ['path' => 'ui/dist/assets', 'ext' => ['js', 'mjs', 'css', 'json', 'svg', 'png', 'jpg', 'ttf', 'woff2']],
 		'print' => ['path' => 'print', 'ext' => ['js', 'css']],
+		'host' => ['path' => 'host', 'ext' => ['js', 'css']],
 		'fonts' => ['path' => 'fonts/ttf', 'ext' => ['ttf', 'woff2']],
 		'image' => ['path' => '', 'ext' => ['png']],
 	];
@@ -32,12 +36,19 @@ class LsAssetsController extends ActionController
 	private const TYPES = [
 		'js' => 'text/javascript; charset=utf-8', 'mjs' => 'text/javascript; charset=utf-8',
 		'css' => 'text/css; charset=utf-8', 'json' => 'application/json; charset=utf-8',
-		'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'map' => 'application/json; charset=utf-8',
+		'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg',
 		'ttf' => 'font/ttf', 'woff2' => 'font/woff2',
 	];
 
 	/** Files of the print/ directory (qrcode.js is stored in print/vendor/). */
 	private const PRINT_FILES = ['render.js' => 'render.js', 'print.css' => 'print.css', 'qrcode.js' => 'vendor/qrcode.js'];
+
+	/**
+	 * Scripts and styles of the plugin pages (message, fallback, installation)
+	 * and of the launcher inserted in the Providence pages: no inline script
+	 * or style (plan 1.4).
+	 */
+	private const HOST_FILES = ['launcher.js' => 'launcher.js', 'launcher.css' => 'launcher.css', 'install.js' => 'install.js', 'page.css' => 'page.css'];
 
 	/** Plugin images served to the Providence pages (logo of the inspector button). */
 	private const IMAGE_FILES = ['logo-labelstudio.png' => 'logo-labelstudio.png'];
@@ -49,15 +60,21 @@ class LsAssetsController extends ActionController
 			$this->notFound();
 			return;
 		}
+		// parameters read without the getParameter() of the core (die() on a wrong type, see Http::param);
+		// a value of the wrong type gives the usual 404
+		$version = Http::param($this->request, 'v', 40);
 		$found = null;
 		foreach (self::DIRS as $dir => $def) {
-			$name = $this->request->getParameter($dir, pString);
-			if (is_string($name) && $name !== '') {
+			$name = Http::param($this->request, $dir, 200);
+			if ($name === null) {
+				break;
+			}
+			if ($name !== '') {
 				$found = [$dir, $name];
 				break;
 			}
 		}
-		if (!$found || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/', $found[1]) || str_contains($found[1], '..')) {
+		if ($version === null || !$found || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/', $found[1]) || str_contains($found[1], '..')) {
 			$this->notFound();
 			return;
 		}
@@ -73,6 +90,12 @@ class LsAssetsController extends ActionController
 				return;
 			}
 			$file = Plugin::path('print/' . self::PRINT_FILES[$name]);
+		} elseif ($dir === 'host') {
+			if (!isset(self::HOST_FILES[$name])) {
+				$this->notFound();
+				return;
+			}
+			$file = Plugin::path('host/' . self::HOST_FILES[$name]);
 		} elseif ($dir === 'image') {
 			if (!isset(self::IMAGE_FILES[$name])) {
 				$this->notFound();
@@ -89,12 +112,15 @@ class LsAssetsController extends ActionController
 			return;
 		}
 		$etag = '"' . sha1($real . '|' . filesize($real) . '|' . filemtime($real)) . '"';
-		$hashed = ($dir === 'assets') && preg_match('/-[A-Za-z0-9_-]{8,}\.[a-z]+$/', $name);
+		// files whose name or address carries the version of their content: kept by the browser
+		$hashed = (($dir === 'assets') && preg_match('/-[A-Za-z0-9_-]{8,}\.[a-z]+$/', $name))
+			|| ($version !== '' && hash_equals(Plugin::fileVersion($real), $version));
 		$this->response->addHeader('Content-Type', self::TYPES[$ext], true);
-		$this->response->addHeader('X-Content-Type-Options', 'nosniff', true);
-		$this->response->addHeader('Cache-Control', $hashed ? 'public, max-age=31536000, immutable' : 'no-cache', true);
-		$this->response->addHeader('Pragma', '', true);
-		$this->response->addHeader('Expires', '', true);
+		Http::applySecurityHeaders($this->response, Http::CSP_DATA);
+		$this->response->addHeader('Cache-Control', $hashed ? 'private, max-age=31536000, immutable' : 'private, no-cache', true);
+		// the Expires date in the past set by the core would contradict the cache lifetime: removed, as Pragma
+		$this->response->clearHeader('Pragma');
+		$this->response->clearHeader('Expires');
 		$this->response->addHeader('ETag', $etag, true);
 		if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
 			$this->response->setHTTPResponseCode(304, 'Not Modified');
@@ -114,6 +140,8 @@ class LsAssetsController extends ActionController
 	{
 		$this->response->setHTTPResponseCode(404, 'Not Found');
 		$this->response->addHeader('Content-Type', 'text/plain; charset=utf-8', true);
+		$this->response->addHeader('Cache-Control', 'no-store', true);
+		Http::applySecurityHeaders($this->response, Http::CSP_DATA);
 		$this->response->addContent('Not Found');
 	}
 }

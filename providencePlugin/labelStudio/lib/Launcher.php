@@ -18,9 +18,9 @@ use LabelStudio\Print\Engine;
 
 /**
  * Launcher (CONTRAT.md § g.3): HTML of the inspector buttons and of the
- * results block, shared script (once per page, without jQuery) that opens
- * the application in a full-screen iframe or in a tab, and postMessage v1
- * protocol on the Providence page side (§ g.5).
+ * results block, shared script (host/launcher.js, once per page, without
+ * jQuery) that opens the application in a full-screen iframe or in a tab,
+ * and postMessage v1 protocol on the Providence page side (§ g.5).
  */
 final class Launcher
 {
@@ -106,7 +106,7 @@ final class Launcher
 			$html .= '<div class="labelstudio-all">'
 				. self::link($params, $opts, $returnUrl, $all, 'labelstudio-logo', self::logo($all))
 				. '</div>'
-				. '<div class="labelstudio-checked" style="display:none">'
+				. '<div class="labelstudio-checked" hidden>'
 				. '<a href="#" class="labelstudio-launch-ids labelstudio-button" data-table="' . self::e($table) . '" data-csrf="' . self::e($csrfToken) . '" data-label="'
 				. self::e(I18n::t('launcher.print_checked')) . '"></a></div>';
 		} else {
@@ -159,23 +159,14 @@ final class Launcher
 			return '';
 		}
 		self::$stylesDone = true;
-		return '<style id="labelstudio-launcher-style">'
-			. '.labelstudio-inspector{margin:8px 0 4px 0;text-align:center;}'
-			. 'a.labelstudio-logo,a.labelstudio-logo:hover{display:inline-block;padding:0;border:0;background:none;box-shadow:none;text-decoration:none;line-height:0;}'
-			. 'a.labelstudio-logo img{display:block;height:22px;width:auto;border:0;}'
-			. '.labelstudio-results{margin:10px 0 6px 0;padding-top:8px;border-top:1px solid #ddd;text-align:center;}'
-			. '.labelstudio-results .labelstudio-checked{margin-top:4px;}'
-			. '.labelstudio-results .labelstudio-empty{font-size:11px;color:#666;margin:0;}'
-			. 'a.labelstudio-button{display:inline-block;padding:3px 8px;border:1px solid #8a8a8a;border-radius:3px;background:#f4f4f4;color:#222;font-size:11px;text-decoration:none;white-space:normal;}'
-			. 'a.labelstudio-button:hover{background:#e6e6e6;text-decoration:none;}'
-			. '#labelstudio-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100000;background:#fff;}'
-			. '#labelstudio-overlay iframe{border:0;width:100%;height:100%;display:block;}'
-			. '#labelstudio-overlay .labelstudio-loading{position:absolute;top:45%;left:0;right:0;text-align:center;font:14px sans-serif;color:#555;}'
-			. '#labelstudio-overlay .labelstudio-close{position:absolute;top:8px;right:12px;z-index:1;font:13px sans-serif;padding:4px 10px;cursor:pointer;}'
-			. '</style>';
+		// host/launcher.css: no inline style in the Providence pages (plan 1.4)
+		return '<link rel="stylesheet" id="labelstudio-launcher-style" href="' . self::e(Plugin::hostAsset('launcher.css')) . '">';
 	}
 
-	/** Shared script, inserted only once per page. */
+	/**
+	 * Shared script (host/launcher.js), inserted only once per page, after its
+	 * settings in a JSON data element: no inline script in the Providence pages.
+	 */
 	public static function script(): string
 	{
 		if (self::$scriptDone) {
@@ -190,183 +181,10 @@ final class Launcher
 				'loading' => I18n::t('launcher.loading'),
 				'close' => I18n::t('host.close'),
 			],
+			// new CSRF token after each submission of the checked records (LsHost/Open spends it)
+			'statusUrl' => Plugin::apiBase() . '/Status',
 		];
-		$json = json_encode($conf, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-		return '<script>window.LABELSTUDIO_LAUNCHER_CONF = ' . $json . ';' . self::JS . '</script>';
+		return Http::jsonScript('labelstudio-launcher-conf', $conf)
+			. '<script src="' . self::e(Plugin::hostAsset('launcher.js')) . '"></script>';
 	}
-
-	/** ES5, without jQuery; the protocol is the one of § g.5. */
-	private const JS = <<<'JS'
-(function () {
-  if (window.LabelStudioLauncher) { return; }
-  var C = window.LABELSTUDIO_LAUNCHER_CONF || {};
-  var NS = 'labelstudio', V = 1, FRAME = 'labelstudio-frame';
-  var overlay = null, frame = null, savedOverflow = null, savedTitle = null;
-
-  function qs(o) {
-    var out = [];
-    for (var k in o) { if (o.hasOwnProperty(k) && o[k] !== null && o[k] !== undefined && o[k] !== '') { out.push(encodeURIComponent(k) + '=' + encodeURIComponent(o[k])); } }
-    return out.join('&');
-  }
-  function here() { return location.pathname + location.search; }
-  function safePath(u) { return typeof u === 'string' && u.charAt(0) === '/' && u.charAt(1) !== '/' && u.charAt(1) !== '\\'; }
-
-  function hostUrl(o, embed) {
-    var p = { ctx: o.ctx || 'none', table: o.table, route: o.route || 'imprimer', embed: embed ? 1 : 0, 'return': o.returnUrl || here() };
-    if (o.ctx === 'record') { p.id = o.id; }
-    if (o.ctx === 'set') { p.set_id = o.setId; }
-    if (o.ctx === 'find' && o.findType) { p.find_type = o.findType; }
-    return C.hostUrl + '?' + qs(p);
-  }
-
-  function closeOverlay(refresh) {
-    if (!overlay) { return; }
-    overlay.parentNode.removeChild(overlay);
-    overlay = null; frame = null;
-    document.documentElement.style.overflow = savedOverflow || '';
-    if (savedTitle !== null) { document.title = savedTitle; savedTitle = null; }
-    if (refresh) { location.reload(); }
-  }
-
-  function requestClose() {
-    if (!frame) { return; }
-    var loading = overlay && overlay.getAttribute('data-ready') !== '1';
-    if (loading) { closeOverlay(false); return; }
-    try { frame.contentWindow.postMessage({ ns: NS, v: V, type: 'close-request' }, location.origin); } catch (e) { closeOverlay(false); }
-  }
-
-  function openOverlay(src) {
-    closeOverlay(false);
-    savedOverflow = document.documentElement.style.overflow;
-    savedTitle = document.title;
-    document.documentElement.style.overflow = 'hidden';
-    overlay = document.createElement('div');
-    overlay.id = 'labelstudio-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    var loading = document.createElement('div');
-    loading.className = 'labelstudio-loading';
-    loading.textContent = (C.texts && C.texts.loading) || '…';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'labelstudio-close';
-    btn.textContent = (C.texts && C.texts.close) || 'Close';
-    btn.onclick = function () { closeOverlay(false); }; // fallback, removed on "ready"
-    frame = document.createElement('iframe');
-    frame.name = FRAME;
-    frame.title = 'labelstudio';
-    overlay.appendChild(loading);
-    overlay.appendChild(btn);
-    overlay.appendChild(frame);
-    document.body.appendChild(overlay);
-    if (src) { frame.src = src; }
-    return frame;
-  }
-
-  function onReady() {
-    if (!overlay) { return; }
-    overlay.setAttribute('data-ready', '1');
-    var l = overlay.querySelector('.labelstudio-loading'); if (l) { l.parentNode.removeChild(l); }
-    var b = overlay.querySelector('.labelstudio-close'); if (b) { b.parentNode.removeChild(b); }
-  }
-
-  window.addEventListener('message', function (ev) {
-    if (ev.origin !== location.origin || !frame || ev.source !== frame.contentWindow) { return; }
-    var m = ev.data;
-    if (!m || m.ns !== NS || m.v !== V) { return; }
-    switch (m.type) {
-      case 'ready': onReady(); break;
-      case 'close': closeOverlay(!!m.refresh); break;
-      case 'navigate':
-        if (safePath(m.url)) { closeOverlay(false); location.href = m.url; }
-        break;
-      case 'session-expired': closeOverlay(false); location.reload(); break;
-      case 'title': if (typeof m.title === 'string') { document.title = m.title; } break;
-    }
-  });
-  document.addEventListener('keydown', function (ev) {
-    if (overlay && (ev.key === 'Escape' || ev.keyCode === 27)) { requestClose(); }
-  });
-
-  function postIds(table, ids, mode, token) {
-    var target = '_blank';
-    if (mode === 'iframe') { openOverlay(null); target = FRAME; }
-    var f = document.createElement('form');
-    f.method = 'post';
-    f.action = C.openUrl;
-    f.target = target;
-    f.style.display = 'none';
-    var fields = { csrfToken: token || '', table: table, ids: ids.join(','), embed: mode === 'iframe' ? '1' : '0', 'return': here(), route: 'imprimer' };
-    for (var k in fields) {
-      if (fields.hasOwnProperty(k)) { var i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = fields[k]; f.appendChild(i); }
-    }
-    document.body.appendChild(f);
-    f.submit();
-    f.parentNode.removeChild(f);
-  }
-
-  function open(o) {
-    o = o || {};
-    var mode = o.mode || C.openMode || 'iframe';
-    if (o.ctx === 'ids') { postIds(o.table, o.ids || [], mode, o.csrfToken); return; }
-    if (mode === 'tab') { window.open(hostUrl(o, false), '_blank'); return; }
-    openOverlay(hostUrl(o, true));
-  }
-
-  function checkedIds() {
-    // same selector as Providence ("Add to set"); the page may contain several #caFindResultsForm
-    var boxes = document.querySelectorAll('#caFindResultsForm input.addItemToSetControl:checked'), ids = [];
-    for (var i = 0; i < boxes.length; i++) {
-      var v = parseInt(boxes[i].value, 10);
-      if (!(v > 0)) { var mm = /(\d+)$/.exec(boxes[i].name || boxes[i].id || ''); v = mm ? parseInt(mm[1], 10) : 0; }
-      if (v > 0 && ids.indexOf(v) < 0) { ids.push(v); }
-    }
-    return ids;
-  }
-
-  function refreshChecked() {
-    var blocks = document.querySelectorAll('.labelstudio-results');
-    var n = checkedIds().length;
-    for (var i = 0; i < blocks.length; i++) {
-      var box = blocks[i].querySelector('.labelstudio-checked');
-      var a = blocks[i].querySelector('.labelstudio-launch-ids');
-      if (!box || !a) { continue; }
-      box.style.display = n > 0 ? '' : 'none';
-      a.textContent = (a.getAttribute('data-label') || '').replace('{count}', String(n));
-    }
-  }
-
-  document.addEventListener('change', function (ev) {
-    var t = ev.target;
-    if (t && t.className && String(t.className).indexOf('addItemToSetControl') >= 0) { refreshChecked(); }
-  }, true);
-  document.addEventListener('click', function (ev) {
-    var t = ev.target;
-    while (t && t !== document && !(t.className && (/\blabelstudio-launch(-ids)?\b/).test(String(t.className)))) { t = t.parentNode; }
-    if (!t || t === document) {
-      // Providence "check all": read the checkboxes again once it has run
-      setTimeout(refreshChecked, 0);
-      return;
-    }
-    var newTab = ev.ctrlKey || ev.metaKey || ev.shiftKey || (ev.button && ev.button !== 0);
-    if (/\blabelstudio-launch-ids\b/.test(String(t.className))) {
-      ev.preventDefault();
-      var ids = checkedIds();
-      if (ids.length) { postIds(t.getAttribute('data-table'), ids, newTab ? 'tab' : (C.openMode || 'iframe'), t.getAttribute('data-csrf')); }
-      return;
-    }
-    if (newTab || C.openMode === 'tab') { return; }
-    var o = null;
-    try { o = JSON.parse(t.getAttribute('data-labelstudio') || 'null'); } catch (e) { o = null; }
-    if (!o) { return; }
-    ev.preventDefault();
-    o.mode = 'iframe';
-    o.returnUrl = here();
-    open(o);
-  });
-
-  window.LabelStudioLauncher = { open: open, close: requestClose, refreshChecked: refreshChecked };
-  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', refreshChecked); } else { refreshChecked(); }
-}());
-JS;
 }

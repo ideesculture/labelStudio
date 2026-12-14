@@ -14,6 +14,7 @@
 require_once dirname(__DIR__) . '/lib/Autoload.php';
 
 use LabelStudio\EventLog;
+use LabelStudio\Http;
 use LabelStudio\Launcher;
 use LabelStudio\WidgetWrapper;
 
@@ -29,12 +30,10 @@ class LsWidgetController extends ActionController
 	{
 		if (!WidgetWrapper::isActive()) {
 			// direct call through /index.php/labelStudio/LsWidget/Block
-			$this->request->isDownload(true);
-			$this->response->setHTTPResponseCode(404, 'Not Found');
-			$this->response->addHeader('Content-Type', 'text/plain; charset=utf-8', true);
-			$this->response->addContent('Not Found');
+			$this->notFound();
 			return '';
 		}
+		// called as a widget: the response is the Providence page, whose headers are left to the core
 		$original = $this->renderOriginal(WidgetWrapper::currentOriginal(), is_array($params) ? $params : []);
 		try {
 			$table = (string)WidgetWrapper::currentTable();
@@ -59,11 +58,19 @@ class LsWidgetController extends ActionController
 
 	public function __call($method, $args)
 	{
+		$this->notFound();
+		return '';
+	}
+
+	/** Answer to a direct call through a URL: plain 404, with the security headers of the plugin. */
+	private function notFound(): void
+	{
 		$this->request->isDownload(true);
 		$this->response->setHTTPResponseCode(404, 'Not Found');
 		$this->response->addHeader('Content-Type', 'text/plain; charset=utf-8', true);
+		$this->response->addHeader('Cache-Control', 'no-store', true);
+		Http::applySecurityHeaders($this->response, Http::CSP_DATA);
 		$this->response->addContent('Not Found');
-		return '';
 	}
 
 	/**

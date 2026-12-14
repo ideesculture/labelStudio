@@ -40,9 +40,12 @@ final class Plugin
 	private static ?bool $enabled = null;
 	private static ?string $disabledReason = null;
 
+	/** Tests only: another root directory for the files of the plugin (null: the plugin directory). */
+	public static ?string $dirOverride = null;
+
 	public static function dir(): string
 	{
-		return dirname(__DIR__);
+		return self::$dirOverride ?? dirname(__DIR__);
 	}
 
 	public static function path(string $relative): string
@@ -145,6 +148,27 @@ final class Plugin
 	public static function assetsBase(string $dir = 'assets'): string
 	{
 		return self::urlRoot() . '/index.php/labelStudio/LsAssets/Get/' . $dir;
+	}
+
+	/**
+	 * Address of a file of the host/ directory (scripts and styles of the
+	 * plugin pages and of the launcher), with the version of its content:
+	 * LsAssets lets the browser keep it as long as the version matches.
+	 */
+	public static function hostAsset(string $name): string
+	{
+		return self::assetsBase('host') . '/' . $name . '?v=' . self::fileVersion(self::path('host/' . $name));
+	}
+
+	/** Version of the content of a file: start of its SHA-1 ('' when unreadable). */
+	public static function fileVersion(string $file): string
+	{
+		static $cache = [];
+		if (!isset($cache[$file])) {
+			$hash = is_file($file) ? sha1_file($file) : false;
+			$cache[$file] = is_string($hash) ? substr($hash, 0, 12) : '';
+		}
+		return $cache[$file];
 	}
 
 	/** Request identifier, repeated in the errors and in the log. */

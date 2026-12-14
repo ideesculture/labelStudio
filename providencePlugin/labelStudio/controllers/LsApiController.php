@@ -79,6 +79,12 @@ class LsApiController extends ActionController
 	/** @var array<string, mixed>|null */
 	private ?array $body = null;
 
+	/** True once the CSRF token of a POST has been accepted (and so spent, on recent Providence versions). */
+	private bool $csrfAccepted = false;
+
+	/** New CSRF token of the answer, generated once per request. */
+	private ?string $renewedToken = null;
+
 	// ------------------------------------------------------------------ routes
 	public function Status(): void { $this->route('Status'); }
 	public function EngineCheck(): void { $this->route('EngineCheck'); }
@@ -125,6 +131,11 @@ class LsApiController extends ActionController
 				$this->fail('FORBIDDEN', null, ['requiredRight' => 'print']);
 				return;
 			}
+			if (Http::hasArrayParam($this->request)) {
+				// before any reading of the parameters by the core (see Http::hasArrayParam)
+				$this->fail('BAD_REQUEST');
+				return;
+			}
 			$method = strtoupper((string)$this->request->getRequestMethod());
 			if (!in_array($method, $def['methods'], true)) {
 				$this->response->addHeader('Allow', implode(', ', $def['methods']), true);
@@ -133,10 +144,13 @@ class LsApiController extends ActionController
 			}
 			if ($method === 'POST') {
 				$token = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-				if ($token === '' || !Http::originAllowed() || !caValidateCSRFToken($this->request, $token)) {
+				// refused before any effect and before the body is read; no new token in the answer
+				if ($token === '' || !Http::originAllowed() || caValidateCSRFToken($this->request, $token) !== true) {
 					$this->fail('CSRF_INVALID');
 					return;
 				}
+				// from here on, every answer carries a new token (send)
+				$this->csrfAccepted = true;
 				$err = null;
 				$this->body = Http::readJsonBody($err);
 				if ($this->body === null) {
@@ -145,7 +159,7 @@ class LsApiController extends ActionController
 				}
 			}
 			$right = $def['right'];
-			if ($action === 'Fields' && (string)$this->request->getParameter('mode', pString) === 'config') {
+			if ($action === 'Fields' && $this->getString('mode') === 'config') {
 				$right = 'configure';
 			}
 			if (!Access::can($user, $right)) {
@@ -206,7 +220,35 @@ class LsApiController extends ActionController
 		$this->response->setHTTPResponseCode($status, Http::reason($status));
 		$this->response->addHeader('Content-Type', 'application/json; charset=utf-8', true);
 		$this->response->addHeader('Cache-Control', 'no-store', true);
+		Http::applySecurityHeaders($this->response, Http::CSP_DATA);
+		$token = $this->renewedToken();
+		if ($token !== null) {
+			$this->response->addHeader(Http::CSRF_HEADER, $token, true);
+			$payload = Http::withCsrfToken($payload, $token);
+		}
 		$this->response->addContent(Http::encode($payload));
+	}
+
+	/**
+	 * New CSRF token for the answer to a POST whose token was accepted,
+	 * success or error alike: recent Providence versions accept a token only
+	 * once (caValidateCSRFToken records it as used). Null for the other
+	 * answers (GET, CSRF_INVALID and the refusals before it), and when the
+	 * token store fails: the client then asks Status for one.
+	 */
+	private function renewedToken(): ?string
+	{
+		if (!$this->csrfAccepted) {
+			return null;
+		}
+		if ($this->renewedToken === null) {
+			try {
+				$this->renewedToken = (string)caGenerateCSRFToken($this->request);
+			} catch (\Throwable $e) {
+				$this->renewedToken = '';
+			}
+		}
+		return $this->renewedToken !== '' ? $this->renewedToken : null;
 	}
 
 	// ------------------------------------------------------------------ L1 implementations
@@ -322,7 +364,12 @@ class LsApiController extends ActionController
 
 	private function getString(string $name): string
 	{
-		return trim((string)$this->request->getParameter($name, pString));
+		// read without the getParameter() of the core, which ends the request with die() on a wrong type
+		$value = Http::param($this->request, $name);
+		if ($value === null) {
+			throw new ApiException('BAD_REQUEST', I18n::t('api.invalid_param', ['name' => $name]));
+		}
+		return trim($value);
 	}
 
 	private function getInt(string $name, ?int $default = null): ?int
@@ -821,7 +868,7 @@ class LsApiController extends ActionController
 		$this->response->addHeader('Content-Type', 'application/pdf', true);
 		$this->response->addHeader('Content-Disposition', $disposition . '; filename="' . $name . '"', true);
 		$this->response->addHeader('Cache-Control', 'no-store', true);
-		$this->response->addHeader('X-Content-Type-Options', 'nosniff', true);
+		Http::applySecurityHeaders($this->response, Http::CSP_PDF);
 		$this->response->addContent((string)file_get_contents($path));
 	}
 
