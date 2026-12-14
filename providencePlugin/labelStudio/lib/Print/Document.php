@@ -21,8 +21,9 @@ use LabelStudio\Plugin;
  *
  * The server lays nothing out: it assembles the @font-face rules (file://),
  * print/print.css, print/vendor/qrcode.js, print/render.js (lot L4) and the
- * PrintDocument, then calls LabelStudioPrint.run(). As long as render.js
- * is not shipped, tests/fixtures/render-stub.js replaces it.
+ * PrintDocument, then calls LabelStudioPrint.run(). Without render.js (copy of
+ * the repository under development), tests/fixtures/render-stub.js replaces
+ * it; the installation archive ships render.js and leaves tests/ out.
  */
 final class Document
 {
@@ -145,8 +146,9 @@ final class Document
 
 	/**
 	 * Document of the EngineCheck test (§ i.1): a 30 × 20 mm label,
-	 * a text, a Code 128 and a QR code. If print/selftest.html is shipped (L4), it
-	 * provides the template through its data-template attribute; otherwise built-in template.
+	 * a text, a Code 128 and a QR code, from the built-in template below
+	 * (print/selftest.html, a page for testing render.js in a browser, is not
+	 * read and is left out of the installation archive).
 	 * @return array<string, mixed>
 	 */
 	public static function selftestDocument(): array

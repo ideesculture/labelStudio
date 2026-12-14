@@ -127,6 +127,13 @@ final class Jobs
 		return ($res && $res->nextRow()) ? (int)$res->get('c') : 0;
 	}
 
+	/** Jobs of a user that are queued or running (quota of security plan 1.6). */
+	public static function activeCount(int $userId): int
+	{
+		$res = self::db()->query("SELECT COUNT(*) AS c FROM labelstudio_jobs WHERE user_id = ? AND status IN ('queued', 'running')", [$userId]);
+		return ($res && $res->nextRow()) ? (int)$res->get('c') : 0;
+	}
+
 	/** Position in the queue (1 = next), or null. */
 	public static function queuePosition(array $row): ?int
 	{
@@ -150,6 +157,50 @@ final class Jobs
 		);
 		$res = $db->query('SELECT worker_pid, status FROM labelstudio_jobs WHERE job_id = ?', [$jobId]);
 		return $res && $res->nextRow() && (string)$res->get('status') === 'running' && (int)$res->get('worker_pid') === getmypid();
+	}
+
+	/**
+	 * Processes one job, in the request that created it (synchronous mode of
+	 * POST Jobs, security plan 1.6): never the jobs of other users, which stay
+	 * for the continuation of a request or the periodic task. False when the
+	 * job is no longer queued or when the concurrency limit is reached (it then
+	 * stays queued).
+	 */
+	public static function runOwn(string $jobKey): bool
+	{
+		$row = self::row($jobKey);
+		if (!$row || ($row['status'] ?? '') !== 'queued' || !self::claim((int)$row['job_id'])) {
+			return false;
+		}
+		self::process((int)$row['job_id']);
+		return true;
+	}
+
+	/** Jobs waiting in the queue, all users. */
+	public static function queuedCount(): int
+	{
+		$res = self::db()->query("SELECT COUNT(*) AS c FROM labelstudio_jobs WHERE status = 'queued'");
+		return ($res && $res->nextRow()) ? (int)$res->get('c') : 0;
+	}
+
+	/**
+	 * Processes the queue after the answer has been sent (PHP-FPM:
+	 * fastcgi_finish_request), never before: the job of a user is never
+	 * rendered in the request of another before its answer. False without
+	 * FastCGI (mod_php): the answer would wait for the queue; the follow-up
+	 * of each owner (GET Job) then processes its own job (runOwn).
+	 */
+	public static function continueAfterResponse(): bool
+	{
+		if (!function_exists('fastcgi_finish_request')) {
+			return false;
+		}
+		static $registered = false;
+		if (!$registered) {
+			$registered = true;
+			register_shutdown_function([self::class, 'continueInBackground']);
+		}
+		return true;
 	}
 
 	/** Processes the queued jobs, in order, as long as the limit allows. */

@@ -43,7 +43,7 @@ To remove the plugin, delete `app/plugins/labelStudio`. Providence keeps working
 
 ### Configuration and rights
 
-No configuration file is required. The optional `conf/labelstudio.conf` file can rename the two shared-template spaces (by default "Mon groupe" and "Toute la base"). Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If wkhtmltopdf is not in a usual location, set its path on the installation screen.
+No configuration file is required. The optional `conf/labelstudio.conf` file can rename the two shared-template spaces (by default "Mon groupe" and "Toute la base"). Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If wkhtmltopdf is not in a usual location (`/usr/bin`, `/usr/local/bin`…), set its path in `conf/labelstudio.conf` (`wkhtmltopdf_path`): for security, it can no longer be set from the interface.
 
 Any logged-in user can print. Everything else is granted through Providence roles (role editor, "Plugin actions"):
 
@@ -115,7 +115,7 @@ Pour retirer le plugin, supprimer `app/plugins/labelStudio`. Providence continue
 
 ### Configuration et droits
 
-Aucun fichier de configuration n'est nécessaire. Le fichier facultatif `conf/labelstudio.conf` permet de renommer les deux espaces de modèles partagés (par défaut « Mon groupe » et « Toute la base »). Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si wkhtmltopdf n'est pas à un emplacement habituel, son chemin s'indique dans l'écran d'installation.
+Aucun fichier de configuration n'est nécessaire. Le fichier facultatif `conf/labelstudio.conf` permet de renommer les deux espaces de modèles partagés (par défaut « Mon groupe » et « Toute la base »). Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si wkhtmltopdf n'est pas à un emplacement habituel (`/usr/bin`, `/usr/local/bin`…), son chemin s'indique dans `conf/labelstudio.conf` (`wkhtmltopdf_path`) : par sécurité, il ne se règle plus depuis l'interface.
 
 Tout utilisateur connecté peut imprimer. Le reste s'accorde par les rôles de Providence (éditeur de rôles, rubrique « Plugin actions ») :
 

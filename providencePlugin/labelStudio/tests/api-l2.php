@@ -31,6 +31,10 @@
  */
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+	exit(1);
+}
+
 require_once dirname(__DIR__) . '/lib/Autoload.php';
 
 $base = rtrim($argv[1] ?? 'http://127.0.0.1:8742', '/');
@@ -564,6 +568,47 @@ foreach ((array)($c['admin']->get('Templates?table=ca_objects')['data'] ?? []) a
 		$c['admin']->post('TemplateDelete', ['id' => $e['id'], 'revision' => $e['revision'] ?? 1]);
 	}
 }
+
+// ------------------------------------------------------------------ security plan, lot B (1.2, 1.5, 1.6)
+// 1.2: the path of wkhtmltopdf is no longer a setting of the API
+$c['admin']->post('SettingsSave', ['wkhtmltopdfPath' => '/usr/local/bin/wkhtmltopdf']);
+check('lot B: SettingsSave wkhtmltopdfPath refused (422)', $c['admin']->status === 422 && str_contains($c['admin']->raw, '/wkhtmltopdfPath'), substr($c['admin']->raw, 0, 300));
+$r = $c['admin']->get('Settings');
+check('lot B: Settings without wkhtmltopdfPath', $c['admin']->status === 200 && !array_key_exists('wkhtmltopdfPath', (array)($r['data'] ?? [])));
+// 1.5: exposure of the files, checked by EngineCheck, shown to the configure right only
+$r = $c['admin']->post('EngineCheck', []);
+$expo = $r['data']['exposure']['state'] ?? null;
+check('lot B: EngineCheck gives the exposure of the files (' . var_export($expo, true) . ')', in_array($expo, ['protected', 'exposed', 'unverified'], true), substr($c['admin']->raw, 0, 300));
+check('lot B: files of the plugin and of the temporary directory not exposed on the staging instance', $expo !== 'exposed', json_encode($r['data']['exposure'] ?? null));
+$r = $c['lsutilisateur']->get('Status');
+check('lot B: Status without the configure right: no exposure, no sandbox, no ignored path', !isset($r['data']['exposure']) && ($r['data']['engine']['sandbox'] ?? null) === null && ($r['data']['engine']['ignoredSetting'] ?? null) === null);
+foreach (['/app/plugins/labelStudio/fonts/fonts.json', '/app/plugins/labelStudio/LISEZMOI.md', '/app/tmp/labelstudio/index.html', '/app/tmp/labelstudio/.htaccess'] as $path) {
+	$c['lsutilisateur']->request('GET', $path);
+	check('lot B: direct access to ' . $path . ': 403 or 404', in_array($c['lsutilisateur']->status, [403, 404], true), (string)$c['lsutilisateur']->status);
+}
+// 1.6: reads limited per user and per minute (default 120 per action), 429 with Retry-After and a new token
+$cl = $c['lsutilisateur'];
+$st = 200;
+for ($i = 0; $i < 130 && $st !== 429; $i++) {
+	$before = (string)$cl->token;
+	$r = $cl->post('Records', ['table' => 'ca_objects', 'ids' => [$ids['o001']], 'fields' => [['key' => 'ca_objects.idno']]]);
+	$st = $cl->status;
+}
+check('lot B: Records beyond the limit of the minute -> 429 RATE_LIMITED', $st === 429 && ($r['error']['code'] ?? '') === 'RATE_LIMITED', substr($cl->raw, 0, 300));
+check('lot B: 429 with Retry-After equal to details.retryAfter', (string)$cl->header('Retry-After') === (string)($r['error']['details']['retryAfter'] ?? 'x'));
+check('lot B: 429 carries a new CSRF token', $cl->token !== $before && ($r['meta']['csrfToken'] ?? null) === $cl->token);
+$c['lsimprimeur']->post('Records', ['table' => 'ca_objects', 'ids' => [$ids['o001']], 'fields' => [['key' => 'ca_objects.idno']]]);
+check('lot B: another user is not limited', $c['lsimprimeur']->status === 200);
+// 1.6: quota of PDF jobs queued or running (default 3): the fourth creation in a row of large jobs is refused
+$codes = [];
+for ($i = 0; $i < 6; $i++) {
+	$c['lsimprimeur']->post('Jobs', ['templateId' => $tGlobal, 'table' => 'ca_objects', 'ids' => array_values(array_slice($ids, 0, 8)), 'sheet' => ['copies' => 200]]);
+	$codes[] = $c['lsimprimeur']->status;
+	if ($c['lsimprimeur']->status === 429) {
+		break;
+	}
+}
+check('lot B: Jobs beyond the quota of the user -> 429 (' . implode(',', $codes) . '); depends on the speed of the server', in_array(429, $codes, true) || !in_array(202, $codes, true));
 
 // ------------------------------------------------------------------ clean-up of the EXEMPLE templates
 foreach ([$tUser => 'lsediteur', $tGroupA => 'lsgestionnaire', $tGlobal => 'lsgestionnaire'] as $id => $u) {

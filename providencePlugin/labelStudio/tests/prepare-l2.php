@@ -20,6 +20,7 @@
  * The password shared by the staging accounts is read from standard
  * input and is never displayed. LS_SETUP: path of the targeted setup.php.
  */
+if (PHP_SAPI !== 'cli') { exit(1); }
 if (getenv('LS_RECETTE') !== '1') { fwrite(STDERR, "Staging instance only: LS_RECETTE=1 expected.\n"); exit(2); }
 require_once(getenv('LS_SETUP') ?: dirname(__DIR__, 4) . '/setup.php');
 require_once(__CA_LIB_DIR__.'/Auth/AuthenticationManager.php');

@@ -19,7 +19,6 @@ const needsInstall = computed(() => ['absent', 'error', 'outdated'].includes(sch
 const busy = ref('')
 const message = ref('')
 const error = ref('')
-const path = ref('')
 
 async function refresh() {
   if (!apiMode) return
@@ -38,9 +37,9 @@ async function recheck() {
   busy.value = 'engine'; error.value = ''; message.value = ''
   try {
     if (apiMode) {
-      if (path.value.trim()) await api.post('SettingsSave', { wkhtmltopdfPath: path.value.trim() })
-      const { data } = await api.post('EngineCheck', {})
-      applyStatus({ engine: data })
+      // the path of wkhtmltopdf is read from the configuration files of the server only: nothing to send
+      const { exposure: checked, ...data } = await api.post('EngineCheck', {}).then((r) => r.data)
+      applyStatus(checked ? { engine: data, exposure: checked } : { engine: data })
       await refresh()
     }
     message.value = engine.value.state === 'ok' ? t('The PDF engine works.') : ''
@@ -48,9 +47,26 @@ async function recheck() {
 }
 const usable = computed(() => !needsInstall.value && engine.value.state === 'ok')
 const STATE = { ok: t('in service'), missing: t('not found'), misconfigured: t('misconfigured'), unsupported: t('unsupported version'), failing: t('failing its test run') }
-const SOURCE = { setting: t('wkhtmltopdfPath setting'), providence: t('Providence external_applications.conf'), path: t('server PATH') }
+const SOURCE = { conf: t('conf/labelstudio.conf of the plugin'), providence: t('Providence external_applications.conf'), path: t('system directory') }
+// Direct access to the files of the plugin and of its temporary directory, checked by the server (EngineCheck)
+const exposure = computed(() => startState.value.exposure || null)
+const EXPOSURE = { protected: t('protected'), exposed: t('exposed'), unverified: t('not verified'), reachable: t('answers') }
+const TARGET = { positive: t('Providence page (control)'), plugin: t('Plugin files'), temp: t('Temporary files') }
+// commands to run from outside: the check of the server does not see a proxy in front of it
+const curlCommands = computed(() => Object.values((exposure.value && exposure.value.paths) || {})
+  .filter((p) => typeof p === 'string' && p.startsWith('/'))
+  .map((p) => "curl -s -o /dev/null -w '%{http_code}\\n' --max-redirs 0 " + location.origin + p))
+const sandbox = computed(() => engine.value.sandbox || null)
+const sandboxText = computed(() => {
+  const s = sandbox.value
+  if (!s) return ''
+  const program = String(s.program || '')
+  if (s.networkIsolated === true) return t('{program}: rendering works, network cut', { program })
+  if (s.networkIsolated === false) return t('{program}: rendering works, but the network is NOT cut', { program })
+  return t('{program}: rendering works, network isolation not verified', { program })
+})
 const fmtDate = (d) => (d ? new Date(d).toLocaleString(intlLocale) : '')
-const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt” build, on the web server. Install the wkhtmltox 0.12.6.1 package that matches your system, published at https://github.com/wkhtmltopdf/packaging/releases (for example {command}), then click “Check again”. The wkhtmltopdf package shipped by Debian and Ubuntu does not have the patched Qt and is not suitable. If the program is installed outside the PATH, give its path below.')
+const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt” build, on the web server. Install the wkhtmltox 0.12.6.1 package that matches your system, published at https://github.com/wkhtmltopdf/packaging/releases (for example {command}), then click “Check again”. The wkhtmltopdf package shipped by Debian and Ubuntu does not have the patched Qt and is not suitable. If the program is installed elsewhere than /usr/bin or /usr/local/bin, give its path in conf/labelstudio.conf of the plugin (wkhtmltopdf_path).')
 </script>
 
 <template>
@@ -102,12 +118,23 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
             <dt>{{ t('Version') }}</dt><dd>{{ engine.version || '—' }}<span v-if="engine.patchedQt === true">{{ ' ' + t('with patched Qt') }}</span><span
               v-else-if="engine.patchedQt === false">{{ ' ' + t('without patched Qt') }}</span></dd>
             <dt v-if="engine.reason">{{ t('Reason') }}</dt><dd v-if="engine.reason">{{ engine.reason }}</dd>
+            <template v-if="sandbox"><dt>{{ t('Sandbox') }}</dt><dd :class="sandbox.networkIsolated === true ? 'ok' : 'ko'">{{ sandboxText }}</dd></template>
           </dl>
-          <template v-if="engine.state !== 'ok'">
-            <p class="msg"><TextSlots :text="wkHelp"><template #command><code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code></template></TextSlots></p>
-            <label class="field">{{ t('Path to wkhtmltopdf (wkhtmltopdfPath)') }}
-              <input v-model="path" class="input" type="text" placeholder="/usr/local/bin/wkhtmltopdf" maxlength="500" />
-            </label>
+          <p v-if="engine.ignoredSetting" class="note warn ignored">
+            <Icon name="warning" :size="15" /><span>{{ t('A path of wkhtmltopdf saved from this screen by an earlier version ({path}) is ignored and never run. To use it, write it in conf/labelstudio.conf of the plugin (wkhtmltopdf_path), then click “Check again”.', { path: engine.ignoredSetting }) }}</span>
+          </p>
+          <p v-if="engine.state !== 'ok'" class="msg"><TextSlots :text="wkHelp"><template #command><code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code></template></TextSlots></p>
+          <template v-if="exposure">
+            <h2>{{ t('Direct access to the files') }}</h2>
+            <dl class="kv">
+              <dt>{{ t('State') }}</dt><dd class="exposure" :class="exposure.state === 'protected' ? 'ok' : 'ko'">{{ EXPOSURE[exposure.state] || EXPOSURE.unverified }}</dd>
+              <template v-for="item in exposure.items || []" :key="item.target"><dt>{{ TARGET[item.target] || item.target }}</dt>
+                <dd>{{ EXPOSURE[item.state] || EXPOSURE.unverified }}<span v-if="item.status"> (HTTP {{ item.status }})</span></dd></template>
+            </dl>
+            <p v-if="exposure.reason" class="msg">{{ exposure.reason }}</p>
+            <p v-if="exposure.state === 'exposed'" class="msg">{{ t('The web server serves these files without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride); under nginx, add the refusal blocks given in LISEZMOI.md. Then click “Check again”.') }}</p>
+            <p class="msg">{{ t('This check asks the web server directly, on its own address: a proxy or load balancer in front of it is not seen. From a machine outside, run (403 or 404 expected for each address):') }}</p>
+            <pre v-if="curlCommands.length" class="curl">{{ curlCommands.join('\n') }}</pre>
           </template>
           <button class="btn" :disabled="!!busy" @click="recheck"><Icon name="refresh" :size="15" />{{ busy === 'engine' ? t('Checking…') : t('Check again') }}</button>
         </section>

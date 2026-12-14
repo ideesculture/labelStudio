@@ -24,6 +24,9 @@ final class Http
 	/** Last JSON body read (raw text), for a second decoding into objects. */
 	public static ?string $lastRaw = null;
 
+	/** Tests only: body of the request (null: php://input, which the command line cannot fill). */
+	public static ?string $inputOverride = null;
+
 	/** Header carrying a new CSRF token in the answers to a POST (plan 1.1). */
 	public const CSRF_HEADER = 'X-CSRF-Token';
 
@@ -309,7 +312,7 @@ final class Http
 			$errorCode = 'TOO_LARGE';
 			return null;
 		}
-		$raw = (string)file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
+		$raw = self::$inputOverride ?? (string)file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
 		if (strlen($raw) > self::MAX_BODY) {
 			$errorCode = 'TOO_LARGE';
 			return null;

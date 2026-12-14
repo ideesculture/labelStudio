@@ -16,6 +16,8 @@ export default {
   "Plugin API unavailable (demo).": "API du plugin indisponible (démonstration).",
   "The server is not responding.": "Le serveur ne répond pas.",
   "Server error.": "Erreur du serveur.",
+  "Too many requests: please try again in {seconds} s.": "Trop de requêtes : réessayez dans {seconds} s.",
+  "Too many requests: please try again in a moment.": "Trop de requêtes : réessayez dans un instant.",
   "My group": "Mon groupe",
   "Group": "Groupe",
   "all members of the group": "tous les membres du groupe",

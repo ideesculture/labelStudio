@@ -62,13 +62,26 @@ export const TIMEOUTS = {
   // a template may weigh up to 5 MB (images): sent, validated and stored
   TemplateSave: 3 * 60 * 1000,
   TemplateDuplicate: 2 * 60 * 1000,
-  // creation of a print job: the records of the selection are checked first
-  Jobs: 2 * 60 * 1000,
+  // creation of a print job (synchronous mode: rendered in the request) and follow-up of a job (without FastCGI on
+  // the server, it renders the job of its owner left in the queue): see jobTimeout(); these values apply when the
+  // start-up data do not give pdfTimeoutSeconds
+  Jobs: 7 * 60 * 1000,
+  Job: 7 * 60 * 1000,
 }
 
 // POST requests that change nothing on the server: a delay passed on them says nothing more than "no answer"
 const READ_ONLY_POSTS = new Set(['Records', 'FieldPreview', 'Log'])
-const timeoutFor = (action, given) => (given > 0 ? given : TIMEOUTS[action] || TIMEOUTS.default)
+/**
+ * Wait for Jobs and Job: the longest rendering of the server (settings.pdfTimeoutSeconds) plus 60 s for the reading
+ * of the records and 60 s of margin, never less than the default delay; TIMEOUTS.Jobs when the value is unknown.
+ */
+export function jobTimeout() {
+  const seconds = Number(boot?.settings?.pdfTimeoutSeconds)
+  if (!Number.isInteger(seconds) || seconds <= 0) return TIMEOUTS.Jobs
+  return Math.max(TIMEOUTS.default, (seconds + 120) * 1000)
+}
+const timeoutFor = (action, given) =>
+  given > 0 ? given : action === 'Jobs' || action === 'Job' ? jobTimeout() : TIMEOUTS[action] || TIMEOUTS.default
 
 /* ---------- Session ---------- */
 
@@ -84,6 +97,20 @@ function expired() {
 const isRedirect = (res) => res.type === 'opaqueredirect' || !!res.redirected
 const contentType = (res) => (res.headers && typeof res.headers.get === 'function' && res.headers.get('Content-Type')) || ''
 const deniedWithoutJson = (res) => (res.status === 401 || res.status === 403) && !contentType(res).includes('application/json')
+
+/**
+ * Too many requests (HTTP 429, code RATE_LIMITED): the server limits the calls per user and per minute. The wait comes
+ * from details.retryAfter or from the Retry-After header (seconds); the message of the server is kept when there is
+ * one, otherwise (an answer of a proxy in front of the server, without JSON) a message of the interface.
+ */
+function rateLimited(res, details, serverMessage) {
+  const header = res.headers && typeof res.headers.get === 'function' ? res.headers.get('Retry-After') : null
+  const given = Number.isInteger(details?.retryAfter) ? details.retryAfter : /^\d{1,5}$/.test(String(header || '').trim()) ? Number(header) : null
+  const seconds = given !== null && given > 0 ? given : null
+  const message = serverMessage
+    || (seconds !== null ? t('Too many requests: please try again in {seconds} s.', { seconds }) : t('Too many requests: please try again in a moment.'))
+  return new ApiError('RATE_LIMITED', message, 429, { ...(details || {}), retryAfter: seconds })
+}
 
 function badResponse(status) {
   return new ApiError('BAD_RESPONSE', t('The server sent an unexpected answer (HTTP {status}). Try again in a moment.', { status: status || 0 }), status || 0)
@@ -124,6 +151,7 @@ async function sessionGone(signal) {
  */
 async function notJson(res, signal) {
   if (isRedirect(res)) return expired()
+  if (res.status === 429) return rateLimited(res, null, '')
   if (deniedWithoutJson(res) && (await sessionGone(signal))) return expired()
   return badResponse(res.status)
 }
@@ -320,6 +348,7 @@ async function call(method, action, { query = null, body = null, signal = null, 
   if (!json || json.ok !== true) {
     const e = (json && json.error) || {}
     if (e.code === 'SESSION_EXPIRED') throw expired()
+    if (e.code === 'RATE_LIMITED' || res.status === 429) throw rateLimited(res, e.details || null, e.message || '')
     throw new ApiError(e.code || 'INTERNAL', e.message || t('Server error.'), res.status, e.details || null)
   }
   // an answer of the API: the session is valid (again, after a new login)

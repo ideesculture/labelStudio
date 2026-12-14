@@ -380,3 +380,61 @@ describe('delays', () => {
     expect(sent).toHaveLength(1)
   })
 })
+
+describe('too many requests (HTTP 429, RATE_LIMITED)', () => {
+  it('keeps the message of the server, the wait of details.retryAfter, and the new token of the answer', async () => {
+    server(({ action }) => (action === 'Records'
+      ? json({ ok: false, error: { code: 'RATE_LIMITED', message: 'Trop de requêtes : réessayez dans 12 s.', details: { retryAfter: 12 } }, meta: { csrfToken: 'after-429' } },
+        { 'Retry-After': '12', 'X-CSRF-Token': 'after-429' }, 429)
+      : json({ ok: true, data: {} })))
+    await expect(mod.api.post('Records', {})).rejects.toMatchObject({ code: 'RATE_LIMITED', status: 429, message: 'Trop de requêtes : réessayez dans 12 s.', details: { retryAfter: 12 } })
+    await mod.api.post('Log', {})
+    expect(sent.map((c) => c.token)).toEqual(['boot-token', 'after-429'])
+  })
+
+  it('understands a 429 without JSON (proxy in front of the server): message of the interface with the wait of Retry-After', async () => {
+    server(() => html(429, { headers: new Headers({ 'Content-Type': 'text/html', 'Retry-After': '30' }) }))
+    const err = await mod.api.post('Jobs', {}).catch((e) => e)
+    expect(err).toBeInstanceOf(mod.ApiError)
+    expect(err).toMatchObject({ code: 'RATE_LIMITED', status: 429, details: { retryAfter: 30 } })
+    expect(err.message).toContain('30')
+    expect(err.message).not.toContain('HTTP 429')
+    // no probe of the session: a 429 is not an expired session
+    expect(sent.map((c) => c.action)).toEqual(['Jobs'])
+    expect(parent.postMessage).not.toHaveBeenCalled()
+  })
+
+  it('without a wait given, still a message of the interface', async () => {
+    server(() => json({ ok: false, error: { code: 'RATE_LIMITED' } }, {}, 429))
+    const err = await mod.api.get('Templates').catch((e) => e)
+    expect(err).toMatchObject({ code: 'RATE_LIMITED', status: 429, details: { retryAfter: null } })
+    expect(err.message).not.toBe('')
+    expect(err.message).not.toContain('{seconds}')
+  })
+})
+
+describe('delay of the print jobs', () => {
+  it('waits for Jobs and Job longer than the longest rendering of the server', async () => {
+    mod.applyStatus({ settings: { pdfTimeoutSeconds: 1800 } })
+    expect(mod.jobTimeout()).toBe((1800 + 120) * 1000)
+    mod.applyStatus({ settings: { pdfTimeoutSeconds: 30 } })
+    expect(mod.jobTimeout()).toBe(150 * 1000)
+  })
+
+  it('waits 7 minutes when pdfTimeoutSeconds is unknown', () => {
+    mod.applyStatus({ settings: {} })
+    expect(mod.jobTimeout()).toBe(7 * 60 * 1000)
+  })
+
+  it('applies it to GET Job: no abandon before the end of a rendering of the server', async () => {
+    vi.useFakeTimers()
+    mod.applyStatus({ settings: { pdfTimeoutSeconds: 300 } })
+    server((call, init) => new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))))
+    let done = false
+    mod.api.get('Job', { id: 'j1' }).catch(() => { done = true })
+    await vi.advanceTimersByTimeAsync(300 * 1000)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(120 * 1000)
+    expect(done).toBe(true)
+  })
+})

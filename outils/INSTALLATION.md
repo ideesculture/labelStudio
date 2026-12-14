@@ -6,7 +6,7 @@ La documentation complète (droits, mise à jour, retrait, exploitation) est dan
 ## Avant de commencer
 
 - Providence 2.0 ou plus récent, PHP 8.1 à 8.4, fonction `proc_open` autorisée.
-- wkhtmltopdf 0.12.6.1 « with patched qt » (paquet wkhtmltox) sur le serveur web. Sans lui, le plugin s'installe mais reste bloqué : aucun bouton n'apparaît.
+- wkhtmltopdf 0.12.6.1 « with patched qt » (paquet wkhtmltox) sur le serveur web, dans `/usr/local/bin` ou `/usr/bin` (ailleurs : `wkhtmltopdf_path` dans `conf/labelstudio.conf`, voir `LISEZMOI.md`). Sans lui, le plugin s'installe mais reste bloqué : aucun bouton n'apparaît.
 - Tant que les tables ne sont pas installées (étape 4), aucun bouton n'apparaît non plus.
 - Une sauvegarde récente de la base de Providence.
 
@@ -32,13 +32,13 @@ La version du plugin et celle de ses tables sont affichées sur l'écran d'insta
 
 ## Fichiers servis et authentification
 
-Tous les fichiers de l'interface (JavaScript, CSS, polices) passent par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`). Ils sont donc soumis à l'authentification de Providence, SSO compris. Le fichier `labelStudio/.htaccess` interdit tout accès direct au répertoire.
+Tous les fichiers de l'interface (JavaScript, CSS, polices) passent par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`). Ils sont donc soumis à l'authentification de Providence, SSO compris. Le fichier `labelStudio/.htaccess` interdit tout accès direct au répertoire ; il n'agit que sous Apache avec `AllowOverride`. Sous nginx, ou avec `AllowOverride None`, ajouter les règles de refus données dans `LISEZMOI.md` (« Durcissement de l'hébergement ») : l'écran d'installation indique si les fichiers du plugin ou de son répertoire temporaire sont exposés. L'archive ne contient ni les essais (`tests/`) ni les outils de développement.
 
 L'interface compilée ne contient aucune donnée réelle, aucune adresse de serveur et aucun secret.
 
 ## Mise à jour
 
-Remplacer le répertoire `app/plugins/labelStudio` par celui de la nouvelle archive, puis ouvrir labelstudio en administrateur. Si les tables doivent évoluer, l'écran d'installation propose **Mettre à jour**.
+Remplacer le répertoire `app/plugins/labelStudio` par celui de la nouvelle archive (en gardant `conf/labelstudio.conf` s'il existe), puis ouvrir labelstudio en administrateur. Si les tables doivent évoluer, l'écran d'installation propose **Mettre à jour**. Un chemin de wkhtmltopdf saisi dans l'écran d'installation d'une version précédente n'est plus pris en compte : l'écran le signale, voir `LISEZMOI.md` (« Mise à jour »).
 
 ## Retrait
 

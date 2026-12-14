@@ -12,7 +12,7 @@
  *
  * Installation screen, rendered inside the classic Providence page (menu,
  * header, footer): plugin tables and PDF engine. The buttons call the
- * plugin API (Migrate, SettingsSave, EngineCheck) through host/install.js,
+ * plugin API (Migrate, EngineCheck) through host/install.js,
  * whose settings sit in a JSON data element: no inline script or style.
  */
 
@@ -27,6 +27,9 @@ $rights = (array)($boot['rights'] ?? []);
 $canConfigure = !empty($rights['configure']);
 $schemaState = (string)($schema['state'] ?? '');
 $engineState = (string)($engine['state'] ?? '');
+$exposure = is_array($boot['exposure'] ?? null) ? $boot['exposure'] : null;
+$sandbox = is_array($engine['sandbox'] ?? null) ? $engine['sandbox'] : null;
+$ignored = is_string($engine['ignoredSetting'] ?? null) ? $engine['ignoredSetting'] : '';
 $needsInstall = in_array($schemaState, ['absent', 'error', 'outdated'], true);
 $upgrade = ($schemaState === 'outdated');
 $e = static fn ($s): string => htmlspecialchars((string)$s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -75,12 +78,41 @@ $js = [
 		<br/><?= $e($engine['reason']); ?>
 <?php 	} ?>
 	</p>
+<?php 	if (!empty($engine['source'])) { ?>
+	<p id="labelstudio-engine-source"><?= $e(I18n::t('host.engine_source.' . (string)$engine['source'])); ?></p>
+<?php 	} ?>
+<?php 	if ($sandbox) { ?>
+	<p id="labelstudio-sandbox" data-isolated="<?= $e(var_export($sandbox['networkIsolated'] ?? null, true)); ?>"><?= $e(I18n::t('host.sandbox.' . (($sandbox['networkIsolated'] ?? null) === true ? 'isolated' : (($sandbox['networkIsolated'] ?? null) === false ? 'open' : 'unknown')), ['program' => (string)($sandbox['program'] ?? '')])); ?></p>
+<?php 	} ?>
+<?php 	if ($ignored !== '') { ?>
+	<p id="labelstudio-ignored-setting"><strong><?= $e(I18n::t('host.ignored_setting', ['path' => $ignored])); ?></strong><br/><code>wkhtmltopdf_path = <?= $e($ignored); ?></code></p>
+<?php 	} ?>
 <?php 	if ($engineState !== 'ok') { ?>
 	<p><?= $e(I18n::t('host.engine_message')); ?></p>
-	<p>
-		<label for="labelstudio-path"><?= $e(I18n::t('host.engine_path')); ?></label>
-		<input type="text" id="labelstudio-path" size="50" placeholder="/usr/local/bin/wkhtmltopdf"/>
+<?php 	} ?>
+
+	<h2><?= $e(I18n::t('host.exposure')); ?></h2>
+<?php 	$exposureState = (string)($exposure['state'] ?? 'unverified'); ?>
+	<p id="labelstudio-exposure" data-state="<?= $e($exposureState); ?>">
+		<strong><?= $e(I18n::t('host.exposure_state.' . (in_array($exposureState, ['protected', 'exposed', 'unverified'], true) ? $exposureState : 'unverified'))); ?></strong>
+<?php 	if (!empty($exposure['reason'])) { ?>
+		<br/><?= $e($exposure['reason']); ?>
+<?php 	} ?>
 	</p>
+<?php 	if ($exposure && !empty($exposure['items'])) { ?>
+	<ul>
+<?php 		foreach ((array)$exposure['items'] as $item) { ?>
+		<li><code><?= $e($item['path'] ?? '—'); ?></code> : <?= $e(I18n::t('host.exposure_state.' . (in_array($item['state'] ?? '', ['protected', 'exposed', 'unverified', 'reachable'], true) ? $item['state'] : 'unverified'))); ?><?= isset($item['status']) ? ' (HTTP ' . (int)$item['status'] . ')' : ''; ?></li>
+<?php 		} ?>
+	</ul>
+<?php 	} ?>
+<?php 	if ($exposureState === 'exposed') { ?>
+	<p id="labelstudio-exposure-fix"><?= $e(I18n::t('host.exposure_fix')); ?></p>
+<?php 	} ?>
+<?php 	$outside = array_filter((array)($exposure['paths'] ?? []), 'is_string'); ?>
+	<p id="labelstudio-exposure-scope"><?= $e(I18n::t('host.exposure_scope')); ?></p>
+<?php 	if ($outside) { ?>
+	<pre id="labelstudio-exposure-curl"><?php foreach ($outside as $p) { echo $e("curl -s -o /dev/null -w '%{http_code}\n' --max-redirs 0 " . Http::siteOrigin() . $p) . "\n"; } ?></pre>
 <?php 	} ?>
 	<p><?= $button('labelstudio-recheck', I18n::t('host.recheck_button')); ?></p>
 <?php } ?>

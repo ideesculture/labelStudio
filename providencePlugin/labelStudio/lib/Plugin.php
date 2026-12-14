@@ -43,6 +43,23 @@ final class Plugin
 	/** Tests only: another root directory for the files of the plugin (null: the plugin directory). */
 	public static ?string $dirOverride = null;
 
+	/**
+	 * Tests only: values of conf/labelstudio.conf (null: the file is read).
+	 * @var array<string, mixed>|null
+	 */
+	public static ?array $confOverride = null;
+
+	/** Tests only: another configuration file whose safety is checked (null: conf/labelstudio.conf). */
+	public static ?string $confFileOverride = null;
+
+	/** Tests only: another temporary directory (null: caGetTempDirPath()/labelstudio). */
+	public static ?string $tempOverride = null;
+
+	/** Files written in the temporary directory so that the web server never serves it (plan 1.5). */
+	public const TEMP_HTACCESS = "# labelstudio: job files (PDF, print documents), never served directly.\n"
+		. "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n"
+		. "<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n";
+
 	public static function dir(): string
 	{
 		return self::$dirOverride ?? dirname(__DIR__);
@@ -112,21 +129,88 @@ final class Plugin
 		return $out;
 	}
 
+	/**
+	 * Value of a key of conf/labelstudio.conf (optional file): string, list,
+	 * or null when the file or the key is missing. Settings that a user of the
+	 * interface must never change (path of wkhtmltopdf, sandbox, quotas) are
+	 * read here only, never from the labelstudio_settings table.
+	 */
+	public static function conf(string $key): mixed
+	{
+		if (self::$confOverride !== null) {
+			return self::$confOverride[$key] ?? null;
+		}
+		$file = self::path('conf/labelstudio.conf');
+		if (!is_file($file) || !class_exists('\Configuration')) {
+			return null;
+		}
+		try {
+			$value = \Configuration::load($file)->get($key);
+		} catch (\Throwable $e) {
+			return null;
+		}
+		return ($value === null || $value === false || $value === '') ? null : $value;
+	}
+
+	/** Path of the configuration file of the plugin (optional). */
+	public static function confFile(): string
+	{
+		return self::$confFileOverride ?? self::path('conf/labelstudio.conf');
+	}
+
+	/** Whole number of conf/labelstudio.conf within bounds, or the default value. */
+	public static function confInt(string $key, int $default, int $min, int $max): int
+	{
+		$value = self::conf($key);
+		if (is_int($value) || (is_string($value) && preg_match('/^\s*[0-9]{1,9}\s*$/', $value))) {
+			$value = (int)$value;
+			if ($value >= $min && $value <= $max) {
+				return $value;
+			}
+		}
+		return $default;
+	}
+
 	public static function disabledReason(): ?string
 	{
 		self::isEnabled();
 		return self::$disabledReason;
 	}
 
-	/** Temporary directory of the plugin: caGetTempDirPath()/labelstudio. */
+	/**
+	 * Temporary directory of the plugin: caGetTempDirPath()/labelstudio
+	 * (app/tmp/labelstudio by default, inside the web root). On creation, and
+	 * whenever they are missing, a .htaccess that refuses every access
+	 * (Apache 2.4 and 2.2) and an empty index.html are written there (plan 1.5).
+	 */
 	public static function tempDir(): string
 	{
-		$base = function_exists('caGetTempDirPath') ? (string)caGetTempDirPath() : sys_get_temp_dir();
-		$dir = rtrim($base, '/') . '/labelstudio';
+		if (self::$tempOverride !== null) {
+			$dir = self::$tempOverride;
+		} else {
+			$base = function_exists('caGetTempDirPath') ? (string)caGetTempDirPath() : sys_get_temp_dir();
+			$dir = rtrim($base, '/') . '/labelstudio';
+		}
 		if (!is_dir($dir)) {
 			@mkdir($dir, 0700, true);
 		}
+		self::protectDir($dir);
 		return $dir;
+	}
+
+	/** Writes the refusal .htaccess and the empty index.html of a directory when they are missing. */
+	public static function protectDir(string $dir): void
+	{
+		if (!is_dir($dir) || is_link($dir)) {
+			return;
+		}
+		foreach (['.htaccess' => self::TEMP_HTACCESS, 'index.html' => ''] as $name => $content) {
+			$file = $dir . '/' . $name;
+			if (!is_file($file) && !is_link($file)) {
+				@file_put_contents($file, $content, LOCK_EX);
+				@chmod($file, 0644);
+			}
+		}
 	}
 
 	/** Root of the Providence URLs (__CA_URL_ROOT__). */

@@ -27,7 +27,6 @@ final class Settings
 			'tables' => Plugin::TABLES,
 			'openMode' => 'iframe',
 			'singlePageEngine' => 'server',
-			'wkhtmltopdfPath' => '',
 			'pdfTimeoutSeconds' => 300,
 			'syncMaxPages' => 2,
 			'maxSelection' => 20000,
@@ -56,12 +55,35 @@ final class Settings
 		'selectionRetentionHours' => [1, 168],
 	];
 
+	/**
+	 * Former setting of the path of wkhtmltopdf (up to 1.0.0-rc.17), stored in
+	 * the table by the installation screen. No longer read nor written: the
+	 * path comes from conf/labelstudio.conf or external_applications.conf
+	 * only (security plan 1.2). A value still in the table is only reported.
+	 */
+	public const LEGACY_ENGINE_PATH = 'wkhtmltopdfPath';
+
 	/** @var array<string, mixed>|null */
 	private static ?array $cache = null;
+
+	/** Value of the former wkhtmltopdfPath setting found in the table ('' when none). */
+	private static string $legacyEnginePath = '';
 
 	public static function reset(): void
 	{
 		self::$cache = null;
+		self::$legacyEnginePath = '';
+	}
+
+	/**
+	 * Path of wkhtmltopdf saved by an earlier version through the interface,
+	 * ignored (never run), or null. Shown on the installation screen with the
+	 * way to move it to the configuration file.
+	 */
+	public static function legacyEnginePath(): ?string
+	{
+		self::all();
+		return self::$legacyEnginePath !== '' ? self::$legacyEnginePath : null;
 	}
 
 	/** @return array<string, mixed> */
@@ -78,6 +100,11 @@ final class Settings
 				if ($res) {
 					while ($res->nextRow()) {
 						$key = (string)$res->get('setting_key');
+						if ($key === self::LEGACY_ENGINE_PATH) {
+							$legacy = json_decode((string)$res->get('value'), true);
+							self::$legacyEnginePath = is_string($legacy) ? mb_substr(trim($legacy), 0, 500) : '';
+							continue;
+						}
 						if (!array_key_exists($key, $values)) {
 							continue;
 						}
@@ -109,6 +136,8 @@ final class Settings
 			'singlePageEngine' => $all['singlePageEngine'],
 			'tables' => array_values($all['tables']),
 			'dateFormat' => $all['dateFormat'],
+			// longest rendering on the server: the client waits for a job at least that long (src/lib/api.js)
+			'pdfTimeoutSeconds' => (int)$all['pdfTimeoutSeconds'],
 		];
 	}
 
@@ -119,6 +148,10 @@ final class Settings
 	{
 		$err = static fn (string $m): array => [['path' => '/' . $key, 'message' => $m]];
 		$defaults = self::defaults();
+		if ($key === self::LEGACY_ENGINE_PATH) {
+			// security plan 1.2: the path of the program is no longer a setting of the interface
+			return $err(I18n::t('settings.engine_path_conf'));
+		}
 		if (!array_key_exists($key, $defaults)) {
 			return $err(I18n::t('settings.unknown'));
 		}
@@ -146,14 +179,6 @@ final class Settings
 				return in_array($value, ['server', 'browser'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'server', 'b' => 'browser']));
 			case 'assetsMode':
 				return in_array($value, ['controller', 'direct'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'controller', 'b' => 'direct']));
-			case 'wkhtmltopdfPath':
-				if (!is_string($value) || strlen($value) > 500) {
-					return $err(I18n::t('settings.path_too_long'));
-				}
-				if ($value !== '' && $value[0] !== '/') {
-					return $err(I18n::t('settings.path_absolute'));
-				}
-				return [];
 			case 'jobMemoryLimit':
 				return (is_string($value) && preg_match('/^[0-9]+[MG]$/', $value)) ? [] : $err(I18n::t('settings.memory_limit'));
 			case 'allowCrossTableTemplates':
@@ -162,6 +187,23 @@ final class Settings
 				return (is_string($value) && $value !== '' && strlen($value) <= 50) ? [] : $err(I18n::t('settings.date_format'));
 		}
 		return [];
+	}
+
+	/**
+	 * Removes the former wkhtmltopdfPath row once it has been reported (saving
+	 * of the settings, or new check of the engine when wkhtmltopdf_path is set
+	 * in conf/labelstudio.conf). True when a row was removed.
+	 */
+	public static function forgetLegacyEnginePath(int $userId): bool
+	{
+		$legacy = self::legacyEnginePath();
+		if ($legacy === null) {
+			return false;
+		}
+		Schema::db()->query('DELETE FROM labelstudio_settings WHERE setting_key = ?', [self::LEGACY_ENGINE_PATH]);
+		EventLog::sys('config.settings', 'Former wkhtmltopdfPath setting removed (never run)', ['path' => $legacy, 'removed_by' => $userId]);
+		self::reset();
+		return true;
 	}
 
 	/**

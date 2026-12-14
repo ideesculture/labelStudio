@@ -25,7 +25,7 @@ use LabelStudio\Settings;
  *
  * The result of the full check is kept in CompositeCache
  * (labelstudio namespace, engine key), tied to the fingerprint of the program
- * (path, size, date, inode) and to the wkhtmltopdfPath setting. On every
+ * (path, size, date, inode) and to the engine keys of conf/labelstudio.conf. On every
  * request: lookup and stat() only; full check if the
  * fingerprint has changed, after 24 hours, or on demand (EngineCheck).
  */
@@ -41,34 +41,249 @@ final class Engine
 	private static ?array $state = null;
 
 	/**
-	 * Accepted candidate: absolute path of an executable regular file whose
-	 * name starts with wkhtmltopdf.
+	 * Directories where wkhtmltopdf and the sandbox programs are accepted,
+	 * compared after realpath (security plan 1.2). /bin and /usr/sbin are often
+	 * links to /usr/bin: both forms are listed.
 	 */
-	public static function isValidCandidate(string $path): bool
+	public const SYSTEM_DIRS = ['/usr/bin', '/usr/local/bin', '/bin', '/usr/sbin', '/usr/local/sbin', '/opt/wkhtmltox/bin', '/usr/local/wkhtmltox/bin'];
+
+	/** Names accepted for wkhtmltopdf (path given and path resolved). */
+	private const ENGINE_NAME = '/^wkhtmltopdf(-[A-Za-z0-9._]{1,40})?$/';
+
+	/** Programs accepted as the first item of sandbox_command (conf/labelstudio.conf). */
+	public const SANDBOX_PROGRAMS = ['bwrap', 'unshare'];
+
+	/** Tests only: other accepted directories (null: SYSTEM_DIRS). @var list<string>|null */
+	public static ?array $systemDirsOverride = null;
+
+	/** Refusals already logged during this request (path|reason). @var array<string, bool> */
+	private static array $refusalsLogged = [];
+
+	/** @return list<string> accepted directories, resolved */
+	private static function systemDirs(): array
 	{
-		if ($path === '' || $path[0] !== '/' || str_contains($path, "\0")) {
-			return false;
+		$dirs = [];
+		foreach (self::$systemDirsOverride ?? self::SYSTEM_DIRS as $dir) {
+			$real = @realpath($dir);
+			if ($real !== false) {
+				$dirs[] = $real;
+			}
 		}
-		if (strncmp(basename($path), 'wkhtmltopdf', 11) !== 0) {
-			return false;
-		}
-		$real = @realpath($path);
-		return $real !== false && is_file($real) && is_executable($real);
+		return array_values(array_unique($dirs));
 	}
 
 	/**
-	 * Lookup (§ i.1): setting, then external_applications.conf, then PATH,
-	 * /usr/local/bin and /usr/bin. An invalid configured source does not fall
-	 * back to the next one.
+	 * Why a program may not be run, or null when it may (security plan 1.2):
+	 * absolute path, expected name (before and after realpath), regular
+	 * executable file, in a directory of the closed list once resolved, file and
+	 * directory writable neither by everyone nor by the user of the web server,
+	 * owned by root (or, when the web server is not root, by another account
+	 * that cannot be the web server). The ownership rules apply when the POSIX
+	 * extension is there; is_writable() covers the rest.
+	 * @param string $kind 'engine' (wkhtmltopdf) or 'sandbox' (SANDBOX_PROGRAMS)
+	 */
+	public static function refusal(string $path, string $kind = 'engine'): ?string
+	{
+		$nameOk = static fn (string $p): bool => $kind === 'engine'
+			? (bool)preg_match(self::ENGINE_NAME, basename($p))
+			: in_array(basename($p), self::SANDBOX_PROGRAMS, true);
+		if ($path === '' || $path[0] !== '/' || strlen($path) > 500 || preg_match('/[\x00-\x1F\x7F]/', $path)) {
+			return 'not an absolute path';
+		}
+		if (!$nameOk($path)) {
+			return 'unexpected program name';
+		}
+		$real = @realpath($path);
+		if ($real === false || !is_file($real)) {
+			return 'missing or not a regular file';
+		}
+		if (!$nameOk($real)) {
+			return 'unexpected program name once resolved';
+		}
+		if (!is_executable($real)) {
+			return 'not executable';
+		}
+		$dir = dirname($real);
+		if (!in_array($dir, self::systemDirs(), true)) {
+			return 'outside the accepted directories';
+		}
+		foreach (['file' => $real, 'directory' => $dir] as $what => $p) {
+			$mode = @fileperms($p);
+			if ($mode === false) {
+				return $what . ' unreadable';
+			}
+			if ($mode & 0002) {
+				return $what . ' writable by everyone';
+			}
+		}
+		$euid = function_exists('posix_geteuid') ? posix_geteuid() : null;
+		if ($euid !== 0 && (is_writable($real) || is_writable($dir))) {
+			return 'writable by the web server user';
+		}
+		// root only (security plan 1.2): no other account may replace the program
+		foreach (['file' => $real, 'directory' => $dir] as $what => $p) {
+			$owner = @fileowner($p);
+			if ($owner === false) {
+				return $what . ' owner unknown';
+			}
+			if ($owner !== 0) {
+				return $what . ' not owned by root';
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Resolved path of an accepted program (the path that is run, never the
+	 * path given, so that a link changed after the check is not followed), or
+	 * null when refused.
+	 */
+	public static function resolved(string $path, string $kind = 'engine'): ?string
+	{
+		if (self::refusal($path, $kind) !== null) {
+			return null;
+		}
+		$real = @realpath($path);
+		return $real === false ? null : $real;
+	}
+
+	/**
+	 * Files that Configuration::load() of Providence reads for a configuration
+	 * file: the file itself, then the overrides of the same name in the local
+	 * configuration directory, in the configuration of the default theme, the
+	 * file named after the application, and the conf/ directories of the themes
+	 * (inheritance). Only those that exist.
+	 * @return list<string>
+	 */
+	public static function configFiles(string $file): array
+	{
+		$name = basename($file);
+		$list = [$file];
+		if (defined('__CA_LOCAL_CONFIG_DIRECTORY__')) {
+			$list[] = __CA_LOCAL_CONFIG_DIRECTORY__ . '/' . $name;
+			if (defined('__CA_APP_NAME__')) {
+				$list[] = __CA_LOCAL_CONFIG_DIRECTORY__ . '/' . pathinfo($name, PATHINFO_FILENAME) . '_' . __CA_APP_NAME__ . '.' . pathinfo($name, PATHINFO_EXTENSION);
+			}
+		}
+		if (defined('__CA_DEFAULT_THEME_CONFIG_DIRECTORY__')) {
+			$list[] = __CA_DEFAULT_THEME_CONFIG_DIRECTORY__ . '/' . $name;
+		}
+		if (defined('__CA_THEMES_DIR__')) {
+			foreach (glob(__CA_THEMES_DIR__ . '/*/conf/' . $name) ?: [] as $themed) {
+				$list[] = $themed;
+			}
+		}
+		return array_values(array_unique(array_filter($list, 'file_exists')));
+	}
+
+	/**
+	 * Why a configuration file may not give a program to run (wkhtmltopdf_path
+	 * and sandbox_command of conf/labelstudio.conf, wkhtmltopdf_app of
+	 * external_applications.conf), or null: each file read for it (see
+	 * configFiles()) and its directory must be writable neither by everyone
+	 * nor by the user of the web server, nor owned by it (it could change
+	 * their mode); when PHP runs as root, owned by root. Whoever can change
+	 * these keys chooses what the server runs.
+	 * @param string|null $file null: conf/labelstudio.conf
+	 */
+	public static function confRefusal(?string $file = null): ?string
+	{
+		$files = self::configFiles($file ?? Plugin::confFile());
+		if (!$files) {
+			return 'configuration file unreadable';
+		}
+		$euid = function_exists('posix_geteuid') ? posix_geteuid() : null;
+		foreach ($files as $one) {
+			$real = @realpath($one);
+			if ($real === false || !is_file($real)) {
+				return 'configuration file unreadable';
+			}
+			foreach (['configuration file' => $real, 'configuration directory' => dirname($real)] as $what => $p) {
+				$mode = @fileperms($p);
+				$owner = @fileowner($p);
+				if ($mode === false || $owner === false) {
+					return $what . ' unreadable (' . $real . ')';
+				}
+				if ($mode & 0002) {
+					return $what . ' writable by everyone (' . $real . ')';
+				}
+				if ($euid !== 0 && is_writable($p)) {
+					return $what . ' writable by the web server user (' . $real . ')';
+				}
+				if ($euid !== null && ($owner === $euid && $euid !== 0 || $euid === 0 && $owner !== 0)) {
+					return $what . ' owned by the user of the web server (' . $real . ')';
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Accepted candidate for wkhtmltopdf (see refusal()). */
+	public static function isValidCandidate(string $path): bool
+	{
+		return self::refusal($path, 'engine') === null;
+	}
+
+	/**
+	 * Logs a refused candidate (ERR engine.path_refused): once per request, and
+	 * once per day for the same path and reason when the cache is available.
+	 */
+	private static function logRefusal(string $path, string $source, string $reason): void
+	{
+		$key = $source . '|' . $path . '|' . $reason;
+		if (isset(self::$refusalsLogged[$key])) {
+			return;
+		}
+		self::$refusalsLogged[$key] = true;
+		$cacheKey = 'refusal_' . sha1($key);
+		if (class_exists('\CompositeCache')) {
+			try {
+				if (\CompositeCache::fetch($cacheKey, self::CACHE_NS)) {
+					return;
+				}
+				\CompositeCache::save($cacheKey, 1, self::CACHE_NS, self::CHECK_TTL);
+			} catch (\Throwable $e) {
+				// cache unavailable: logged once per request
+			}
+		}
+		EventLog::err('engine.path_refused', 'Program refused: ' . $reason, ['path' => mb_substr($path, 0, 500), 'source' => $source, 'reason' => $reason]);
+	}
+
+	/**
+	 * Lookup (§ i.1, security plan 1.2): wkhtmltopdf_path of
+	 * conf/labelstudio.conf, then external_applications.conf of Providence,
+	 * then the directories of SYSTEM_DIRS. Never the labelstudio_settings table
+	 * (a value left there by an earlier version is ignored, see
+	 * Settings::legacyEnginePath), never the PATH of the web server. An invalid
+	 * configured source does not fall back to the next one.
 	 * @return array{path: ?string, source: ?string, state: ?string, reason: ?string}
 	 */
 	public static function locate(): array
 	{
-		$setting = (string)(Settings::get('wkhtmltopdfPath') ?? '');
-		if ($setting !== '') {
-			return self::isValidCandidate($setting)
-				? ['path' => $setting, 'source' => 'setting', 'state' => null, 'reason' => null]
-				: ['path' => $setting, 'source' => 'setting', 'state' => 'misconfigured', 'reason' => I18n::t('engine.reason.setting_invalid')];
+		$loc = self::locateProgram();
+		if ($loc['state'] === null) {
+			$sandbox = self::sandbox();
+			if ($sandbox['error'] !== null) {
+				return ['path' => $loc['path'], 'source' => $loc['source'], 'state' => 'misconfigured', 'reason' => $sandbox['error']];
+			}
+		}
+		return $loc;
+	}
+
+	/** @return array{path: ?string, source: ?string, state: ?string, reason: ?string} */
+	private static function locateProgram(): array
+	{
+		$conf = Plugin::conf('wkhtmltopdf_path');
+		if ($conf !== null) {
+			$path = is_string($conf) ? trim($conf) : '';
+			$why = self::confRefusal() ?? (is_string($conf) ? self::refusal($path) : 'not a single path');
+			if ($why === null && ($real = self::resolved($path)) !== null) {
+				return ['path' => $real, 'source' => 'conf', 'state' => null, 'reason' => null];
+			}
+			$why ??= 'missing or not a regular file';
+			self::logRefusal($path, 'conf', $why);
+			return ['path' => $path !== '' ? $path : null, 'source' => 'conf', 'state' => 'misconfigured',
+				'reason' => I18n::t('engine.reason.conf_invalid', ['detail' => $why])];
 		}
 		$providence = null;
 		if (function_exists('caGetExternalApplicationPath')) {
@@ -78,37 +293,131 @@ final class Engine
 				$providence = null;
 			}
 		}
+		if (is_string($providence) && trim($providence) !== '' && defined('__CA_CONF_DIR__')
+			&& ($unsafe = self::confRefusal(__CA_CONF_DIR__ . '/external_applications.conf')) !== null) {
+			// same rule as conf/labelstudio.conf: a value from a file the web server can change is not trusted. The
+			// lookup goes on in the system directories only, whose checks do not depend on any file
+			self::logRefusal(trim($providence), 'providence', $unsafe);
+			$providence = null;
+		}
 		if (is_string($providence) && trim($providence) !== '') {
 			$providence = trim($providence);
-			if (self::isValidCandidate($providence)) {
-				return ['path' => $providence, 'source' => 'providence', 'state' => null, 'reason' => null];
+			$why = self::refusal($providence);
+			if ($why === null && ($real = self::resolved($providence)) !== null) {
+				return ['path' => $real, 'source' => 'providence', 'state' => null, 'reason' => null];
 			}
+			$why ??= 'missing or not a regular file';
 			// Providence lists several default paths: only an existing path
 			// counts as a configured source.
 			if (file_exists($providence)) {
-				return ['path' => $providence, 'source' => 'providence', 'state' => 'misconfigured', 'reason' => I18n::t('engine.reason.providence_invalid')];
+				self::logRefusal($providence, 'providence', $why);
+				return ['path' => $providence, 'source' => 'providence', 'state' => 'misconfigured',
+					'reason' => I18n::t('engine.reason.providence_invalid', ['detail' => $why])];
 			}
 		}
-		$dirs = array_filter(explode(':', (string)getenv('PATH')));
-		$dirs[] = '/usr/local/bin';
-		$dirs[] = '/usr/bin';
-		foreach (array_unique($dirs) as $dir) {
+		foreach (self::$systemDirsOverride ?? self::SYSTEM_DIRS as $dir) {
 			$candidate = rtrim($dir, '/') . '/wkhtmltopdf';
-			if ($dir !== '' && $dir[0] === '/' && self::isValidCandidate($candidate)) {
-				return ['path' => $candidate, 'source' => 'path', 'state' => null, 'reason' => null];
+			if (!file_exists($candidate)) {
+				continue;
 			}
+			$why = self::refusal($candidate);
+			if ($why === null && ($real = self::resolved($candidate)) !== null) {
+				return ['path' => $real, 'source' => 'path', 'state' => null, 'reason' => null];
+			}
+			$why ??= 'missing or not a regular file';
+			self::logRefusal($candidate, 'path', $why);
 		}
 		return ['path' => null, 'source' => null, 'state' => 'missing', 'reason' => I18n::t('engine.reason.missing')];
 	}
 
+	/**
+	 * Sandbox prefix of conf/labelstudio.conf (sandbox_command, a list such as
+	 * [/usr/bin/bwrap, --unshare-net, …]), checked like the path of the
+	 * engine: its program must pass refusal(…, 'sandbox'); the other items are
+	 * plain arguments (no shell ever reads them). A sandbox that is asked for
+	 * but invalid stops the engine (error set), it is never left out.
+	 * @return array{command: list<string>, error: ?string}
+	 */
+	public static function sandbox(): array
+	{
+		$conf = Plugin::conf('sandbox_command');
+		if ($conf === null) {
+			return ['command' => [], 'error' => null];
+		}
+		$fail = static fn (string $why): array => ['command' => [], 'error' => I18n::t('engine.reason.sandbox_invalid', ['detail' => $why])];
+		if (($why = self::confRefusal()) !== null) {
+			// the arguments are free (bwrap can run any program): the file that gives them must be safe
+			return $fail($why);
+		}
+		if (!is_array($conf) || !array_is_list($conf) || !$conf) {
+			return $fail('a list [program, arguments…] is expected');
+		}
+		if (count($conf) > 64) {
+			return $fail('64 items at most');
+		}
+		$command = [];
+		foreach ($conf as $item) {
+			if (!is_string($item) || $item === '' || strlen($item) > 500 || preg_match('/[\x00-\x1F\x7F]/', $item)) {
+				return $fail('invalid item');
+			}
+			$command[] = $item;
+		}
+		$why = self::refusal($command[0], 'sandbox');
+		$real = $why === null ? self::resolved($command[0], 'sandbox') : null;
+		if ($real === null) {
+			$why ??= 'missing or not a regular file';
+			self::logRefusal($command[0], 'sandbox', $why);
+			return $fail($why);
+		}
+		// the resolved program is run, not the path given
+		$command[0] = $real;
+		return ['command' => $command, 'error' => null];
+	}
+
+	/**
+	 * Reads /proc/net/dev as a process of the sandbox sees it: true when the
+	 * only network interface is the loopback (network namespace without
+	 * network), false when there is another one, null when it cannot be read.
+	 */
+	public static function networkIsolated(array $sandbox): ?bool
+	{
+		$cat = null;
+		foreach (['/usr/bin/cat', '/bin/cat'] as $c) {
+			if (@is_executable($c)) {
+				$cat = $c;
+				break;
+			}
+		}
+		if ($cat === null || !function_exists('proc_open')) {
+			return null;
+		}
+		$r = Wkhtmltopdf::run(array_merge($sandbox, [$cat, '/proc/net/dev']), sys_get_temp_dir(), 5);
+		return $r['exitCode'] === 0 ? self::parseNetDev($r['stdout']) : null;
+	}
+
+	/** Interfaces of a /proc/net/dev text: true if loopback only, false if others, null if unreadable. */
+	public static function parseNetDev(string $text): ?bool
+	{
+		$names = [];
+		foreach (explode("\n", $text) as $line) {
+			if (preg_match('/^\s*([^\s:|]+):/', $line, $m)) {
+				$names[] = $m[1];
+			}
+		}
+		if (!$names) {
+			return null;
+		}
+		return array_diff($names, ['lo']) === [];
+	}
+
 	private static function fingerprint(?string $path): string
 	{
-		$setting = (string)(Settings::get('wkhtmltopdfPath') ?? '');
+		$conf = json_encode([Plugin::conf('wkhtmltopdf_path'), Plugin::conf('sandbox_command'), Plugin::conf('engine_limits')]);
 		if ($path === null) {
-			return 'none|' . $setting;
+			return 'none|' . $conf;
 		}
 		$st = @stat($path);
-		return implode('|', [$path, $st['size'] ?? 0, $st['mtime'] ?? 0, $st['ino'] ?? 0, $setting]);
+		return implode('|', [$path, $st['size'] ?? 0, $st['mtime'] ?? 0, $st['ino'] ?? 0, $conf]);
 	}
 
 	/** @return array<string, mixed>|null */
@@ -251,6 +560,7 @@ final class Engine
 		}
 		try {
 			file_put_contents($dir . '/document.html', Document::html(Document::selftestDocument(), 'labelstudio'));
+			// same command line as a job: limits and sandbox included (plan 1.3)
 			$r = Wkhtmltopdf::render($path, $dir, 30, 20, 'labelstudio', self::SELFTEST_TIMEOUT);
 			if (!$r['ok'] || $r['pages'] !== 1 || $r['labels'] !== 1) {
 				$detail = trim(($r['errorCode'] ?? 'ENGINE_FAILED') . ' ' . ($r['message'] ?? ''));
@@ -261,7 +571,23 @@ final class Engine
 		} finally {
 			self::removeDir($dir);
 		}
-		return self::result('ok', $path, $source, $v['version'], true, null);
+		$res = self::result('ok', $path, $source, $v['version'], true, null);
+		$sandbox = self::sandbox()['command'];
+		if ($sandbox) {
+			// the rendering works in the sandbox; is the network really cut there?
+			$isolated = self::networkIsolated($sandbox);
+			if ($isolated === false) {
+				// a sandbox that leaves the network open is not what the configuration asks for
+				$res = self::result('misconfigured', $path, $source, $v['version'], true, I18n::t('engine.reason.sandbox_network'));
+			}
+			$res['sandbox'] = ['configured' => true, 'program' => basename($sandbox[0]), 'networkIsolated' => $isolated];
+			if ($isolated !== true) {
+				EventLog::err('engine.sandbox_network', $isolated === false
+					? 'The sandbox of wkhtmltopdf does not cut the network'
+					: 'The network isolation of the sandbox could not be checked', ['program' => $sandbox[0]]);
+			}
+		}
+		return $res;
 	}
 
 	/** @return array<string, mixed> EngineState of openapi.yaml */
@@ -277,6 +603,8 @@ final class Engine
 			'reason' => $reason,
 			'checkedAt' => Plugin::isoDate(time()),
 			'asyncWorker' => function_exists('fastcgi_finish_request'),
+			// sandbox of conf/labelstudio.conf (plan 1.3): null when none is configured
+			'sandbox' => null,
 			'renderVersion' => Document::usesStub() ? 'stub' : Plugin::VERSION,
 		];
 	}
@@ -333,14 +661,25 @@ final class Engine
 		self::$state = null;
 	}
 
-	/** Public view: path, source and reason reserved for the configure right. @param array<string, mixed> $state @return array<string, mixed> */
+	/**
+	 * Public view: path, source, reason and sandbox reserved for the configure
+	 * right, which also sees the path left in the table by an earlier version
+	 * (ignoredSetting: never run, to be moved to conf/labelstudio.conf).
+	 * @param array<string, mixed> $state @return array<string, mixed>
+	 */
 	public static function publicView(array $state, bool $configure): array
 	{
 		if (!$configure) {
 			$state['path'] = null;
 			$state['source'] = null;
 			$state['reason'] = null;
+			$state['sandbox'] = null;
+			$state['ignoredSetting'] = null;
+			return $state;
 		}
+		$state['sandbox'] ??= null;
+		// no longer worth a warning once the path is set in the configuration file
+		$state['ignoredSetting'] = Plugin::conf('wkhtmltopdf_path') === null ? Settings::legacyEnginePath() : null;
 		return $state;
 	}
 

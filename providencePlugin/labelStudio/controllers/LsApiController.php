@@ -16,6 +16,7 @@ require_once dirname(__DIR__) . '/lib/Autoload.php';
 use LabelStudio\Access;
 use LabelStudio\ApiException;
 use LabelStudio\EventLog;
+use LabelStudio\Exposure;
 use LabelStudio\FieldCatalog;
 use LabelStudio\Http;
 use LabelStudio\I18n;
@@ -23,6 +24,7 @@ use LabelStudio\LockException;
 use LabelStudio\MigrationException;
 use LabelStudio\Jobs;
 use LabelStudio\Plugin;
+use LabelStudio\RateLimit;
 use LabelStudio\RecordData;
 use LabelStudio\Schema;
 use LabelStudio\Selection;
@@ -45,6 +47,26 @@ class LsApiController extends ActionController
 {
 	/** Maximum number of preview records requested without a selection (Records, sample key). */
 	private const MAX_SAMPLE = 50;
+
+	/**
+	 * POST actions that read many records, limited per user and per minute
+	 * (security plan 1.6): max_reads_per_minute of conf/labelstudio.conf, one
+	 * counter per action.
+	 */
+	private const READ_LIMITED = ['Records', 'Selection', 'FieldPreview'];
+
+	/** Default limits of conf/labelstudio.conf (security plan 1.6): [default, min, max]. */
+	public const QUOTAS = [
+		'max_reads_per_minute' => [120, 10, 6000],
+		'max_active_jobs_per_user' => [3, 1, 50],
+		'max_jobs_per_minute' => [20, 1, 600],
+	];
+
+	/** Calls of the browser log accepted per user and per minute. */
+	private const LOG_PER_MINUTE = 60;
+
+	/** Seconds suggested to a user whose PDF jobs fill the quota. */
+	private const ACTIVE_JOBS_RETRY = 15;
 
 	/**
 	 * Route table: methods, right, schema required, write access,
@@ -194,6 +216,14 @@ class LsApiController extends ActionController
 				$this->fail('NOT_IMPLEMENTED');
 				return;
 			}
+			// after the CSRF check and the rights: the answer carries the new token like any answer to a POST
+			if ($method === 'POST' && in_array($action, self::READ_LIMITED, true)) {
+				$wait = RateLimit::hit('read_' . $action, (int)$user->getPrimaryKey(), self::quota('max_reads_per_minute'));
+				if ($wait !== null) {
+					$this->rateLimited($wait, I18n::t('api.rate_limited', ['seconds' => $wait]));
+					return;
+				}
+			}
 			$this->{'do' . $action}($user);
 		} catch (ApiException $e) {
 			if ($e->apiCode === 'FORBIDDEN' && $this->request->getRequestMethod() === 'POST') {
@@ -206,6 +236,20 @@ class LsApiController extends ActionController
 			]);
 			$this->fail('INTERNAL_ERROR');
 		}
+	}
+
+	/** Limit of conf/labelstudio.conf (QUOTAS), within its bounds. */
+	public static function quota(string $key): int
+	{
+		[$default, $min, $max] = self::QUOTAS[$key];
+		return Plugin::confInt($key, $default, $min, $max);
+	}
+
+	/** 429 RATE_LIMITED with Retry-After (seconds) and details.retryAfter. */
+	private function rateLimited(int $seconds, string $message): void
+	{
+		$this->response->addHeader('Retry-After', (string)$seconds, true);
+		$this->fail('RATE_LIMITED', $message, ['retryAfter' => $seconds]);
 	}
 
 	private function fail(string $code, ?string $message = null, ?array $details = null): void
@@ -259,7 +303,7 @@ class LsApiController extends ActionController
 		$rights = Access::rights($user);
 		$engine = Engine::state();
 		$settings = Settings::all();
-		return [
+		$data = [
 			'pluginVersion' => Plugin::VERSION,
 			'schema' => Schema::state(),
 			'engine' => Engine::publicView($engine, $rights['configure']),
@@ -281,6 +325,11 @@ class LsApiController extends ActionController
 				'imageMaxBytes' => 204800,
 			],
 		];
+		if ($rights['configure']) {
+			// last known direct exposure of the files (plan 1.5): no request to the web server here
+			$data['exposure'] = Exposure::state(false);
+		}
+		return $data;
 	}
 
 	private function doStatus(\ca_users $user): void
@@ -290,7 +339,14 @@ class LsApiController extends ActionController
 
 	private function doEngineCheck(\ca_users $user): void
 	{
-		$this->send(200, Http::ok(Engine::checkOnDemand()));
+		// rendering test (in the sandbox, if any) and direct exposure of the files, checked again
+		if (Plugin::conf('wkhtmltopdf_path') !== null) {
+			// the path now comes from the configuration file: the former setting, reported so far, goes
+			Settings::forgetLegacyEnginePath((int)$user->getPrimaryKey());
+		}
+		$engine = Engine::publicView(Engine::checkOnDemand(), true);
+		$engine['exposure'] = Exposure::check();
+		$this->send(200, Http::ok($engine));
 	}
 
 	private function doMigrate(\ca_users $user): void
@@ -344,9 +400,10 @@ class LsApiController extends ActionController
 		if ($changed) {
 			EventLog::sys('config.settings', 'labelstudio settings changed', ['keys' => $changed]);
 		}
-		if (in_array('wkhtmltopdfPath', $changed, true)) {
-			Engine::reset();
-			Engine::check(true);
+		// the former wkhtmltopdfPath setting, shown on the installation screen, is removed by the next saving of an
+		// administrator (it was never run since 1.0.0-rc.18)
+		if (Access::isAdministrator($user)) {
+			Settings::forgetLegacyEnginePath((int)$user->getPrimaryKey());
 		}
 		$this->send(200, Http::ok(Settings::all()));
 	}
@@ -700,6 +757,18 @@ class LsApiController extends ActionController
 		$body = $this->body ?? [];
 		$this->checkKeys($body, ['templateId', 'revision', 'template', 'table', 'sel', 'ids', 'sheet', 'inputs', 'fileName', 'mode', 'purpose', 'device', 'context']);
 		Jobs::housekeeping();
+		// quotas per user (plan 1.6): jobs queued or running, then creations per minute
+		$userId = (int)$user->getPrimaryKey();
+		$maxActive = self::quota('max_active_jobs_per_user');
+		if (Jobs::activeCount($userId) >= $maxActive) {
+			$this->rateLimited(self::ACTIVE_JOBS_RETRY, I18n::t('api.jobs.too_many_active', ['max' => $maxActive]));
+			return;
+		}
+		$wait = RateLimit::reached('jobs', $userId, self::quota('max_jobs_per_minute'));
+		if ($wait !== null) {
+			$this->rateLimited($wait, I18n::t('api.rate_limited', ['seconds' => $wait]));
+			return;
+		}
 		$table = $this->tableParam($body['table'] ?? null);
 		$ids = $body['ids'] ?? null;
 		if (!is_array($ids) || !$ids) {
@@ -818,13 +887,20 @@ class LsApiController extends ActionController
 		$name = (string)($row['name'] ?? ($template['name'] ?? 'labelstudio'));
 		$key = Jobs::create($request, (int)$user->getPrimaryKey(), $row ? (int)$row['template_id'] : null, $name,
 			(int)\Datamodel::getTableNum($table), isset($body['sel']) && is_string($body['sel']) ? $body['sel'] : null, $purpose);
+		RateLimit::add('jobs', $userId);
 		$sync = $purpose === 'preview' || $grid['pages'] <= (int)Settings::get('syncMaxPages') || !function_exists('fastcgi_finish_request');
 		if ($sync) {
-			Jobs::runQueue();
+			// only the job of this request before the answer (plan 1.6). Whether it ran or stayed queued (concurrency
+			// limit), a queue that is not empty is never left without a worker: with PHP-FPM this request processes
+			// it after its answer; without FastCGI, each owner's follow-up (GET Job) processes its own job
+			Jobs::runOwn($key);
+			if (Jobs::queuedCount() > 0) {
+				Jobs::continueAfterResponse();
+			}
 			$this->send(200, Http::ok(Jobs::toApi((array)Jobs::row($key)), $fieldErrors ? ['fieldErrors' => $fieldErrors] : null));
 			return;
 		}
-		register_shutdown_function([Jobs::class, 'continueInBackground']);
+		Jobs::continueAfterResponse();
 		$this->send(202, Http::ok(Jobs::toApi((array)Jobs::row($key)), $fieldErrors ? ['fieldErrors' => $fieldErrors] : null));
 	}
 
@@ -847,7 +923,15 @@ class LsApiController extends ActionController
 	private function doJob(\ca_users $user): void
 	{
 		$key = $this->getString('id') ?: $this->getString('job');
-		$this->send(200, Http::ok(Jobs::toApi($this->ownJob($user, $key))));
+		$row = $this->ownJob($user, $key);
+		if (($row['status'] ?? '') === 'queued') {
+			// a job left queued (concurrency limit) is never left without a worker, even without cron: after the
+			// answer with PHP-FPM; without FastCGI, in this follow-up of its owner, as the synchronous mode does
+			if (!Jobs::continueAfterResponse() && Jobs::runOwn($key)) {
+				$row = $this->ownJob($user, $key);
+			}
+		}
+		$this->send(200, Http::ok(Jobs::toApi($row)));
 	}
 
 	private function doJobFile(\ca_users $user): void
@@ -897,12 +981,10 @@ class LsApiController extends ActionController
 		}
 		$this->checkKeys($data, ['templateId', 'templateName', 'table', 'sel', 'context', 'setId', 'records', 'labels', 'pages', 'copies', 'durationMs', 'device', 'message', 'where']);
 		// at most 60 calls per minute and per user (plugin cache, no session variable)
-		$bucket = 'log_rate_' . (int)$user->getPrimaryKey() . '_' . (int)floor(time() / 60);
-		$count = (int)(\CompositeCache::fetch($bucket, 'labelstudio') ?: 0) + 1;
-		\CompositeCache::save($bucket, $count, 'labelstudio', 120);
-		if ($count > 60) {
-			$this->response->addHeader('Retry-After', (string)(60 - time() % 60), true);
-			throw new ApiException('RATE_LIMITED', I18n::t('api.log.rate_limited'), ['retryAfter' => 60 - time() % 60]);
+		$wait = RateLimit::hit('log', (int)$user->getPrimaryKey(), self::LOG_PER_MINUTE);
+		if ($wait !== null) {
+			$this->rateLimited($wait, I18n::t('api.log.rate_limited'));
+			return;
 		}
 		$str = static fn ($v, int $max): ?string => is_string($v) ? mb_substr($v, 0, $max) : null;
 		$int = static fn ($v): ?int => is_int($v) ? $v : null;

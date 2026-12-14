@@ -1,7 +1,8 @@
 # labelstudio: OPTIONAL file. The plugin works without it.
 # To use it, copy this file to conf/labelstudio.conf.
 # The functional settings are stored in the labelstudio_settings table
-# and can be changed from the configuration screen.
+# and can be changed from the configuration screen. The settings below are
+# read from this file only: a user of the interface can never change them.
 #
 # 1. Turn the plugin off without deleting its directory:
 #   enabled = 0  -> plugin disabled (hooks, menu and API inactive)
@@ -18,3 +19,41 @@ enabled = 1
 # scope_global_label = National
 # scope_global_badge = National
 # scope_global_hint = All regions
+
+# 3. Path of wkhtmltopdf. Without this line, the plugin takes wkhtmltopdf_app
+#    of external_applications.conf (Providence), then looks in /usr/bin,
+#    /usr/local/bin, /bin, /usr/sbin, /usr/local/sbin, /opt/wkhtmltox/bin and
+#    /usr/local/wkhtmltox/bin. Accepted only if, once links are resolved, the
+#    program is named wkhtmltopdf (or wkhtmltopdf-<suffix>), lies in one of
+#    these directories, is executable, and neither it nor its directory can be
+#    written by the web server user or by everyone, both owned by root.
+#    The resolved path is run, never the link. wkhtmltopdf_path and
+#    sandbox_command are only read if this file and the conf/ directory are
+#    writable neither by the web server user nor by everyone, and not owned
+#    by it (for example: chown root:root conf/labelstudio.conf, chmod 644).
+# wkhtmltopdf_path = /usr/local/bin/wkhtmltopdf
+
+# 4. Sandbox of the rendering process (optional, off by default). A list:
+#    program (bwrap or unshare, same checks as wkhtmltopdf), then its
+#    arguments; wkhtmltopdf and its own arguments follow. No shell is used.
+#    "Check again" on the installation screen runs the rendering test in the
+#    sandbox and tells whether the network is really cut; a sandbox that
+#    leaves the network open makes the engine "misconfigured". See LISEZMOI.md,
+#    "Durcissement de l'hébergement".
+# sandbox_command = [/usr/bin/bwrap, --unshare-all, --die-with-parent, --new-session, --ro-bind, /, /, --dev, /dev, --proc, /proc, --tmpfs, /tmp, --bind, /var/www/providence/app/tmp/labelstudio, /var/www/providence/app/tmp/labelstudio]
+#    (replace /var/www/providence/app/tmp by the temporary directory of Providence)
+# sandbox_command = [/usr/bin/unshare, --net, --map-root-user]
+
+# 5. Limits of the rendering process, set through prlimit: address space
+#    (4 x jobMemoryLimit, at least 4 GB: the JIT of QtWebKit reserves 1 to 2 GB) and processor time (2 x pdfTimeoutSeconds
+#    + 30 s). 0 turns them off (the open files limit stays).
+# engine_limits = 1
+
+# 6. Quotas per user (requests beyond them: HTTP 429, RATE_LIMITED).
+#    PDF documents queued or being made (1 to 50, default 3):
+# max_active_jobs_per_user = 3
+#    PDF documents created per minute (1 to 600, default 20):
+# max_jobs_per_minute = 20
+#    Readings of records (Records, Selection, FieldPreview), per minute and
+#    per action (10 to 6000, default 120):
+# max_reads_per_minute = 120

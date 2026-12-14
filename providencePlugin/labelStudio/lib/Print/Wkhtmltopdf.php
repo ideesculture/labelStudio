@@ -14,8 +14,10 @@ declare(strict_types=1);
 
 namespace LabelStudio\Print;
 
+use LabelStudio\EventLog;
 use LabelStudio\I18n;
 use LabelStudio\Plugin;
+use LabelStudio\Settings;
 
 /**
  * The only call to wkhtmltopdf in the plugin (CONTRAT.md § i.4).
@@ -30,6 +32,12 @@ use LabelStudio\Plugin;
  * 1024. render() therefore raises that limit for the child process through
  * prlimit (still without a shell), and reports a process killed by a signal
  * as ENGINE_CRASHED.
+ *
+ * Isolation (security plan 1.3): prlimit also caps the address space (--as)
+ * and the processor time (--cpu) of the rendering process, from the
+ * jobMemoryLimit and pdfTimeoutSeconds settings with a margin; the sandbox
+ * prefix of conf/labelstudio.conf (sandbox_command, checked by Engine) is put
+ * between prlimit and wkhtmltopdf, as array items, never through a shell.
  */
 final class Wkhtmltopdf
 {
@@ -46,7 +54,36 @@ final class Wkhtmltopdf
 	private const PRLIMIT_PATHS = ['/usr/bin/prlimit', '/bin/prlimit'];
 
 	/** Signals worth naming in a message. */
-	private const SIGNAL_NAMES = [4 => 'SIGILL', 6 => 'SIGABRT', 7 => 'SIGBUS', 8 => 'SIGFPE', 9 => 'SIGKILL', 11 => 'SIGSEGV', 15 => 'SIGTERM'];
+	private const SIGNAL_NAMES = [4 => 'SIGILL', 6 => 'SIGABRT', 7 => 'SIGBUS', 8 => 'SIGFPE', 9 => 'SIGKILL', 11 => 'SIGSEGV', 15 => 'SIGTERM', 24 => 'SIGXCPU'];
+
+	/**
+	 * Smallest address space given to the rendering process (bytes): the JIT
+	 * of QtWebKit alone reserves 1 to 2 GB of virtual memory.
+	 */
+	public const MIN_ADDRESS_SPACE = 4 * 1024 * 1024 * 1024;
+
+	/** Address space of the rendering process: this many times jobMemoryLimit, at least MIN_ADDRESS_SPACE. */
+	public const ADDRESS_SPACE_FACTOR = 4;
+
+	/**
+	 * Limits of the rendering process (security plan 1.3), from the settings:
+	 * address space (bytes) and processor time (soft and hard limits, seconds).
+	 * Null values when conf/labelstudio.conf has engine_limits = 0.
+	 * @return array{as: ?int, cpuSoft: ?int, cpuHard: ?int}
+	 */
+	public static function limits(string $memoryLimit, int $timeoutSeconds): array
+	{
+		$off = Plugin::conf('engine_limits');
+		if ($off !== null && is_scalar($off) && trim((string)$off) === '0') {
+			return ['as' => null, 'cpuSoft' => null, 'cpuHard' => null];
+		}
+		$bytes = 0;
+		if (preg_match('/^([0-9]{1,6})([MG])$/', $memoryLimit, $m)) {
+			$bytes = (int)$m[1] * ($m[2] === 'G' ? 1024 * 1024 * 1024 : 1024 * 1024);
+		}
+		$cpuSoft = 2 * max(1, $timeoutSeconds) + 30;
+		return ['as' => max(self::MIN_ADDRESS_SPACE, self::ADDRESS_SPACE_FACTOR * $bytes), 'cpuSoft' => $cpuSoft, 'cpuHard' => $cpuSoft + 30];
+	}
 
 	/**
 	 * Reads "wkhtmltopdf X.Y.Z[.W] (with patched qt)".
@@ -54,7 +91,18 @@ final class Wkhtmltopdf
 	 */
 	public static function version(string $binary): array
 	{
-		$r = self::run([$binary, '--version'], sys_get_temp_dir(), self::VERSION_TIMEOUT);
+		// same conditions as a rendering (plan 1.3): limits of prlimit, sandbox if one is configured
+		$sandbox = Engine::sandbox();
+		if ($sandbox['error'] !== null) {
+			return ['version' => null, 'patchedQt' => false, 'raw' => ''];
+		}
+		$args = [$binary, '--version'];
+		$plain = array_merge($sandbox['command'], $args);
+		$limited = self::command($args, $sandbox['command'], self::limits((string)Settings::get('jobMemoryLimit'), self::VERSION_TIMEOUT));
+		$r = self::run($limited, sys_get_temp_dir(), self::VERSION_TIMEOUT);
+		if ($limited !== $plain && $r['exitCode'] !== 0 && preg_match('/^prlimit: /m', $r['stderr'])) {
+			$r = self::run($plain, sys_get_temp_dir(), self::VERSION_TIMEOUT);
+		}
 		$raw = trim($r['stdout'] . "\n" . $r['stderr']);
 		$version = null;
 		if (preg_match('/wkhtmltopdf\s+(\d+\.\d+\.\d+(?:\.\d+)?)/i', $raw, $m)) {
@@ -103,26 +151,98 @@ final class Wkhtmltopdf
 	 */
 	public static function withFileLimit(array $args): array
 	{
-		if (!function_exists('posix_getrlimit')) {
-			return $args;
-		}
-		$limits = @posix_getrlimit();
-		if (!is_array($limits) || !isset($limits['soft openfiles'], $limits['hard openfiles'])) {
-			return $args;
-		}
-		$soft = $limits['soft openfiles'];
-		$hard = $limits['hard openfiles'];
-		$target = is_numeric($hard) ? min(self::NOFILE_TARGET, (int)$hard) : self::NOFILE_TARGET;
-		if (!is_numeric($soft) || (int)$soft >= $target) {
-			return $args;
+		return self::withLimits($args, null, null, null);
+	}
+
+	/** Path of prlimit, or null. Tests may give another (false: none). */
+	public static string|false|null $prlimitOverride = null;
+
+	/** Current limits of the process (posix_getrlimit), or null. Tests may give others. @var array<string, mixed>|null */
+	public static ?array $rlimitOverride = null;
+
+	private static function prlimit(): ?string
+	{
+		if (self::$prlimitOverride !== null) {
+			return self::$prlimitOverride === false ? null : self::$prlimitOverride;
 		}
 		foreach (self::PRLIMIT_PATHS as $prlimit) {
 			if (@is_executable($prlimit)) {
-				// "N:" sets the soft limit only
-				return array_merge([$prlimit, '--nofile=' . $target . ':', '--'], $args);
+				return $prlimit;
 			}
 		}
-		return $args;
+		return null;
+	}
+
+	/** @return array<string, mixed>|null */
+	private static function currentLimits(): ?array
+	{
+		if (self::$rlimitOverride !== null) {
+			return self::$rlimitOverride;
+		}
+		if (!function_exists('posix_getrlimit')) {
+			return null;
+		}
+		$limits = @posix_getrlimit();
+		return is_array($limits) ? $limits : null;
+	}
+
+	/**
+	 * Prefixes the command with prlimit: open files (soft limit raised, as in
+	 * withFileLimit), address space and processor time (lowered, plan 1.3).
+	 * Each target is capped by the current hard limit, which an unprivileged
+	 * user cannot exceed. Arguments unchanged when prlimit is missing or when
+	 * no limit needs to be set.
+	 *
+	 * @param list<string> $args
+	 * @return list<string>
+	 */
+	public static function withLimits(array $args, ?int $asBytes, ?int $cpuSoft, ?int $cpuHard): array
+	{
+		$prlimit = self::prlimit();
+		if ($prlimit === null) {
+			return $args;
+		}
+		$limits = self::currentLimits() ?? [];
+		$hardOf = static function (string $name) use ($limits): ?int {
+			$v = $limits['hard ' . $name] ?? null;
+			return is_numeric($v) ? (int)$v : null;
+		};
+		$options = [];
+		if (isset($limits['soft openfiles'])) {
+			$hard = $hardOf('openfiles');
+			$target = $hard !== null ? min(self::NOFILE_TARGET, $hard) : self::NOFILE_TARGET;
+			if (is_numeric($limits['soft openfiles']) && (int)$limits['soft openfiles'] < $target) {
+				// "N:" sets the soft limit only
+				$options[] = '--nofile=' . $target . ':';
+			}
+		}
+		if ($asBytes !== null && $asBytes > 0) {
+			$hard = $hardOf('totalmem');
+			$value = $hard !== null ? min($asBytes, $hard) : $asBytes;
+			$options[] = '--as=' . $value . ':' . $value;
+		}
+		if ($cpuSoft !== null && $cpuSoft > 0) {
+			$hard = $hardOf('cpu');
+			$h = max($cpuSoft, (int)$cpuHard);
+			$h = $hard !== null ? min($h, $hard) : $h;
+			$options[] = '--cpu=' . min($cpuSoft, $h) . ':' . $h;
+		}
+		if (!$options) {
+			return $args;
+		}
+		return array_merge([$prlimit], $options, ['--'], $args);
+	}
+
+	/**
+	 * Full command line of a rendering: [prlimit … --] [sandbox prefix] wkhtmltopdf …
+	 * @param list<string> $args arguments of wkhtmltopdf (arguments())
+	 * @param list<string> $sandbox validated prefix (Engine::sandbox()), or []
+	 * @param array{as: ?int, cpuSoft: ?int, cpuHard: ?int} $limits
+	 * @return list<string>
+	 */
+	public static function command(array $args, array $sandbox, array $limits): array
+	{
+		return self::withLimits(array_merge($sandbox, $args), $limits['as'], $limits['cpuSoft'], $limits['cpuHard']);
 	}
 
 	/** "SIGSEGV", or "signal N" for a signal without a usual name. */
@@ -165,13 +285,24 @@ final class Wkhtmltopdf
 				}
 			}
 		};
-		$limited = self::withFileLimit($args);
+		$sandbox = Engine::sandbox();
+		if ($sandbox['error'] !== null) {
+			// never run without the sandbox that the configuration asks for
+			return [
+				'ok' => false, 'errorCode' => 'ENGINE_FAILED', 'message' => $sandbox['error'], 'renderCode' => null,
+				'pages' => 0, 'labels' => 0, 'exitCode' => -1, 'signal' => 0, 'durationMs' => 0,
+				'stderrTail' => '', 'pdf' => $pdf, 'bytes' => 0, 'pid' => 0,
+			];
+		}
+		$plain = array_merge($sandbox['command'], $args);
+		$limited = self::command($args, $sandbox['command'], self::limits((string)Settings::get('jobMemoryLimit'), $timeoutSeconds));
 		$r = self::run($limited, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
-		if ($limited !== $args && !$r['cancelled'] && !$r['timedOut'] && $r['exitCode'] !== 0 && preg_match('/^prlimit: /m', $r['stderr'])) {
-			// prlimit itself refused to start the program: run it with the limit as it is
+		if ($limited !== $plain && !$r['cancelled'] && !$r['timedOut'] && $r['exitCode'] !== 0 && preg_match('/^prlimit: /m', $r['stderr'])) {
+			// prlimit itself refused to set the limits: run the program (still in its sandbox) with the limits as they are
+			EventLog::err('engine.limits_refused', 'prlimit refused the limits of the rendering process', ['stderr' => substr($r['stderr'], 0, 500)]);
 			$lastPage = 0;
 			$totalPages = 0;
-			$r = self::run($args, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
+			$r = self::run($plain, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
 		}
 		$stderr = $r['stderr'];
 		@file_put_contents($jobDir . '/engine.log', $stderr);
@@ -194,13 +325,14 @@ final class Wkhtmltopdf
 		// of the document. Without a shell the signal is read from the process
 		// status; exit codes 128 + N cover a wrapper that would report it that way.
 		$signal = $r['signal'];
-		if ($signal === 0 && in_array($r['exitCode'], [132, 134, 135, 136, 139], true)) {
+		if ($signal === 0 && in_array($r['exitCode'], [132, 134, 135, 136, 139, 152], true)) {
 			$signal = $r['exitCode'] - 128;
 		}
 		if ($signal > 0) {
 			$out['signal'] = $signal;
 			$out['errorCode'] = 'ENGINE_CRASHED';
-			$out['message'] = (stripos($stderr, 'Too many open files') !== false || $signal === 11)
+			// SIGSEGV and SIGABRT: also what a process gets at the address space limit; SIGXCPU: processor time limit
+			$out['message'] = (stripos($stderr, 'Too many open files') !== false || in_array($signal, [6, 11, 24], true))
 				? I18n::t('print.error.crashed_resources', ['signal' => self::signalName($signal)])
 				: I18n::t('print.error.crashed', ['signal' => self::signalName($signal)]);
 			return $out;
@@ -279,7 +411,10 @@ final class Wkhtmltopdf
 		fclose($pipes[0]);
 		stream_set_blocking($pipes[1], false);
 		stream_set_blocking($pipes[2], false);
-		$status = proc_get_status($proc);
+		// first status of the ended process, kept: PHP reaps the child on the call that sees it ended, and later calls
+		// give exitcode -1, signaled false (a crash right after the start would read as an ordinary failure)
+		$final = null;
+		$status = self::status($proc, $final);
 		$result['pid'] = (int)($status['pid'] ?? 0);
 		$deadline = $t0 + $timeoutSeconds;
 		$exit = null;
@@ -301,7 +436,7 @@ final class Wkhtmltopdf
 					}
 				}
 			}
-			$status = proc_get_status($proc);
+			$status = self::status($proc, $final);
 			if (!$status['running']) {
 				$exit = (int)$status['exitcode'];
 				if (!empty($status['signaled'])) {
@@ -314,13 +449,13 @@ final class Wkhtmltopdf
 				$lastCancelCheck = $now;
 				if ($shouldCancel()) {
 					$result['cancelled'] = true;
-					self::terminate($proc);
+					self::terminate($proc, $final);
 					break;
 				}
 			}
 			if ($now > $deadline) {
 				$result['timedOut'] = true;
-				self::terminate($proc);
+				self::terminate($proc, $final);
 				break;
 			}
 		}
@@ -329,18 +464,45 @@ final class Wkhtmltopdf
 		fclose($pipes[1]);
 		fclose($pipes[2]);
 		$closed = proc_close($proc);
-		$result['exitCode'] = $exit ?? $closed;
+		$result['exitCode'] = $exit ?? ($final !== null ? (int)$final['exitcode'] : $closed);
 		$result['durationMs'] = (int)round((microtime(true) - $t0) * 1000);
 		return $result;
 	}
 
-	/** SIGTERM, then SIGKILL after 5 s. @param resource $proc */
-	private static function terminate($proc): void
+	/**
+	 * Status of the process, the first ended status being kept in $final and
+	 * returned from then on: only the call that reaps the child reads its exit
+	 * code and signal (PHP 8.3+), every later call gives -1 and no signal.
+	 * @param resource $proc
+	 * @param array<string, mixed>|null $final
+	 * @return array<string, mixed>
+	 */
+	private static function status($proc, ?array &$final): array
 	{
+		if ($final !== null) {
+			return $final;
+		}
+		$s = proc_get_status($proc);
+		if (!$s['running']) {
+			$final = $s;
+		}
+		return $s;
+	}
+
+	/**
+	 * SIGTERM, then SIGKILL after 5 s.
+	 * @param resource $proc
+	 * @param array<string, mixed>|null $final first ended status (see status())
+	 */
+	private static function terminate($proc, ?array &$final): void
+	{
+		if ($final !== null) {
+			return;
+		}
 		proc_terminate($proc, 15);
 		$until = microtime(true) + 5;
 		while (microtime(true) < $until) {
-			$s = proc_get_status($proc);
+			$s = self::status($proc, $final);
 			if (!$s['running']) {
 				return;
 			}

@@ -22,9 +22,11 @@ Sans wkhtmltopdf utilisable, ou tant que ses tables ne sont pas installées, le 
 
 Les tables créées portent toutes le préfixe `labelstudio_` : `labelstudio_schema`, `labelstudio_templates`, `labelstudio_fields`, `labelstudio_settings`, `labelstudio_selections`, `labelstudio_jobs`. Le plugin n'écrit dans aucune table de CollectiveAccess, sauf le journal des événements (`ca_eventlog`, source `labelstudio`).
 
-Si wkhtmltopdf est installé hors des chemins habituels, indiquez son chemin absolu dans la rubrique « Moteur PDF » de l'écran d'installation (réglage `wkhtmltopdfPath`), puis cliquez sur **Vérifier de nouveau**. Sinon le plugin le cherche dans `external_applications.conf` (`wkhtmltopdf_app`), puis dans le `PATH`, `/usr/local/bin` et `/usr/bin`.
+Chemin de wkhtmltopdf : il se règle uniquement dans les fichiers de configuration du serveur, jamais depuis l'interface. Le plugin prend `wkhtmltopdf_path` de `conf/labelstudio.conf` (copie de `conf/labelstudio.conf.exemple`), sinon `wkhtmltopdf_app` de `external_applications.conf` de Providence, sinon il cherche `wkhtmltopdf` dans `/usr/bin`, `/usr/local/bin`, `/bin`, `/usr/sbin`, `/usr/local/sbin`, `/opt/wkhtmltox/bin` et `/usr/local/wkhtmltox/bin` (plus dans le `PATH` du serveur web). Un programme n'est lancé que si, liens résolus, il s'appelle `wkhtmltopdf` (ou `wkhtmltopdf-<suffixe>`), se trouve dans l'un de ces répertoires, est exécutable, et si lui et son répertoire appartiennent à root sans être modifiables par l'utilisateur du serveur web ni par tous. C'est le chemin résolu qui est exécuté, jamais le lien. `wkhtmltopdf_path` et `sandbox_command` ne sont lus que si `conf/labelstudio.conf` et le répertoire `conf/` ne sont modifiables ni par l'utilisateur du serveur web ni par tous, et n'appartiennent pas à cet utilisateur : qui peut modifier ces clés choisit ce que le serveur exécute (par exemple `chown root:root conf/labelstudio.conf && chmod 644 conf/labelstudio.conf`). Sinon le moteur reste « Mal configuré », avec la raison. La règle vaut aussi pour les fichiers qui remplacent `labelstudio.conf` (configuration locale de Providence, thèmes) et pour `external_applications.conf` de Providence (et ses remplacements) quand c'est lui qui donnerait le chemin : s'il est modifiable par le serveur web, son chemin est ignoré (écrit au journal) et seuls les répertoires système sont explorés.
 
-Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du plugin interdit tout accès direct au répertoire.
+**Attention à `chown -R www-data`** sur le répertoire de Providence ou du plugin : `conf/labelstudio.conf` appartient alors à l'utilisateur du serveur web, et si ce fichier contient `wkhtmltopdf_path` ou `sandbox_command`, le moteur passe à l'état « Mal configuré » (raison affichée : « owned by the user of the web server » ou « writable by the web server user ») et plus rien ne s'imprime. Correction : `chown root:root conf/labelstudio.conf && chmod 644 conf/labelstudio.conf` (et `chown root:root conf && chmod 755 conf`), puis **Vérifier de nouveau**. Pour `external_applications.conf`, la même correction rétablit la prise en compte de `wkhtmltopdf_app`. Tout chemin refusé est écrit au journal (`[engine.path_refused]`, avec la raison) et l'écran d'installation affiche « Mal configuré » avec la raison. L'écran d'installation affiche le chemin retenu et sa source, en lecture seule ; après un changement de fichier, cliquer sur **Vérifier de nouveau**.
+
+Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du plugin interdit tout accès direct au répertoire, et le plugin écrit le même `.htaccess` (plus un `index.html` vide) dans son répertoire temporaire. Ces fichiers n'agissent que sous Apache avec `AllowOverride` : l'écran d'installation vérifie l'accès direct (voir « Durcissement de l'hébergement »).
 
 Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.17, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
@@ -37,15 +39,17 @@ L'impression est ouverte à tout utilisateur connecté. Les autres fonctions son
 | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Étiquettes : créer et modifier ses modèles (`can_edit_labelstudio_templates`)        | ouvre l'éditeur ; modèles personnels                                                      |
 | Étiquettes : gérer les modèles partagés (`can_manage_shared_labelstudio_templates`) | modèles des groupes et modèles communs                                                    |
-| Étiquettes : configurer (`can_configure_labelstudio`)                                  | installation et mise à jour des tables, champs proposés, réglages, chemin de wkhtmltopdf |
+| Étiquettes : configurer (`can_configure_labelstudio`)                                  | installation et mise à jour des tables, champs proposés, réglages, vérification du moteur PDF |
 
 L'administrateur de Providence et les rôles « administrateur » ont les trois droits. La barre de menus de Providence peut rester en cache jusqu'à 10 minutes (`do_menu_bar_caching`) : un changement de droits apparaît alors au plus tard à la reconnexion.
 
-**Lecture des fiches liées.** Les champs du catalogue par défaut, dont ceux repris de labelMaker, peuvent afficher des données de fiches liées (lieu, opération, responsable…). Tant que le contrôle d'accès par fiche de Providence est désactivé (`perform_item_level_access_checking = 0` dans `app.conf`), ils les lisent sans filtrage, comme labelMaker. Si ce contrôle est activé, labelStudio refuse ces lectures : le champ disparaît de l'éditeur, une impression le signale et l'imprime vide, et le journal reçoit une entrée `[acl.cross_table_refused]`. Seuls restent permis les champs « fiches liées » du catalogue (libellé et numéro des fiches liées, parent, emplacement), qui filtrent chaque fiche liée selon les droits de l'utilisateur. Essai : `sudo -u www-data php app/plugins/labelStudio/tests/acl-l7.php --utilisateur=<administrateur> --table=ca_objects --id=<fiche>`.
+**Lecture des fiches liées.** Les champs du catalogue par défaut, dont ceux repris de labelMaker, peuvent afficher des données de fiches liées (lieu, opération, responsable…). Tant que le contrôle d'accès par fiche de Providence est désactivé (`perform_item_level_access_checking = 0` dans `app.conf`), ils les lisent sans filtrage, comme labelMaker. Si ce contrôle est activé, labelStudio refuse ces lectures : le champ disparaît de l'éditeur, une impression le signale et l'imprime vide, et le journal reçoit une entrée `[acl.cross_table_refused]`. Seuls restent permis les champs « fiches liées » du catalogue (libellé et numéro des fiches liées, parent, emplacement), qui filtrent chaque fiche liée selon les droits de l'utilisateur. Essai, depuis une copie du dépôt (`tests/` n'est pas dans l'archive) : `sudo -u www-data php app/plugins/labelStudio/tests/acl-l7.php --utilisateur=<administrateur> --table=ca_objects --id=<fiche>`.
 
 ## Mise à jour
 
 Remplacer le répertoire `app/plugins/labelStudio/` par la nouvelle version, puis ouvrir labelstudio en administrateur : si les tables doivent évoluer, l'écran d'installation propose **Mettre à jour**. Aucune mise à jour de tables ne s'exécute toute seule.
+
+**Depuis la 1.0.0-rc.17 ou avant : chemin de wkhtmltopdf.** Un chemin saisi dans l'écran d'installation par une version précédente (réglage `wkhtmltopdfPath` de la table `labelstudio_settings`) n'est plus pris en compte, ni exécuté. L'écran d'installation le signale et donne la ligne à copier : l'inscrire dans `conf/labelstudio.conf` (`wkhtmltopdf_path = <chemin>`), vérifier que le programme respecte les règles ci-dessus (par exemple le déplacer dans `/usr/local/bin`, propriétaire root, mode 755), puis cliquer sur **Vérifier de nouveau**. Tant que ce n'est pas fait, si wkhtmltopdf ne se trouve dans aucun des répertoires explorés, l'impression reste bloquée. L'avertissement disparaît dès que `wkhtmltopdf_path` est défini dans le fichier ; la ligne de la table est alors supprimée au prochain **Vérifier de nouveau**, ou au prochain enregistrement des réglages par un administrateur (suppression écrite au journal). À la main : `DELETE FROM labelstudio_settings WHERE setting_key = 'wkhtmltopdfPath'`.
 
 ## Vocabulaire des modèles partagés
 
@@ -80,6 +84,87 @@ Autres options : `--source=<répertoire des formats>` (défaut : `app/plugins/la
 
 - Journal : `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`. Codes `SYS` (impressions, installations, configuration) et `ERR` (erreurs) ; l'événement précis est en tête du message, entre crochets (`[print.server]`, `[engine.unavailable]`…), suivi d'un JSON.
 - File des PDF : les gros documents sont produits en arrière-plan, dans la suite de la requête (PHP-FPM), sans cron. Commande de secours : `php app/plugins/labelStudio/bin/process-jobs.php`, sous l'utilisateur du serveur web.
-- Limite de fichiers ouverts : wkhtmltopdf « patched qt » plante (SIGSEGV) au lieu de signaler l'erreur quand il épuise ses descripteurs de fichiers, et l'utilisateur du serveur web n'en a souvent que 1024. Le plugin relève cette limite pour le seul processus de rendu, par `prlimit` (paquet util-linux, extension PHP `posix`), jusqu'à 65 536 ou jusqu'à la limite stricte du compte si elle est plus basse. Sans `prlimit`, la limite reste celle du service : la relever alors dans l'unité PHP-FPM ou Apache (`LimitNOFILE=65536`). Un arrêt de wkhtmltopdf par un signal est rapporté par l'erreur `ENGINE_CRASHED`, avec le signal dans le journal.
+- Limites du processus de rendu : wkhtmltopdf « patched qt » plante (SIGSEGV) au lieu de signaler l'erreur quand il épuise ses descripteurs de fichiers, et l'utilisateur du serveur web n'en a souvent que 1024. Le plugin relève cette limite pour le seul processus de rendu, par `prlimit` (paquet util-linux, extension PHP `posix`), jusqu'à 65 536 ou jusqu'à la limite stricte du compte si elle est plus basse. Il plafonne aussi l'espace d'adressage (`--as` : 4 fois `jobMemoryLimit`, au moins 4 Go, car le JIT de QtWebKit réserve à lui seul 1 à 2 Go d'espace d'adressage) et le temps processeur (`--cpu` : 2 fois `pdfTimeoutSeconds` plus 30 s), toujours sous la limite stricte du compte. `engine_limits = 0` dans `conf/labelstudio.conf` retire ces deux plafonds. Après une mise à jour, imprimer une fois le plus gros document autorisé (`maxLabelsServer`, `maxPagesServer`, avec images) : s'il échoue avec `ENGINE_CRASHED` (SIGSEGV ou SIGABRT), augmenter `jobMemoryLimit` ou poser `engine_limits = 0`. La lecture de la version de wkhtmltopdf se fait sous les mêmes limites et dans le même bac à sable que le rendu. Sans `prlimit`, les limites restent celles du service : relever alors `LimitNOFILE=65536` dans l'unité PHP-FPM ou Apache. Un arrêt de wkhtmltopdf par un signal est rapporté par l'erreur `ENGINE_CRASHED`, avec le signal dans le journal (SIGXCPU : temps processeur dépassé).
+- Quotas par utilisateur : au plus 3 documents PDF en file ou en préparation et 20 créations par minute ; au plus 120 lectures de fiches par minute pour chacune des actions `Records`, `Selection` et `FieldPreview` ; 60 entrées du journal du navigateur par minute. Au-delà, l'API répond `429 RATE_LIMITED` avec `Retry-After` ; l'interface affiche le délai d'attente. Réglages dans `conf/labelstudio.conf` (`max_active_jobs_per_user`, `max_jobs_per_minute`, `max_reads_per_minute`). Une requête qui produit un petit PDF dans la foulée (mode synchrone) ne traite que son propre travail ; ceux des autres restent à la suite de requête (PHP-FPM) ou à la tâche périodique.
+- Essais : le répertoire `tests/` et `bin/render-fixture.php` ne sont pas dans l'archive d'installation ; ils sont dans la copie du dépôt (`providencePlugin/labelStudio`), à installer seulement sur une instance de recette. Tous ces scripts refusent de s'exécuter hors de la ligne de commande.
 - Essais d'API par rôle (lot L2, instance de recette seulement) : `sudo -u www-data LS_RECETTE=1 php app/plugins/labelStudio/tests/prepare-l2.php < mot-de-passe`, puis `php app/plugins/labelStudio/tests/api-l2.php <adresse> <fichier du mot de passe>` (variable `LS_ADMIN_PASSWORD_FILE` pour le compte admin).
-- Essais : `php app/plugins/labelStudio/tests/run-tests.php` (sans base de données) ; rendu d'un modèle d'essai : `php app/plugins/labelStudio/bin/render-fixture.php <modèle.json> <nombre de fiches> <sortie.pdf>`.
+- Essais : `php app/plugins/labelStudio/tests/run-tests.php` et `php app/plugins/labelStudio/tests/controllers-unit.php` (sans base de données) ; rendu d'un modèle d'essai : `php app/plugins/labelStudio/bin/render-fixture.php <modèle.json> <nombre de fiches> <sortie.pdf>`.
+
+## Durcissement de l'hébergement
+
+Le plugin ne suppose rien de l'hébergement et n'active par défaut aucune isolation qui pourrait empêcher une installation existante de fonctionner. Ce qui suit se règle sur le serveur.
+
+En production, installer depuis l'archive (`outils/paquet.sh`) : elle ne contient ni `tests/` (pages et données d'essai, scripts de recette), ni les outils de développement, ni les fichiers `.map`, sauvegardes et restes d'éditeur. Une copie du dépôt installée telle quelle contient `tests/` : à réserver aux instances de recette.
+
+### Accès direct aux fichiers
+
+Rien du répertoire du plugin ni de son répertoire temporaire (`app/tmp/labelstudio/` : PDF et documents des travaux) ne doit être servi directement : tout passe par `index.php`. Les fichiers `.htaccess` le garantissent sous Apache seulement si `AllowOverride` les laisse s'appliquer (`AllowOverride All` sur le répertoire de Providence, ou au moins `AllowOverride AuthConfig Limit`). Avec `AllowOverride None`, recopier les mêmes règles dans la configuration d'Apache :
+
+```apache
+<Directory /var/www/providence/app/plugins/labelStudio>
+	Require all denied
+</Directory>
+<Directory /var/www/providence/app/tmp>
+	Require all denied
+</Directory>
+```
+
+Sous nginx, les `.htaccess` sont ignorés. Ajouter dans le bloc `server` de Providence, avant les autres `location` (préfixer par la racine des adresses si Providence n'est pas à la racine du site, par exemple `/ca/app/`) :
+
+```nginx
+location ^~ /app/ {
+	deny all;
+}
+```
+
+Si une autre extension de Providence sert des fichiers de `app/`, se limiter à `location ^~ /app/plugins/labelStudio/ { deny all; }` et `location ^~ /app/tmp/ { deny all; }`.
+
+Vérification automatique : à l'ouverture de l'écran d'installation (au plus une fois par heure) et à chaque **Vérifier de nouveau**, le plugin demande au serveur web lui-même, sans session, `fonts/fonts.json` du plugin et un fichier témoin écrit puis effacé dans le répertoire temporaire. La requête part vers l'adresse sur laquelle le serveur a reçu la requête en cours (`SERVER_ADDR`), sur le port standard du protocole (80 ou 443), jamais vers une adresse ou un port fournis par la requête (sous Apache, `SERVER_PORT` peut venir de l'en-tête `Host`) ; les redirections ne sont pas suivies et le délai est de 3 secondes. Un témoin positif est demandé d'abord : `index.php` de Providence doit répondre (2xx ou 3xx), sans quoi un refus ne prouve rien. Résultat : « Protégé » (401, 403, 404 ou 410, témoin positif joint), « Exposé » (réponse 2xx : la correction à apporter est affichée, et le journal reçoit `[exposure.exposed]`) ou « Non vérifié » (témoin positif sans réponse, pas de réponse, redirection, erreur du serveur, port non standard, `allow_url_fopen` désactivé, adresse du serveur inconnue). Le contrôle interroge le serveur web directement : il ne voit pas un mandataire ou un répartiteur placé devant lui. L'écran donne les commandes `curl` à lancer depuis l'extérieur ; les lancer dans tous les cas où un mandataire existe.
+
+Vérification à la main (remplacer l'adresse ; 403 ou 404 attendu pour chaque ligne) :
+
+```sh
+for f in app/plugins/labelStudio/fonts/fonts.json app/plugins/labelStudio/LISEZMOI.md app/plugins/labelStudio/conf/labelstudio.conf.exemple app/plugins/labelStudio/lib/Plugin.php app/tmp/labelstudio/index.html app/tmp/labelstudio/.htaccess; do
+	printf '%s %s\n' "$(curl -sk -o /dev/null -w '%{http_code}' --max-redirs 0 "https://ca.example/$f")" "$f"
+done
+```
+
+### Isolation du moteur PDF
+
+wkhtmltopdf n'est plus maintenu et repose sur un QtWebKit ancien, qui exécute le JavaScript du document. Le plugin le lance déjà sans shell, avec un environnement réduit, l'accès aux fichiers locaux limité aux polices et au répertoire du travail, un mandataire réseau fermé, un délai, et les limites de `prlimit` (voir « Exploitation »). Pour aller plus loin, `sandbox_command` dans `conf/labelstudio.conf` place un programme d'isolation devant wkhtmltopdf. C'est une liste (programme, puis arguments), jamais lue par un shell ; le programme doit être `bwrap` ou `unshare`, avec les mêmes règles que wkhtmltopdf (répertoire système, propriétaire root). Si la valeur est refusée, le moteur passe à l'état « Mal configuré » : wkhtmltopdf n'est jamais lancé sans l'isolation demandée. **Vérifier de nouveau** fait l'essai de rendu dans l'isolation, puis lit `/proc/net/dev` depuis l'isolation et affiche si le réseau est réellement coupé (seule l'interface `lo` visible). Un bac à sable qui laisse le réseau ouvert met le moteur à l'état « Mal configuré » : rien n'est imprimé ; le journal reçoit `[engine.sandbox_network]`. Les arguments de `sandbox_command` sont libres (bwrap peut lancer n'importe quel programme) : d'où la règle sur les droits de `conf/labelstudio.conf` ci-dessus.
+
+Bubblewrap (paquet `bubblewrap`), système de fichiers en lecture seule sauf le répertoire temporaire du plugin, sans réseau :
+
+```
+sandbox_command = [/usr/bin/bwrap, --unshare-all, --die-with-parent, --new-session, --ro-bind, /, /, --dev, /dev, --proc, /proc, --tmpfs, /tmp, --bind, /var/www/providence/app/tmp/labelstudio, /var/www/providence/app/tmp/labelstudio]
+```
+
+`unshare` (util-linux), réseau seulement :
+
+```
+sandbox_command = [/usr/bin/unshare, --net, --map-root-user]
+```
+
+Ces deux formes demandent des espaces de noms utilisateur non privilégiés. Ils sont refusés dans certains conteneurs, et Ubuntu 24.04 les restreint par AppArmor (`kernel.apparmor_restrict_unprivileged_userns`) : l'essai de rendu échoue alors, avec la raison, et rien n'est imprimé tant que `sandbox_command` reste en place. Une unité qui pose `NoNewPrivileges=yes` empêche aussi un `bwrap` installé en setuid.
+
+Unité systemd : `PrivateNetwork=yes` coupe le réseau de tout le service. Sur PHP-FPM, cela ne convient que si la base de données est jointe par un socket Unix ; sinon, réserver ce réglage à un service qui ne fait que traiter la file (`php app/plugins/labelStudio/bin/process-jobs.php`, lancé par un minuteur), en abaissant `syncMaxPages` pour que peu de rendus aient lieu dans les requêtes. Durcissement possible du service PHP-FPM lui-même : `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectSystem=strict` avec `ReadWritePaths=` limité à `app/tmp`, `media` et aux journaux, `ProtectHome=yes`.
+
+Profil AppArmor minimal (point de départ, à ajuster en mode `complain` avec `aa-logprof`), dans `/etc/apparmor.d/labelstudio-wkhtmltopdf`, chargé par `apparmor_parser -r` :
+
+```
+abi <abi/3.0>,
+include <tunables/global>
+
+profile labelstudio-wkhtmltopdf /usr/local/bin/wkhtmltopdf {
+  include <abstractions/base>
+  include <abstractions/fonts>
+  deny network inet,
+  deny network inet6,
+  /usr/local/bin/wkhtmltopdf mr,
+  /var/www/providence/app/plugins/labelStudio/fonts/ttf/** r,
+  /var/www/providence/app/tmp/labelstudio/jobs/** rwk,
+  deny /var/www/providence/setup.php r,
+}
+```
+
+Relèvent de l'hébergeur, hors de portée du plugin : compte système distinct pour PHP, mise à jour du système et de PHP, HSTS et drapeaux des cookies de session, bannière du serveur, pare-feu sortant du serveur web, sauvegardes, et le remplacement à terme de wkhtmltopdf par un moteur maintenu.

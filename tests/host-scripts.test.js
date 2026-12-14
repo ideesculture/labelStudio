@@ -144,6 +144,13 @@ describe('install.js (installation screen, fallback page)', () => {
     expect(FakeXHR.sent[1].headers['X-CSRF-Token']).toBe('tok2')
   })
 
+  it('never sends a path of wkhtmltopdf: EngineCheck only (security plan 1.2)', () => {
+    installPage({ apiBase: API, csrfToken: 'tok1', target: 1 }, '<input type="text" id="labelstudio-path" value="/tmp/evil/wkhtmltopdf">')
+    document.getElementById('labelstudio-recheck').click()
+    expect(FakeXHR.sent.map((x) => [x.method, x.url])).toEqual([['POST', API + '/EngineCheck']])
+    expect(String(FakeXHR.sent[0].body || '')).not.toContain('wkhtmltopdf')
+  })
+
   it('replaces a refused token once by the one of Status', () => {
     installPage({ apiBase: API, csrfToken: 'old', target: 1 })
     document.getElementById('labelstudio-recheck').click()

@@ -205,6 +205,46 @@ class Configuration
 	}
 }
 
+/** Another account (id 8), for the counters per user. */
+class OtherUser extends ca_users
+{
+	public function getPrimaryKey()
+	{
+		return 8;
+	}
+}
+
+/** Cache of Providence (fetch/save of CompositeCache), in memory. */
+final class CompositeCache
+{
+	public static array $data = [];
+
+	public static function fetch($key, $namespace = 'default')
+	{
+		return self::$data[$namespace][$key] ?? false;
+	}
+
+	public static function save($key, $data, $namespace = 'default', $ttl = null): bool
+	{
+		self::$data[$namespace][$key] = $data;
+		return true;
+	}
+}
+
+/** Data model of Providence: the tables of the plugin exist. */
+final class Datamodel
+{
+	public static function tableExists($table): bool
+	{
+		return true;
+	}
+
+	public static function getTableNum($table): int
+	{
+		return 57;
+	}
+}
+
 $CSRF = ['tokens' => [], 'used' => []];
 
 function caGenerateCSRFToken($request = null)
@@ -279,14 +319,20 @@ function hasHeaders(StubResponse $r, string $csp, bool $isolate = true): bool
 	return !isset($r->headers['X-Content-Security-Policy']) && ($isolate ? $coop === ['same-origin'] : $coop === null);
 }
 
-/** Calls an action of the API; returns the response. */
-function api(string $action, string $method = 'POST', ?string $token = null, array $get = []): StubResponse
+/** Calls an action of the API; returns the response. $body: JSON body of a POST; $user: another account. */
+function api(string $action, string $method = 'POST', ?string $token = null, array $get = [], ?string $body = null, ?ca_users $user = null): StubResponse
 {
 	$_SERVER['HTTP_X_CSRF_TOKEN'] = $token ?? '';
 	unset($_SERVER['HTTP_ORIGIN']);
 	Http::$lastRaw = null;
+	Http::$inputOverride = $body;
 	$resp = new StubResponse();
-	(new LsApiController(new StubRequest($method, $get), $resp))->{$action}();
+	$req = new StubRequest($method, $get);
+	if ($user !== null) {
+		$req->user = $user;
+	}
+	(new LsApiController($req, $resp))->{$action}();
+	Http::$inputOverride = null;
 	return $resp;
 }
 
@@ -570,6 +616,264 @@ Schema::$state['state'] = 'ok';
 $tok = caGenerateCSRFToken();
 [$r] = $host('Open', ['table' => 'ca_objects', 'ids' => '1'], ['csrfToken' => $tok], [], 'POST');
 check('Open: table and ids of the URL ignored (400, form without ids)', $r->code === 400 && hasHeaders($r, CSP_PAGE, false), $r->code . ' ' . $r->content);
+
+// ------------------------------------------------------------------ security plan, lot B
+use LabelStudio\Exposure;
+use LabelStudio\RateLimit;
+use LabelStudio\Settings;
+use LabelStudio\TemplateStore;
+
+/** Follows the token chain of the answers: the token for the next POST. */
+$next = static fn (StubResponse $r): string => (string)$r->header('X-CSRF-Token');
+/** 429 RATE_LIMITED with Retry-After equal to details.retryAfter, new token in the header and in meta. */
+$limited = static function (StubResponse $r, string $sent): bool {
+	$j = $r->json();
+	$wait = $j['error']['details']['retryAfter'] ?? null;
+	return $r->code === 429 && ($j['error']['code'] ?? '') === 'RATE_LIMITED' && is_int($wait) && $wait >= 1
+		&& $r->header('Retry-After') === (string)$wait && is_string($r->header('X-CSRF-Token')) && $r->header('X-CSRF-Token') !== $sent
+		&& ($j['meta']['csrfToken'] ?? null) === $r->header('X-CSRF-Token') && hasHeaders($r, CSP_DATA);
+};
+RateLimit::$now = 1_800_000_000; // start of a minute: the window does not change during the tests
+
+// 1.2: the path of wkhtmltopdf is no longer a setting; a value left in the table is ignored and reported
+$tok = caGenerateCSRFToken();
+$r = api('SettingsSave', 'POST', $tok, [], json_encode(['wkhtmltopdfPath' => '/usr/bin/wkhtmltopdf']));
+$errs = $r->json()['error']['details']['errors'] ?? [];
+check('SettingsSave wkhtmltopdfPath: 422, refused (configuration file only)', $r->code === 422 && ($errs[0]['path'] ?? '') === '/wkhtmltopdfPath', $r->content);
+$r = api('Settings', 'GET');
+check('Settings: no wkhtmltopdfPath', $r->code === 200 && !array_key_exists('wkhtmltopdfPath', (array)($r->json()['data'] ?? [])), $r->content);
+Schema::$tables = ['labelstudio_settings'];
+$GLOBALS['SQL'] = [];
+Schema::$db = new class {
+	public function query($sql, $params = [])
+	{
+		$GLOBALS['SQL'][] = $sql . ' ' . json_encode($params);
+		return new class {
+			private array $rows = [['setting_key' => 'wkhtmltopdfPath', 'value' => '"/var/www/upload/wkhtmltopdf"'], ['setting_key' => 'openMode', 'value' => '"tab"']];
+			private ?array $row = null;
+			public function nextRow(): bool
+			{
+				$this->row = array_shift($this->rows);
+				return $this->row !== null;
+			}
+			public function get($k)
+			{
+				return $this->row[$k] ?? null;
+			}
+		};
+	}
+};
+Settings::reset();
+check('legacy setting in the table: read as ignored, other settings kept', Settings::legacyEnginePath() === '/var/www/upload/wkhtmltopdf'
+	&& Settings::get('openMode') === 'tab' && !array_key_exists('wkhtmltopdfPath', Settings::all()));
+$r = api('Settings', 'GET');
+$GLOBALS['SQL'] = [];
+$r = api('SettingsSave', 'POST', caGenerateCSRFToken(), [], json_encode(['openMode' => 'iframe']));
+check('legacy setting: removed by the next saving of an administrator (point 7)', $r->code === 200
+	&& (bool)array_filter($GLOBALS['SQL'], static fn (string $q): bool => str_starts_with($q, 'DELETE FROM labelstudio_settings WHERE setting_key = ?') && str_contains($q, 'wkhtmltopdfPath')), $r->content . json_encode($GLOBALS['SQL']));
+Schema::$tables = [];
+Schema::$db = null;
+Settings::reset();
+
+// 1.6: read actions limited per user and per minute, after the CSRF check, with the new token
+Plugin::$confOverride = ['max_reads_per_minute' => '10'];
+$tok = caGenerateCSRFToken();
+$codes = [];
+for ($i = 0; $i < 10; $i++) {
+	$r = api('Records', 'POST', $tok);
+	$codes[] = $r->code;
+	$tok = $next($r);
+}
+check('Records: 10 calls in the minute pass the limit (400: empty body)', array_unique($codes) === [400], json_encode($codes));
+$sent = $tok;
+$r = api('Records', 'POST', $sent);
+check('Records 11th call: 429 RATE_LIMITED, Retry-After, new token', $limited($r, $sent), $r->code . ' ' . $r->content . ' ' . json_encode($r->headers));
+$r2 = api('Records', 'POST', $sent);
+check('Records, replayed token while limited: 403 CSRF_INVALID first, no new token', $r2->code === 403 && ($r2->json()['error']['code'] ?? '') === 'CSRF_INVALID' && $r2->header('X-CSRF-Token') === null);
+$r = api('Records', 'POST', $next($r), [], null, new OtherUser());
+check('Records, another user: own counter (400, not 429)', $r->code === 400, $r->content);
+$r = api('Selection', 'POST', $next($r));
+check('Selection: own counter per action (not 429)', $r->code !== 429, $r->content);
+for ($i = 0, $tok = $next($r); $i < 11; $i++) {
+	$r = api('FieldPreview', 'POST', $tok);
+	$tok = $next($r);
+}
+check('FieldPreview limited too', $limited($r, ''), $r->content);
+Plugin::$confOverride = ['max_reads_per_minute' => '5'];
+$r = api('Selection', 'POST', $tok);
+check('limit below the minimum of 10: default bounds kept (not 429)', $r->code !== 429);
+Plugin::$confOverride = null;
+
+// 1.6: PDF jobs, quota of jobs queued or running, creations per minute, synchronous mode limited to its own job
+TemplateStore::$row = ['template_id' => 5, 'revision' => 1, 'name' => 'Essai', 'table_num' => 57,
+	'json' => json_encode(LabelStudio\Print\Document::selftestDocument()['template'])];
+$job = json_encode(['table' => 'ca_objects', 'ids' => [1, 2], 'templateId' => 5, 'purpose' => 'print']);
+$tok = $next($r);
+Jobs::$active = 3;
+Jobs::$calls = [];
+$sent = $tok;
+$r = api('Jobs', 'POST', $sent, [], $job);
+check('Jobs with 3 jobs queued or running: 429, Retry-After, new token, nothing created', $limited($r, $sent) && Jobs::$calls === []
+	&& str_contains((string)($r->json()['error']['message'] ?? ''), '3'), $r->content);
+Jobs::$active = 0;
+$r = api('Jobs', 'POST', $next($r), [], $job);
+check('Jobs: job created and processed in the request (synchronous, small)', $r->code === 200 && Jobs::$calls === ['create', 'runOwn:' . array_key_last(Jobs::$rows)], $r->code . ' ' . $r->content . ' ' . json_encode(Jobs::$calls));
+check('Jobs synchronous: only its own job, never the queue of the others', !in_array('runQueue', Jobs::$calls, true));
+Plugin::$confOverride = ['max_jobs_per_minute' => '2'];
+$r = api('Jobs', 'POST', $next($r), [], $job);
+check('Jobs: second creation of the minute accepted', $r->code === 200, $r->content);
+$sent = $next($r);
+$r = api('Jobs', 'POST', $sent, [], $job);
+check('Jobs: third creation of the minute (limit 2): 429 with the new token', $limited($r, $sent) && count(array_keys(Jobs::$calls, 'create', true)) === 2, $r->content);
+$r = api('Jobs', 'POST', $next($r), [], $job, new OtherUser());
+check('Jobs: another user is not limited by these creations', $r->code === 200, $r->content);
+Plugin::$confOverride = null;
+
+// 1.6, no cron: three previews at once with maxConcurrentJobs = 2 (A and B rendering in other processes, C waits)
+$preview = json_encode(['table' => 'ca_objects', 'ids' => [1], 'templateId' => 5, 'purpose' => 'preview']);
+$lastKey = static fn (): string => (string)array_key_last(Jobs::$rows);
+foreach ([false => 'mod_php', true => 'PHP-FPM'] as $fastcgi => $mode) {
+	Jobs::$fastcgi = (bool)$fastcgi;
+	Jobs::$busy = 2;
+	Jobs::$calls = [];
+	$r = api('Jobs', 'POST', caGenerateCSRFToken(), [], $preview);
+	$c = $lastKey();
+	check("$mode: preview C while A and B render: 200, C queued, nothing else rendered in the request", $r->code === 200 && Jobs::$rows[$c]['status'] === 'queued'
+		&& !in_array('runQueue', Jobs::$calls, true), $r->content . ' ' . json_encode(Jobs::$calls));
+	check("$mode: the queue of C is taken after the answer (PHP-FPM) or by its owner's follow-up (mod_php)",
+		$fastcgi ? in_array('continueAfterResponse', Jobs::$calls, true) : !in_array('continueAfterResponse', Jobs::$calls, true));
+	// A and B are done; D (another user) prints: only D is rendered before its answer, never C
+	Jobs::$busy = 0;
+	Jobs::$calls = [];
+	$r = api('Jobs', 'POST', caGenerateCSRFToken(), [], $preview, new OtherUser());
+	$d = $lastKey();
+	check("$mode: D (another user) rendered, C not rendered in the request of D", $r->code === 200 && Jobs::$rows[$d]['status'] === 'done' && Jobs::$rows[$c]['status'] === 'queued'
+		&& !in_array('runOwn:' . $c, Jobs::$calls, true));
+	check("$mode: queue not empty after D: continued after the answer of D only with PHP-FPM", (bool)$fastcgi === in_array('continueAfterResponse', Jobs::$calls, true));
+	// follow-up of C by another user: 404, C not touched
+	Jobs::$calls = [];
+	$r = api('Job', 'GET', null, ['id' => $c], null, new OtherUser());
+	check("$mode: follow-up of C by another user: 404, nothing run", $r->code === 404 && Jobs::$calls === []);
+	// follow-up of C by its owner
+	$r = api('Job', 'GET', null, ['id' => $c]);
+	if ($fastcgi) {
+		check("$mode: follow-up of C: still queued in the answer, queue processed after it", $r->code === 200 && ($r->json()['data']['status'] ?? '') === 'queued'
+			&& Jobs::$calls === ['continueAfterResponse']);
+		Jobs::$rows[$c]['status'] = 'done';
+	} else {
+		check("$mode: follow-up of C by its owner renders C, without cron", $r->code === 200 && ($r->json()['data']['status'] ?? '') === 'done' && Jobs::$calls === ['runOwn:' . $c], $r->content);
+	}
+}
+Jobs::$fastcgi = false;
+TemplateStore::$row = null;
+
+// 1.5: direct exposure of the files, with a simulated HTTP client
+$I18nWarm = LabelStudio\I18n::t('exposure.reason.exposed');
+$base = sys_get_temp_dir() . '/labelstudio-exposure-' . bin2hex(random_bytes(4));
+$outsideTmp = $base . '-outside/tmp';
+mkdir($base . '/app/plugins/labelStudio/fonts', 0700, true);
+mkdir($outsideTmp, 0700, true);
+file_put_contents($base . '/app/plugins/labelStudio/fonts/fonts.json', '{}');
+// app/tmp: a link to a directory outside the web root, which the web server may still serve (FollowSymLinks, nginx)
+symlink($outsideTmp, $base . '/app/tmp');
+define('__CA_BASE_DIR__', $base);
+$asked = [];
+$answers = [];
+Exposure::$client = static function (string $url, string $host, float $timeout) use (&$asked, &$answers): ?int {
+	$witness = glob($GLOBALS['EXPO_TMP'] . '/exposure-*.pdf') ?: [];
+	$asked[] = ['url' => $url, 'host' => $host, 'timeout' => $timeout, 'witness' => count($witness)];
+	if (str_ends_with($url, '/index.php')) {
+		return $answers['positive'] ?? 302;
+	}
+	return str_contains($url, '/app/tmp/') ? $answers['temp'] : $answers['plugin'];
+};
+$GLOBALS['EXPO_TMP'] = $base . '/app/tmp/labelstudio';
+$_SERVER['SERVER_ADDR'] = '10.1.2.3';
+$_SERVER['SERVER_PORT'] = '80';
+$_SERVER['HTTP_HOST'] = 'ca.example';
+Plugin::$dirOverride = $base . '/app/plugins/labelStudio';
+Plugin::$tempOverride = $base . '/app/tmp/labelstudio';
+try {
+	$answers = ['plugin' => 403, 'temp' => 404];
+	$x = Exposure::check();
+	check('exposure 403/404 with the positive witness answering: protected', $x['state'] === 'protected' && $x['reason'] === null, json_encode($x));
+	check('exposure: positive witness first, own address, port 80, Host of the site, short delay', ($asked[0]['url'] ?? '') === 'http://10.1.2.3:80/index.php'
+		&& ($asked[1]['url'] ?? '') === 'http://10.1.2.3:80/app/plugins/labelStudio/fonts/fonts.json'
+		&& $asked[1]['host'] === 'ca.example' && $asked[1]['timeout'] <= 5 && (bool)preg_match('#^http://10\.1\.2\.3:80/app/tmp/labelstudio/exposure-[0-9a-f]{16}\.pdf$#', $asked[2]['url'] ?? ''), json_encode($asked));
+	check('exposure: temporary directory linked out of the web root still asked through its address', count($asked) === 3 && str_contains($asked[2]['url'] ?? '', '/app/tmp/labelstudio/'));
+	check('exposure: witness present during the request, removed after', ($asked[2]['witness'] ?? 0) === 1 && !glob($outsideTmp . '/labelstudio/exposure-*'));
+	check('exposure: addresses to check from outside given (curl)', ($x['paths'] ?? []) === ['plugin' => '/app/plugins/labelStudio/fonts/fonts.json', 'temp' => '/app/tmp/labelstudio/index.html']);
+	check('exposure: temporary directory protected by its .htaccess', is_file($base . '/app/tmp/labelstudio/.htaccess'));
+	foreach ([404 => 'the page of Providence missing (404)', null => 'no answer from the page of Providence', 500 => 'server error on the page of Providence'] as $status => $label) {
+		$answers = ['positive' => $status === 0 ? null : $status, 'plugin' => 404, 'temp' => 404];
+		$x = Exposure::check();
+		check('exposure: 404 everywhere but ' . $label . ': unverified, never protected', $x['state'] === 'unverified', json_encode($x));
+	}
+	$answers = ['positive' => null, 'plugin' => 200, 'temp' => 404];
+	check('exposure: a file served is exposed even without the positive witness', Exposure::check()['state'] === 'exposed');
+	$answers = ['plugin' => 200, 'temp' => 404];
+	check('exposure: a file of the plugin served (200): exposed', Exposure::check()['state'] === 'exposed');
+	$answers = ['plugin' => 404, 'temp' => 200];
+	check('exposure: a witness of the temporary directory served (200): exposed', Exposure::check()['state'] === 'exposed');
+	$answers = ['plugin' => 404, 'temp' => 302];
+	check('exposure: redirection not followed: unverified', Exposure::check()['state'] === 'unverified');
+	$answers = ['plugin' => null, 'temp' => 404];
+	check('exposure: no answer: unverified (never protected)', Exposure::check()['state'] === 'unverified');
+	$answers = ['plugin' => 500, 'temp' => 404];
+	check('exposure: server error: unverified', Exposure::check()['state'] === 'unverified');
+	check('exposure: last result kept in the cache (state without check)', Exposure::state(false)['state'] === 'unverified');
+	$asked = [];
+	$_SERVER['HTTP_HOST'] = 'attacker.internal:22';
+	$_SERVER['SERVER_PORT'] = '80';
+	$answers = ['plugin' => 404, 'temp' => 404];
+	Exposure::check();
+	check('exposure: a forged Host never changes the address or the port asked (no request forgery)', $asked && !array_filter($asked, static fn ($a) => !str_starts_with($a['url'], 'http://10.1.2.3:80/')));
+	// port: SERVER_PORT may come from the Host header (Apache, UseCanonicalName Off): never a port of the request
+	foreach (['8080' => 'other port', '22' => 'port of another service'] as $port => $label) {
+		$asked = [];
+		$_SERVER['SERVER_PORT'] = $port;
+		$x = Exposure::check();
+		check('exposure: SERVER_PORT ' . $port . ' (' . $label . '): unverified, no request', $x['state'] === 'unverified' && $asked === [], json_encode($asked));
+	}
+	$asked = [];
+	$_SERVER['SERVER_PORT'] = '443';
+	$_SERVER['HTTPS'] = 'on';
+	$_SERVER['HTTP_HOST'] = 'ca.example';
+	Exposure::check();
+	check('exposure: HTTPS on port 443', str_starts_with($asked[0]['url'] ?? '', 'https://10.1.2.3:443/'));
+	unset($_SERVER['HTTPS']);
+	$_SERVER['SERVER_PORT'] = '80';
+	foreach (["ca.example\n" => 'final line break (D modifier)', 'evil.example/x?' => 'path', 'a b' => 'space'] as $host => $label) {
+		$asked = [];
+		$_SERVER['HTTP_HOST'] = $host;
+		$x = Exposure::check();
+		check('exposure: invalid Host (' . $label . '): unverified, no request', $x['state'] === 'unverified' && $asked === []);
+	}
+	$_SERVER['HTTP_HOST'] = 'ca.example';
+	unset($_SERVER['SERVER_ADDR']);
+	$x = Exposure::check();
+	check('exposure: address of the server unknown (command line): unverified, no request', $x['state'] === 'unverified' && $asked === []);
+	$_SERVER['SERVER_ADDR'] = 'evil.example';
+	Exposure::check();
+	check('exposure: SERVER_ADDR not an IP address: no request', $asked === []);
+	foreach ([401 => 'protected', 410 => 'protected', 204 => 'exposed', 301 => 'unverified', 503 => 'unverified'] as $status => $state) {
+		check("exposure: HTTP $status -> $state", Exposure::classify($status) === $state);
+	}
+	// EngineCheck: engine checked again and exposure checked again, in the same answer
+	$_SERVER['SERVER_ADDR'] = '10.1.2.3';
+	$answers = ['plugin' => 200, 'temp' => 403];
+	$r = api('EngineCheck', 'POST', caGenerateCSRFToken());
+	check('EngineCheck: exposure in the answer (exposed)', $r->code === 200 && ($r->json()['data']['exposure']['state'] ?? '') === 'exposed', $r->content);
+	$r = api('Status', 'GET');
+	check('Status (configure): last exposure, without a request', ($r->json()['data']['exposure']['state'] ?? '') === 'exposed');
+} finally {
+	Plugin::$dirOverride = null;
+	Plugin::$tempOverride = null;
+	Exposure::$client = null;
+	unset($_SERVER['SERVER_ADDR'], $_SERVER['SERVER_PORT'], $_SERVER['HTTP_HOST'], $_SERVER['HTTPS']);
+	exec('rm -rf ' . escapeshellarg($base) . ' ' . escapeshellarg($base . '-outside'));
+}
+check('exposure: witness files removed', !file_exists($base) && !file_exists($base . '-outside'));
 
 // guard of the whole file: the getParameter() of the core was never called by the controllers
 check('getParameter() of the core never called, in any test', StubRequest::$getParameterCalls === 0, (string)StubRequest::$getParameterCalls);

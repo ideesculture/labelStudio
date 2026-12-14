@@ -17,6 +17,7 @@ require_once __DIR__ . '/LsApiController.php';
 use LabelStudio\Access;
 use LabelStudio\ApiException;
 use LabelStudio\EventLog;
+use LabelStudio\Exposure;
 use LabelStudio\Http;
 use LabelStudio\I18n;
 use LabelStudio\Plugin;
@@ -115,6 +116,10 @@ class LsHostController extends ActionController
 			Http::applySecurityHeaders($this->response, Http::extendCorePolicy(is_string($core) ? $core : null), false);
 			if (class_exists('\MetaTagManager')) {
 				\MetaTagManager::setWindowTitle(I18n::t('host.install_title'));
+			}
+			if (!empty($boot['rights']['configure'])) {
+				// direct exposure of the files (plan 1.5): last result, or a check when there is none
+				$boot['exposure'] = Exposure::state(true);
 			}
 			$this->view->setVar('boot', $boot);
 			$this->render('installation_html.php');

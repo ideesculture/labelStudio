@@ -1,5 +1,5 @@
 // Installation screen of the plugin (views/installation_html.php) and fallback page of the host page
-// (LsHostController::fallbackPage): buttons that call the plugin API (Migrate, SettingsSave, EngineCheck). Served by
+// (LsHostController::fallbackPage): buttons that call the plugin API (Migrate, EngineCheck). Served by
 // LsAssetsController; its settings come from the JSON element #labelstudio-install-conf, so that no inline script is
 // needed. ES5, without jQuery.
 (function () {
@@ -105,10 +105,6 @@
   }
 
   bind('labelstudio-migrate', function () { post('Migrate', { target: B.target }, reload); });
-  bind('labelstudio-recheck', function () {
-    var p = document.getElementById('labelstudio-path');
-    var path = p ? p.value.trim() : '';
-    var check = function () { post('EngineCheck', {}, reload); };
-    if (path !== '') { post('SettingsSave', { wkhtmltopdfPath: path }, check); } else { check(); }
-  });
+  // the path of wkhtmltopdf is read from the configuration files only (security plan 1.2): nothing to send
+  bind('labelstudio-recheck', function () { post('EngineCheck', {}, reload); });
 }());
