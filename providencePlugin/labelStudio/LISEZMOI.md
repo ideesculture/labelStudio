@@ -30,7 +30,7 @@ Le chemin retenu est contrôlé de nouveau à la création de chaque travail PDF
 
 Les fichiers de l'interface (JavaScript, CSS, polices) sont servis par une action PHP du plugin (`index.php/labelStudio/LsAssets/…`), donc derrière l'authentification de Providence, SSO compris. Le `.htaccess` du plugin interdit tout accès direct au répertoire, et le plugin écrit le même `.htaccess` (plus un `index.html` vide) dans son répertoire temporaire. Ces fichiers n'agissent que sous Apache avec `AllowOverride` : l'écran d'installation vérifie l'accès direct (voir « Durcissement de l'hébergement »).
 
-Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.19, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
+Versions : l'écran d'installation (`index.php/labelStudio/LsHost/Index/route/installation`), qui reste accessible après l'installation, affiche la version du plugin et celle des tables. Par exemple : « labelStudio 1.0.0-rc.20, schéma 1/1 ». Le menu Gérer n'affiche aucun numéro de version. Elles figurent aussi dans `LsApi/Status` (`pluginVersion`, `schema`).
 
 ## Droits
 

@@ -6,3 +6,5 @@ dist/
 *.avant-*
 .context.js.avant-*
 paquets/
+# macOS Finder metadata
+.DS_Store
