@@ -23,7 +23,7 @@ The PDFs are produced on the server by wkhtmltopdf, so what you see in the edito
 
 - CollectiveAccess Providence 2.x;
 - PHP 8.1, 8.2, 8.3 or 8.4, with `proc_open` allowed (not listed in `disable_functions`);
-- **wkhtmltopdf 0.12.6.1 "with patched qt"** on the web server. Use the wkhtmltox package for your system from [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). The `wkhtmltopdf` package shipped by Debian and Ubuntu lacks the patched Qt and will not work. Without a usable wkhtmltopdf, the plugin installs but stays locked: no print buttons are shown.
+- **wkhtmltopdf 0.12.6.1 "with patched qt"** on the web server. Use the wkhtmltox package for your system from [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). It installs `/usr/local/bin/wkhtmltopdf`, the default path of the plugin: nothing to configure (it is taken before the value shipped in external_applications.conf of Providence, and before a `/usr/bin/wkhtmltopdf` of another package). The `wkhtmltopdf` package shipped by Debian and Ubuntu lacks the patched Qt and will not work. Without a usable wkhtmltopdf, the plugin installs but stays locked: no print buttons are shown.
 
 The built interface is committed in this repository (`providencePlugin/labelStudio/ui/dist`), so the Providence server needs no Node.js and nothing has to be built to install the plugin.
 
@@ -31,7 +31,7 @@ The built interface is committed in this repository (`providencePlugin/labelStud
 
 The plugin installs from a plain copy of this repository, with no build step:
 
-1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.18`).
+1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.19`).
 2. Copy the `providencePlugin/labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
 3. Log in to Providence as an administrator and open **Manage > Install labelStudio**. Then click **Install** to create the tables.
 
@@ -95,7 +95,7 @@ Les PDF sont produits sur le serveur par wkhtmltopdf : ce qui s'affiche dans l'�
 
 - CollectiveAccess Providence 2.x ;
 - PHP 8.1, 8.2, 8.3 ou 8.4, avec la fonction `proc_open` autorisée (absente de `disable_functions`) ;
-- **wkhtmltopdf 0.12.6.1 « with patched qt »** sur le serveur web. Installez le paquet wkhtmltox de votre système, publié sur [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). Le paquet `wkhtmltopdf` de Debian et d'Ubuntu n'a pas le Qt patché et ne convient pas. Sans wkhtmltopdf utilisable, le plugin s'installe mais reste bloqué : aucun bouton d'impression n'apparaît.
+- **wkhtmltopdf 0.12.6.1 « with patched qt »** sur le serveur web. Installez le paquet wkhtmltox de votre système, publié sur [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). Il installe `/usr/local/bin/wkhtmltopdf`, l'emplacement par défaut du plugin : rien à configurer (il passe avant la valeur livrée dans external_applications.conf de Providence et avant un `/usr/bin/wkhtmltopdf` d'un autre paquet). Le paquet `wkhtmltopdf` de Debian et d'Ubuntu n'a pas le Qt patché et ne convient pas. Sans wkhtmltopdf utilisable, le plugin s'installe mais reste bloqué : aucun bouton d'impression n'apparaît.
 
 L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelStudio/ui/dist`) : le serveur de Providence n'a pas besoin de Node.js, et l'installation ne demande aucune construction.
 
@@ -103,7 +103,7 @@ L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelSt
 
 Le plugin s'installe à partir d'une simple copie de ce dépôt, sans étape de construction :
 
-1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.18`).
+1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.19`).
 2. Copier le répertoire `providencePlugin/labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
 3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables.
 

@@ -214,6 +214,19 @@ namespace LabelStudio\Print {
 			return ['state' => 'ok'];
 		}
 
+		/** Reason that missing() gives (program removed or refused since the last check), null: still there. */
+		public static ?string $missing = null;
+
+		/** Stages for which missing() was asked. @var list<string> */
+		public static array $missingCalls = [];
+
+		/** @param array<string, mixed> $state */
+		public static function missing(array $state, string $stage, ?string $job = null): ?string
+		{
+			self::$missingCalls[] = $stage;
+			return self::$missing;
+		}
+
 		public static function isOk(bool $allowCheck = true): bool
 		{
 			return true;

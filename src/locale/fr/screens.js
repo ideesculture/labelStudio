@@ -125,6 +125,7 @@ export default {
   'Providence external_applications.conf': 'external_applications.conf de Providence',
   'conf/labelstudio.conf of the plugin': 'conf/labelstudio.conf du plugin',
   'system directory': 'répertoire système',
+  'default path': 'chemin par défaut',
   'protected': 'protégé',
   'exposed': 'exposé',
   'not verified': 'non vérifié',

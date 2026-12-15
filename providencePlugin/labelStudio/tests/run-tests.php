@@ -240,6 +240,8 @@ file_put_contents($scratch . '/conf/labelstudio.conf', "# test\n");
 chmod($scratch . '/conf/labelstudio.conf', 0644);
 Plugin::$confFileOverride = $scratch . '/conf/labelstudio.conf';
 Engine::$systemDirsOverride = [$sys];
+// default path of the tests, in the accepted directory (absent until a test creates it)
+Engine::$defaultPathOverride = $sys . '/wkhtmltopdf-default';
 try {
 	$good = $program($sys . '/wkhtmltopdf');
 	check('candidate: executable of the accepted directory accepted', Engine::refusal($good) === null, (string)Engine::refusal($good));
@@ -272,6 +274,65 @@ try {
 		Plugin::$confOverride = [];
 		$loc = Engine::locate();
 		check('lookup: program of the accepted directory found (source path)', $loc['state'] === null && $loc['source'] === 'path' && $loc['path'] === $sys . '/wkhtmltopdf', json_encode($loc));
+		// default path (wkhtmltox package): after the configuration files, before the system directories, same rules
+		$default = $program($sys . '/wkhtmltopdf-default');
+		$loc = Engine::locate();
+		check('lookup: default path taken without any configuration (source default)', $loc['state'] === null && $loc['source'] === 'default' && $loc['path'] === $default, json_encode($loc));
+		// wkhtmltopdf_app shipped with Providence (a list of two paths, read whole): ignored without any log, even when
+		// both programs exist, so that the default path comes first (a test with the real paths is at the end)
+		Engine::$providenceShippedOverride = [$sys . '/wkhtmltopdf', $sys . '/wkhtmltopdf-default'];
+		$EXT_APP = [$sys . '/wkhtmltopdf', $sys . '/wkhtmltopdf-default'];
+		$GLOBALS['LOGGED'] = [];
+		$loc = Engine::locate();
+		check('lookup: shipped list of external_applications.conf ignored without log, default path taken', $loc['source'] === 'default' && $loc['path'] === $default
+			&& $GLOBALS['LOGGED'] === [], json_encode($loc) . json_encode($GLOBALS['LOGGED']));
+		$EXT_APP = [$sys . '/wkhtmltopdf-absent', $sys . '/wkhtmltopdf-amd64', $sys . '/wkhtmltopdf'];
+		$loc = Engine::locate();
+		check('lookup: list changed by the administrator respected, first existing path (source providence)', $loc['source'] === 'providence' && $loc['path'] === $sys . '/wkhtmltopdf-amd64', json_encode($loc));
+		$EXT_APP = [$sys . '/wkhtmltopdf-default', $sys . '/wkhtmltopdf'];
+		$loc = Engine::locate();
+		check('lookup: shipped paths in another order: a choice of the administrator (source providence)', $loc['source'] === 'providence' && $loc['path'] === $default, json_encode($loc));
+		$EXT_APP = [$sys . '/wkhtmltopdf'];
+		check('lookup: single shipped path set by the administrator respected', Engine::locate()['source'] === 'providence');
+		$EXT_APP = $sys . '/wkhtmltopdf';
+		check('lookup: Providence without returnAsArray answering one of the shipped paths: taken for the shipped list', Engine::locate()['source'] === 'default');
+		Engine::$providenceShippedOverride = null;
+		$EXT_APP = $sys . '/wkhtmltopdf-amd64';
+		$loc = Engine::locate();
+		check('lookup: external_applications.conf before the default path', $loc['source'] === 'providence' && $loc['path'] === $sys . '/wkhtmltopdf-amd64', json_encode($loc));
+		$EXT_APP = null;
+		Plugin::$confOverride = ['wkhtmltopdf_path' => $sys . '/wkhtmltopdf-amd64'];
+		check('lookup: wkhtmltopdf_path before the default path', Engine::locate()['source'] === 'conf');
+		Plugin::$confOverride = [];
+		$GLOBALS['LOGGED'] = [];
+		chown($default, 65534);
+		$loc = Engine::locate();
+		check('lookup: default path not owned by root refused, logged, detection takes over (source path)', $loc['state'] === null && $loc['source'] === 'path'
+			&& $loc['path'] === $sys . '/wkhtmltopdf' && $loggedHas('[engine.path_refused]') && $loggedHas('file not owned by root'), json_encode($loc));
+		chown($default, 0);
+		chmod($default, 0757);
+		check('lookup: default path writable by everyone refused, detection takes over', Engine::locate()['source'] === 'path');
+		chmod($default, 0755);
+		$loc = Engine::locate();
+		// removed between two jobs: found again by the check made at creation and before rendering, without a process
+		$state = ['state' => 'ok', 'path' => $loc['path'], 'source' => $loc['source'], 'version' => '0.12.6.1'];
+		check('missing: program still there: null', $loc['source'] === 'default' && Engine::missing($state, 'create') === null);
+		unlink($default);
+		$GLOBALS['LOGGED'] = [];
+		$why = Engine::missing($state, 'create');
+		check('missing: program removed since the check: reason, written to the event log with its path (engine.missing)', $why === 'missing or not a regular file'
+			&& $loggedHas('[engine.missing]') && $loggedHas('wkhtmltopdf-default') && $loggedHas('create'), (string)$why . ' ' . json_encode($GLOBALS['LOGGED']));
+		$GLOBALS['LOGGED'] = [];
+		for ($i = 0; $i < 5; $i++) {
+			Engine::missing($state, 'create');
+		}
+		check('missing: repeated requests give the reason but no new entry in the log for the same path and reason', Engine::missing($state, 'create') !== null && $GLOBALS['LOGGED'] === []);
+		$program($default);
+		chown($default, 65534);
+		check('missing: program replaced by one that no longer passes the rules: reason', Engine::missing($state, 'render') === 'file not owned by root');
+		unlink($default);
+		check('missing: nothing found at all: reason', Engine::missing(['state' => 'missing', 'path' => null, 'source' => null], 'create') !== null);
+		check('missing: engine failing for another reason, program there: null (ENGINE_UNAVAILABLE)', Engine::missing(['state' => 'failing', 'path' => $sys . '/wkhtmltopdf'], 'create') === null);
 		Plugin::$confOverride = ['wkhtmltopdf_path' => $sys . '/wkhtmltopdf-amd64'];
 		$loc = Engine::locate();
 		check('lookup: wkhtmltopdf_path of conf/labelstudio.conf first (source conf)', $loc['state'] === null && $loc['source'] === 'conf' && $loc['path'] === $sys . '/wkhtmltopdf-amd64');
@@ -470,6 +531,7 @@ SH);
 	check('temporary directory: existing .htaccess kept', file_get_contents($tmp . '/.htaccess') === '# local rules');
 } finally {
 	Engine::$systemDirsOverride = null;
+	Engine::$defaultPathOverride = null;
 	Plugin::$confOverride = null;
 	Plugin::$tempOverride = null;
 	Plugin::$confFileOverride = null;
@@ -783,6 +845,111 @@ check('P3 claim without named locks: one conditional update holding the count of
 	&& str_ends_with($update, ',42,2]') && !in_array('SELECT RELEASE_LOCK', $kinds, true), $update . ' ' . json_encode($kinds));
 [$ok, $kinds] = $claim(['SELECT GET_LOCK' => [['l' => null]]]);
 check('P3 claim: GET_LOCK error (NULL): conditional update', in_array('UPDATE labelstudio_jobs SET', $kinds, true) && !in_array('SELECT COUNT(*)', $kinds, true), json_encode($kinds));
+
+// rendering: wkhtmltopdf removed since the state was established (cache, earlier job of the process). The job fails with
+// ENGINE_MISSING before any process; its message has no path, the path and the reason go to the event log
+$renderScratch = sys_get_temp_dir() . '/labelstudio-gone-' . bin2hex(random_bytes(4));
+mkdir($renderScratch, 0700, true);
+Plugin::$tempOverride = $renderScratch . '/tmp';
+$engineMemo = new ReflectionProperty(Engine::class, 'state');
+$engineMemo->setValue(null, ['state' => 'ok', 'name' => 'wkhtmltopdf', 'version' => '0.12.6.1', 'path' => $renderScratch . '/bin/wkhtmltopdf', 'source' => 'default']);
+Db::$log = [];
+Db::$answers = [
+	'SELECT * FROM labelstudio_jobs WHERE job_id' => [['job_id' => 7, 'job_key' => str_repeat('b', 32), 'user_id' => 3, 'template_id' => null, 'template_name' => 'Essai',
+		'table_num' => 57, 'request' => json_encode(['template' => ['name' => 'Essai'], 'sheet' => [], 'records' => []]), 'purpose' => 'print', 'labels_done' => 0, 'engine_version' => null]],
+	'UPDATE' => [],
+];
+$GLOBALS['LOGGED'] = [];
+try {
+	Jobs::process(7);
+} finally {
+	Plugin::$tempOverride = null;
+}
+$failed = array_values(array_filter(Db::$log, static fn (string $q): bool => str_starts_with($q, 'UPDATE') && str_contains($q, 'error_code')))[0] ?? '';
+$position = static fn (string $start): int => (int)array_key_first(array_filter(Db::$log, static fn (string $q): bool => str_starts_with($q, $start)));
+check('rendering: program removed since the state: job failed with ENGINE_MISSING, no process', str_contains($failed, '"ENGINE_MISSING"')
+	&& !$loggedHas('[engine.limits_refused]'), $failed . ' ' . json_encode(Db::$log));
+check('rendering: checked after the data phase, just before the rendering', $failed !== '' && $position('UPDATE labelstudio_jobs SET progress') < $position('UPDATE labelstudio_jobs SET status = ?, error_code'), json_encode(Db::$log));
+check('rendering: message of the job for its owner, without path or reason', $failed !== '' && !str_contains($failed, basename($renderScratch)) && !str_contains($failed, 'regular file'), $failed);
+check('rendering: path, reason and stage in the event log (engine.missing)', $loggedHas('[engine.missing]') && $loggedHas(basename($renderScratch)) && $loggedHas('render'), json_encode($GLOBALS['LOGGED']));
+check('rendering: state of the engine forgotten after the finding', $engineMemo->getValue() === null);
+$engineMemo->setValue(null, null);
+// program present and accepted when the job starts, removed during the data phase (large job): ENGINE_MISSING
+if ($asRoot) {
+	mkdir($renderScratch . '/bin', 0755, true);
+	// another name than the program of the test above: [engine.missing] is written once per path and reason
+	$present = $renderScratch . '/bin/wkhtmltopdf-large';
+	file_put_contents($present, "#!/bin/sh\nexit 0\n");
+	chmod($present, 0755);
+	Engine::$systemDirsOverride = [$renderScratch . '/bin'];
+	Plugin::$tempOverride = $renderScratch . '/tmp';
+	$engineMemo->setValue(null, ['state' => 'ok', 'name' => 'wkhtmltopdf', 'version' => '0.12.6.1', 'path' => $present, 'source' => 'default']);
+	Jobs::setDataProvider(static function (int $tableNum, array $ids) use ($present): array {
+		@unlink($present);
+		return array_map(static fn (int $id): array => ['id' => $id, 'type' => null, 'values' => []], $ids);
+	});
+	Db::$log = [];
+	Db::$answers['SELECT * FROM labelstudio_jobs WHERE job_id'][0]['request'] = json_encode(['template' => ['name' => 'Essai'], 'sheet' => [], 'ids' => [1, 2]]);
+	$GLOBALS['LOGGED'] = [];
+	try {
+		check('rendering: program accepted when the job starts', Engine::missing((array)$engineMemo->getValue(), 'render') === null);
+		Jobs::process(7);
+	} finally {
+		Jobs::setDataProvider(null);
+		Engine::$systemDirsOverride = null;
+		Plugin::$tempOverride = null;
+	}
+	$failed = array_values(array_filter(Db::$log, static fn (string $q): bool => str_starts_with($q, 'UPDATE') && str_contains($q, 'error_code')))[0] ?? '';
+	check('rendering: program removed during the data phase: ENGINE_MISSING (not ENGINE_FAILED), state forgotten, no limits_refused', str_contains($failed, '"ENGINE_MISSING"')
+		&& $engineMemo->getValue() === null && !$loggedHas('[engine.limits_refused]') && $loggedHas('[engine.missing]'), $failed . ' ' . json_encode($GLOBALS['LOGGED']));
+	$engineMemo->setValue(null, null);
+}
+exec('rm -rf ' . escapeshellarg($renderScratch));
+
+// real list of external_applications.conf of Providence (wkhtmltopdf_app = [/usr/bin/wkhtmltopdf, /usr/local/bin/wkhtmltopdf])
+// with the real paths: only in a disposable container (LABELSTUDIO_SYSTEM_TESTS=1, root, neither program installed)
+if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/bin/wkhtmltopdf') && !file_exists('/usr/local/bin/wkhtmltopdf')
+	&& is_dir('/usr/local/bin') && fileowner('/usr/local/bin') === 0 && (fileperms('/usr/local/bin') & 0022) === 0) {
+	$patched = "#!/bin/sh\necho 'wkhtmltopdf 0.12.6.1 (with patched qt)'\n";
+	$debian = "#!/bin/sh\necho 'wkhtmltopdf 0.12.6'\n";
+	file_put_contents('/usr/local/bin/wkhtmltopdf', $patched);
+	file_put_contents('/usr/bin/wkhtmltopdf', $debian);
+	chmod('/usr/local/bin/wkhtmltopdf', 0755);
+	chmod('/usr/bin/wkhtmltopdf', 0755);
+	$EXT_APP = ['/usr/bin/wkhtmltopdf', '/usr/local/bin/wkhtmltopdf'];
+	Plugin::$confOverride = [];
+	if (defined('__CA_CONF_DIR__')) {
+		// external_applications.conf whose rights allow a list changed by the administrator to be read
+		@mkdir(__CA_CONF_DIR__, 0755, true);
+		file_put_contents(__CA_CONF_DIR__ . '/external_applications.conf', "wkhtmltopdf_app = [/usr/bin/wkhtmltopdf, /usr/local/bin/wkhtmltopdf]\n");
+		chmod(__CA_CONF_DIR__ . '/external_applications.conf', 0644);
+	}
+	try {
+		$loc = Engine::locate();
+		check('real Providence list, wkhtmltox and the Debian package both installed: /usr/local/bin/wkhtmltopdf, source default', $loc['state'] === null
+			&& $loc['source'] === 'default' && $loc['path'] === '/usr/local/bin/wkhtmltopdf', json_encode($loc));
+		$EXT_APP = ['/usr/local/bin/wkhtmltopdf', '/usr/bin/wkhtmltopdf'];
+		check('real paths in another order (administrator): respected, source providence', Engine::locate()['source'] === 'providence');
+		$EXT_APP = ['/usr/bin/wkhtmltopdf', '/usr/local/bin/wkhtmltopdf'];
+		unlink('/usr/local/bin/wkhtmltopdf');
+		$loc = Engine::locate();
+		check('real Providence list, wkhtmltox absent, only /usr/bin/wkhtmltopdf: detected (source path)', $loc['source'] === 'path' && $loc['path'] === realpath('/usr/bin/wkhtmltopdf'), json_encode($loc));
+		Engine::reset();
+		$state = Engine::check(false);
+		check('real Providence list, only the Debian package: unsupported (no patched Qt), as before', $state['state'] === 'unsupported' && $state['source'] === 'path', json_encode($state));
+		Engine::reset();
+	} finally {
+		@unlink('/usr/local/bin/wkhtmltopdf');
+		@unlink('/usr/bin/wkhtmltopdf');
+		$EXT_APP = null;
+		Plugin::$confOverride = null;
+		if (defined('__CA_CONF_DIR__')) {
+			exec('rm -rf ' . escapeshellarg(dirname(__CA_CONF_DIR__)));
+		}
+	}
+} else {
+	echo "(real paths of the Providence list not tested: set LABELSTUDIO_SYSTEM_TESTS=1 in a disposable container)\n";
+}
 
 // P3: SIGKILL of housekeeping only to a wkhtmltopdf process of the same user
 $proc = sys_get_temp_dir() . '/labelstudio-proc-' . bin2hex(random_bytes(4));

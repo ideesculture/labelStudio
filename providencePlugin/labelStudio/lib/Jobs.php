@@ -323,7 +323,12 @@ final class Jobs
 		try {
 			$engine = Engine::state();
 			if ($engine['state'] !== 'ok') {
-				self::fail($row, 'ENGINE_UNAVAILABLE', I18n::t('error.ENGINE_UNAVAILABLE'), $engine['version'] ?? null);
+				// nothing found, or the program named by the configuration is gone or refused: ENGINE_MISSING
+				$missing = Engine::missing($engine, 'render', $jobKey) !== null;
+				if ($missing) {
+					Engine::reset();
+				}
+				self::fail($row, $missing ? 'ENGINE_MISSING' : 'ENGINE_UNAVAILABLE', I18n::t($missing ? 'error.ENGINE_MISSING' : 'error.ENGINE_UNAVAILABLE'), $engine['version'] ?? null);
 				return;
 			}
 			$request = json_decode((string)$row['request'], true);
@@ -374,6 +379,14 @@ final class Jobs
 			$name = (string)($row['template_name'] ?: ($template['name'] ?? 'labelstudio'));
 			file_put_contents($dir . '/document.html', Document::html($doc, $name));
 			$paper = SheetGrid::paperSize($sheet);
+			// the program may have been removed or replaced since the state was established (cache, earlier job of
+			// this process, long data phase): checked again just before proc_open, without running it; the path goes
+			// to the event log only, and the state is forgotten for the next jobs of this process
+			if (Engine::missing($engine, 'render', $jobKey) !== null) {
+				Engine::reset();
+				self::fail($row, 'ENGINE_MISSING', I18n::t('error.ENGINE_MISSING'), $engine['version'] ?? null);
+				return;
+			}
 			$r = Wkhtmltopdf::render(
 				(string)$engine['path'], $dir, $paper['w'], $paper['h'], $name, (int)Settings::get('pdfTimeoutSeconds'),
 				function (int $page, int $pages, int $pid) use ($jobId): void {

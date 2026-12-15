@@ -828,6 +828,23 @@ foreach ([false => 'mod_php', true => 'PHP-FPM'] as $fastcgi => $mode) {
 	}
 }
 Jobs::$fastcgi = false;
+
+// wkhtmltopdf removed (or refused) since the last check: POST Jobs answers 503 ENGINE_MISSING, with the new token,
+// before the quotas and without creating anything; neither the path nor the reason reach the user
+Jobs::$calls = [];
+Engine::$missingCalls = [];
+Engine::$missing = 'missing or not a regular file';
+$sent = caGenerateCSRFToken();
+$r = api('Jobs', 'POST', $sent, [], $job);
+$newToken = $r->header('X-CSRF-Token');
+check('engine removed: POST Jobs answers 503 ENGINE_MISSING', $r->code === 503 && ($r->json()['error']['code'] ?? '') === 'ENGINE_MISSING' && Engine::$missingCalls === ['create'], $r->code . ' ' . $r->content);
+check('engine removed: new CSRF token in the error answer', is_string($newToken) && $newToken !== $sent && ($r->json()['meta']['csrfToken'] ?? null) === $newToken);
+check('engine removed: nothing created, nothing rendered', Jobs::$calls === [], json_encode(Jobs::$calls));
+check('engine removed: message for the user, without path or reason', ($r->json()['error']['message'] ?? '') === LabelStudio\I18n::t('error.ENGINE_MISSING')
+	&& !str_contains($r->content, '/usr/') && !str_contains($r->content, 'wkhtmltopdf_path') && !str_contains($r->content, 'regular file') && !isset($r->json()['error']['details']), $r->content);
+Engine::$missing = null;
+$r = api('Jobs', 'POST', (string)$newToken, [], $job);
+check('engine back: POST Jobs accepted again with the renewed token', $r->code === 200, $r->content);
 TemplateStore::$row = null;
 
 // 1.5: direct exposure of the files, with a simulated HTTP client

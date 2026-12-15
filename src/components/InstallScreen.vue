@@ -47,7 +47,7 @@ async function recheck() {
 }
 const usable = computed(() => !needsInstall.value && engine.value.state === 'ok')
 const STATE = { ok: t('in service'), missing: t('not found'), misconfigured: t('misconfigured'), unsupported: t('unsupported version'), failing: t('failing its test run') }
-const SOURCE = { conf: t('conf/labelstudio.conf of the plugin'), providence: t('Providence external_applications.conf'), path: t('system directory') }
+const SOURCE = { conf: t('conf/labelstudio.conf of the plugin'), providence: t('Providence external_applications.conf'), default: t('default path'), path: t('system directory') }
 // Direct access to the files of the plugin and of its temporary directory, checked by the server (EngineCheck)
 const exposure = computed(() => startState.value.exposure || null)
 const EXPOSURE = { protected: t('protected'), exposed: t('exposed'), unverified: t('not verified'), reachable: t('answers') }

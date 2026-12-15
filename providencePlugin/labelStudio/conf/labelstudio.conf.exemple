@@ -20,10 +20,18 @@ enabled = 1
 # scope_global_badge = National
 # scope_global_hint = All regions
 
-# 3. Path of wkhtmltopdf. Without this line, the plugin takes wkhtmltopdf_app
-#    of external_applications.conf (Providence), then looks in /usr/bin,
-#    /usr/local/bin, /bin, /usr/sbin, /usr/local/sbin, /opt/wkhtmltox/bin and
-#    /usr/local/wkhtmltox/bin. Accepted only if, once links are resolved, the
+# 3. Path of wkhtmltopdf. Default value: /usr/local/bin/wkhtmltopdf, where
+#    the wkhtmltox 0.12.6.1 "with patched qt" package of
+#    github.com/wkhtmltopdf/packaging installs it
+#    (apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb): with that
+#    package, nothing to set here. Without this line, the plugin takes
+#    wkhtmltopdf_app of external_applications.conf (Providence) only when it
+#    differs from the value shipped with Providence
+#    ([/usr/bin/wkhtmltopdf, /usr/local/bin/wkhtmltopdf], ignored), then the
+#    default value (before a /usr/bin/wkhtmltopdf of the Debian or Ubuntu
+#    package, without patched Qt), then looks in /usr/bin, /usr/local/bin, /bin, /usr/sbin,
+#    /usr/local/sbin, /opt/wkhtmltox/bin and /usr/local/wkhtmltox/bin. Set it
+#    only for a program installed elsewhere. Accepted only if, once links are resolved, the
 #    program is named wkhtmltopdf (or wkhtmltopdf-<suffix>), lies in one of
 #    these directories, is executable, and neither it nor its directory can be
 #    written by the web server user or by everyone, both owned by root.
@@ -31,6 +39,10 @@ enabled = 1
 #    sandbox_command are only read if this file and the conf/ directory are
 #    writable neither by the web server user nor by everyone, and not owned
 #    by it (for example: chown root:root conf/labelstudio.conf, chmod 644).
+#    The same rules apply to the default value; checked again when a PDF job
+#    is created and just before it is rendered (ENGINE_MISSING if the program
+#    has gone, path and reason in the event log, [engine.missing]).
+#    Default value (line not needed for it):
 # wkhtmltopdf_path = /usr/local/bin/wkhtmltopdf
 
 # 4. Sandbox of the rendering process (optional, off by default). A list:

@@ -47,6 +47,37 @@ final class Engine
 	 */
 	public const SYSTEM_DIRS = ['/usr/bin', '/usr/local/bin', '/bin', '/usr/sbin', '/usr/local/sbin', '/opt/wkhtmltox/bin', '/usr/local/wkhtmltox/bin'];
 
+	/**
+	 * Default path of wkhtmltopdf: where the wkhtmltox 0.12.6.1 "with patched
+	 * qt" packages of github.com/wkhtmltopdf/packaging install it (Debian,
+	 * Ubuntu: apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb). Used when
+	 * neither conf/labelstudio.conf nor external_applications.conf gives a
+	 * path, before the lookup in SYSTEM_DIRS; the rules of refusal() apply to
+	 * it as to any other path.
+	 */
+	public const DEFAULT_PATH = '/usr/local/bin/wkhtmltopdf';
+
+	/** Tests only: another default path (null: DEFAULT_PATH). */
+	public static ?string $defaultPathOverride = null;
+
+	/**
+	 * Value of wkhtmltopdf_app shipped in external_applications.conf of
+	 * Providence (app/conf). Not a choice of the administrator: ignored, so
+	 * that DEFAULT_PATH comes before a /usr/bin/wkhtmltopdf of the Debian or
+	 * Ubuntu package (without patched Qt) when both are installed.
+	 * Keep it equal to the value shipped by the supported versions of
+	 * Providence: if Providence changes it, the new value would be taken for a
+	 * choice of the administrator and could again select a binary without
+	 * patched Qt.
+	 */
+	public const PROVIDENCE_SHIPPED = ['/usr/bin/wkhtmltopdf', '/usr/local/bin/wkhtmltopdf'];
+
+	/** Tests only: another shipped list (null: PROVIDENCE_SHIPPED). @var list<string>|null */
+	public static ?array $providenceShippedOverride = null;
+
+	/** Seconds between two entries [engine.missing] for the same path and reason. */
+	public const MISSING_LOG_TTL = 3600;
+
 	/** Names accepted for wkhtmltopdf (path given and path resolved). */
 	private const ENGINE_NAME = '/^wkhtmltopdf(-[A-Za-z0-9._]{1,40})?$/';
 
@@ -230,29 +261,87 @@ final class Engine
 	 */
 	private static function logRefusal(string $path, string $source, string $reason): void
 	{
-		$key = $source . '|' . $path . '|' . $reason;
-		if (isset(self::$refusalsLogged[$key])) {
+		if (!self::firstLogOf('refusal|' . $source . '|' . $path . '|' . $reason, self::CHECK_TTL)) {
 			return;
-		}
-		self::$refusalsLogged[$key] = true;
-		$cacheKey = 'refusal_' . sha1($key);
-		if (class_exists('\CompositeCache')) {
-			try {
-				if (\CompositeCache::fetch($cacheKey, self::CACHE_NS)) {
-					return;
-				}
-				\CompositeCache::save($cacheKey, 1, self::CACHE_NS, self::CHECK_TTL);
-			} catch (\Throwable $e) {
-				// cache unavailable: logged once per request
-			}
 		}
 		EventLog::err('engine.path_refused', 'Program refused: ' . $reason, ['path' => mb_substr($path, 0, 500), 'source' => $source, 'reason' => $reason]);
 	}
 
 	/**
+	 * True the first time an entry of the event log is asked for this key:
+	 * once per request, and once per $ttl seconds when the cache is available
+	 * (a user who repeats a request cannot fill ca_eventlog).
+	 */
+	private static function firstLogOf(string $key, int $ttl): bool
+	{
+		if (isset(self::$refusalsLogged[$key])) {
+			return false;
+		}
+		self::$refusalsLogged[$key] = true;
+		if (class_exists('\CompositeCache')) {
+			$cacheKey = 'log_' . sha1($key);
+			try {
+				if (\CompositeCache::fetch($cacheKey, self::CACHE_NS)) {
+					return false;
+				}
+				\CompositeCache::save($cacheKey, 1, self::CACHE_NS, $ttl);
+			} catch (\Throwable $e) {
+				// cache unavailable: logged once per request
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Path given by wkhtmltopdf_app of external_applications.conf, or null.
+	 * The list is read whole (returnAsArray): the list shipped with Providence
+	 * (PROVIDENCE_SHIPPED, same paths in the same order) is ignored without
+	 * any entry in the log; another list is read as Providence reads it, its
+	 * first existing path. A Providence without the returnAsArray option
+	 * returns that first existing path: one of the shipped paths is then taken
+	 * for the shipped list.
+	 */
+	private static function providencePath(): ?string
+	{
+		if (!function_exists('caGetExternalApplicationPath')) {
+			return null;
+		}
+		try {
+			$value = caGetExternalApplicationPath('wkhtmltopdf', ['returnAsArray' => true]);
+		} catch (\Throwable $e) {
+			return null;
+		}
+		$shipped = self::$providenceShippedOverride ?? self::PROVIDENCE_SHIPPED;
+		if (is_string($value)) {
+			$value = trim($value);
+			return ($value === '' || in_array($value, $shipped, true)) ? null : $value;
+		}
+		if (!is_array($value)) {
+			return null;
+		}
+		$list = [];
+		foreach ($value as $p) {
+			if (is_string($p) && trim($p) !== '') {
+				$list[] = trim($p);
+			}
+		}
+		if (!$list || $list === $shipped) {
+			return null;
+		}
+		foreach ($list as $p) {
+			if (file_exists($p)) {
+				return $p;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Lookup (§ i.1, security plan 1.2): wkhtmltopdf_path of
-	 * conf/labelstudio.conf, then external_applications.conf of Providence,
-	 * then the directories of SYSTEM_DIRS. Never the labelstudio_settings table
+	 * conf/labelstudio.conf, then wkhtmltopdf_app of external_applications.conf
+	 * when it differs from the list shipped with Providence (providencePath),
+	 * then DEFAULT_PATH (source default; refused: logged, the lookup goes on),
+	 * then the directories of SYSTEM_DIRS (source path). Never the labelstudio_settings table
 	 * (a value left there by an earlier version is ignored, see
 	 * Settings::legacyEnginePath), never the PATH of the web server. An invalid
 	 * configured source does not fall back to the next one.
@@ -285,18 +374,11 @@ final class Engine
 			return ['path' => $path !== '' ? $path : null, 'source' => 'conf', 'state' => 'misconfigured',
 				'reason' => I18n::t('engine.reason.conf_invalid', ['detail' => $why])];
 		}
-		$providence = null;
-		if (function_exists('caGetExternalApplicationPath')) {
-			try {
-				$providence = caGetExternalApplicationPath('wkhtmltopdf');
-			} catch (\Throwable $e) {
-				$providence = null;
-			}
-		}
+		$providence = self::providencePath();
 		if (is_string($providence) && trim($providence) !== '' && defined('__CA_CONF_DIR__')
 			&& ($unsafe = self::confRefusal(__CA_CONF_DIR__ . '/external_applications.conf')) !== null) {
 			// same rule as conf/labelstudio.conf: a value from a file the web server can change is not trusted. The
-			// lookup goes on in the system directories only, whose checks do not depend on any file
+			// lookup goes on with the default path and the system directories, whose checks do not depend on any file
 			self::logRefusal(trim($providence), 'providence', $unsafe);
 			$providence = null;
 		}
@@ -307,17 +389,25 @@ final class Engine
 				return ['path' => $real, 'source' => 'providence', 'state' => null, 'reason' => null];
 			}
 			$why ??= 'missing or not a regular file';
-			// Providence lists several default paths: only an existing path
-			// counts as a configured source.
+			// only an existing path counts as a configured source (providencePath returns one)
 			if (file_exists($providence)) {
 				self::logRefusal($providence, 'providence', $why);
 				return ['path' => $providence, 'source' => 'providence', 'state' => 'misconfigured',
 					'reason' => I18n::t('engine.reason.providence_invalid', ['detail' => $why])];
 			}
 		}
+		// default path of the wkhtmltox package: same rules as any other path; refused, the lookup goes on
+		$default = self::$defaultPathOverride ?? self::DEFAULT_PATH;
+		if (file_exists($default)) {
+			$why = self::refusal($default);
+			if ($why === null && ($real = self::resolved($default)) !== null) {
+				return ['path' => $real, 'source' => 'default', 'state' => null, 'reason' => null];
+			}
+			self::logRefusal($default, 'default', $why ?? 'missing or not a regular file');
+		}
 		foreach (self::$systemDirsOverride ?? self::SYSTEM_DIRS as $dir) {
 			$candidate = rtrim($dir, '/') . '/wkhtmltopdf';
-			if (!file_exists($candidate)) {
+			if ($candidate === $default || !file_exists($candidate)) {
 				continue;
 			}
 			$why = self::refusal($candidate);
@@ -472,6 +562,52 @@ final class Engine
 			return self::result('failing', $loc['path'], $loc['source'], null, null, I18n::t('engine.reason.not_checked'));
 		}
 		return self::$state = self::check(true);
+	}
+
+	/**
+	 * Check made when a PDF job is created (POST Jobs) and again just before
+	 * wkhtmltopdf is started for it (Jobs::process, after the data phase): the
+	 * program named by the state must still exist, be executable and pass
+	 * refusal(). It may have been removed or replaced since the last check of
+	 * the installation screen, since the cached state or during a long data
+	 * phase. No process is started: realpath and a few stat calls.
+	 *
+	 * Returns the reason, or null:
+	 * - a path in the state (resolved program of a state ok, or the path of a
+	 *   configured source that was refused, for example a wkhtmltopdf_path
+	 *   naming a file that does not exist): the reason of refusal(), or null
+	 *   when the file passes the rules;
+	 * - no path and state missing (nothing found anywhere): 'no program found';
+	 * - no path otherwise (wkhtmltopdf_path that is not a single path): null.
+	 * A null answer for a state that is not ok (version, rendering test,
+	 * sandbox, configuration file not safe) leaves ENGINE_UNAVAILABLE.
+	 *
+	 * A reason is written to the event log (ERR engine.missing, with the path,
+	 * its source, the stage and the job), at most once per MISSING_LOG_TTL for
+	 * the same path and reason; it is never meant for the user: the API
+	 * answers ENGINE_MISSING without path.
+	 * @param array<string, mixed> $state Engine::state()
+	 * @param string $stage 'create' (POST Jobs) or 'render' (Jobs::process)
+	 */
+	public static function missing(array $state, string $stage, ?string $job = null): ?string
+	{
+		$path = (is_string($state['path'] ?? null) && $state['path'] !== '') ? (string)$state['path'] : null;
+		if ($path !== null) {
+			$why = self::refusal($path);
+		} else {
+			$why = (($state['state'] ?? '') === 'missing') ? 'no program found' : null;
+		}
+		if ($why === null) {
+			return null;
+		}
+		if (self::firstLogOf('missing|' . $path . '|' . $why, self::MISSING_LOG_TTL)) {
+			$data = ['stage' => $stage, 'path' => $path !== null ? mb_substr($path, 0, 500) : null, 'source' => $state['source'] ?? null, 'reason' => $why];
+			if ($job !== null) {
+				$data['job'] = $job;
+			}
+			EventLog::err('engine.missing', 'wkhtmltopdf missing or refused when a PDF job was ' . ($stage === 'render' ? 'about to be rendered' : 'created') . ': ' . $why, $data);
+		}
+		return $why;
 	}
 
 	public static function isOk(bool $allowCheck = true): bool

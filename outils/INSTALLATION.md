@@ -6,7 +6,7 @@ La documentation complète (droits, mise à jour, retrait, exploitation) est dan
 ## Avant de commencer
 
 - Providence 2.0 ou plus récent, PHP 8.1 à 8.4, fonction `proc_open` autorisée.
-- wkhtmltopdf 0.12.6.1 « with patched qt » (paquet wkhtmltox) sur le serveur web, dans `/usr/local/bin` ou `/usr/bin` (ailleurs : `wkhtmltopdf_path` dans `conf/labelstudio.conf`, voir `LISEZMOI.md`). Sans lui, le plugin s'installe mais reste bloqué : aucun bouton n'apparaît.
+- wkhtmltopdf 0.12.6.1 « with patched qt » (paquet wkhtmltox, par exemple `apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb`) sur le serveur web. Le plugin le prend par défaut là où ce paquet l'installe, `/usr/local/bin/wkhtmltopdf` : rien à configurer, même si le paquet `wkhtmltopdf` de Debian ou d'Ubuntu (sans Qt patché) est resté dans `/usr/bin`. Faute de mieux, il le cherche aussi dans `/usr/bin` ; ailleurs, `wkhtmltopdf_path` dans `conf/labelstudio.conf` (voir `LISEZMOI.md`). Sans lui, le plugin s'installe mais reste bloqué : aucun bouton n'apparaît.
 - Tant que les tables ne sont pas installées (étape 4), aucun bouton n'apparaît non plus.
 - Une sauvegarde récente de la base de Providence.
 

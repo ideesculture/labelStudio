@@ -203,6 +203,12 @@ class LsApiController extends ActionController
 			// order of priority: plugin disabled, engine, schema (§ i.2)
 			if (!$def['engineFree']) {
 				$engine = Engine::state();
+				// creation of a PDF job: the program must still be there (removed or replaced since the last check
+				// or the cached state). Its path and the reason go to the event log, never to the user
+				if ($action === 'Jobs' && Engine::missing($engine, 'create') !== null) {
+					$this->fail('ENGINE_MISSING');
+					return;
+				}
 				if ($engine['state'] !== 'ok') {
 					$this->fail('ENGINE_UNAVAILABLE', null, ['state' => $engine['state']]);
 					return;

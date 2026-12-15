@@ -77,6 +77,7 @@ final class Http
 		'SCHEMA_OUTDATED' => 503,
 		'SCHEMA_NEWER' => 503,
 		'ENGINE_UNAVAILABLE' => 503,
+		'ENGINE_MISSING' => 503,
 	];
 
 	private const REASONS = [
