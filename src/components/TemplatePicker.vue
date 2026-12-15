@@ -29,7 +29,7 @@ const emit = defineEmits(['pick', 'create'])
 
 const TABS = [
   { id: 'shared', icon: 'users', label: t('Shared templates'), hint: t('Defined by administrators, for your group or for the whole institution') },
-  { id: 'personal', icon: 'user', label: t('My templates'), hint: t('Your personal templates, which you can edit') },
+  { id: 'user', icon: 'user', label: t('My templates'), hint: t('Your personal templates, which you can edit') },
   { id: 'file', icon: 'fileUp', label: t('Load a file'), hint: t('A template you received or exported, in .json format') },
 ]
 const tab = ref(props.initialTab)
@@ -48,19 +48,19 @@ const filter = (list) => {
   return n ? list.filter((e) => norm(e.name).includes(n)) : list
 }
 const counts = computed(() => ({
-  shared: byScope('national').length + byScope('region').length,
-  personal: byScope('personal').length,
+  shared: byScope('global').length + byScope('group').length,
+  user: byScope('user').length,
 }))
-const showSearch = computed(() => (tab.value === 'shared' ? counts.value.shared : counts.value.personal) > 6)
+const showSearch = computed(() => (tab.value === 'shared' ? counts.value.shared : counts.value.user) > 6)
 const sections = computed(() => {
   if (tab.value === 'shared') {
     return [
       // group section hidden for users with no group, unless they can see such templates anyway
-      ...(spaces.hasGroup || byScope('region').length ? [{ id: 'region', title: spaces.groupTitle, sub: spaces.groupCode ? t('Group {code}', { code: spaces.groupCode }) : '', items: filter(byScope('region')) }] : []),
-      { id: 'national', title: spaces.wording.all, sub: spaces.wording.allHint, items: filter(byScope('national')) },
+      ...(spaces.hasGroup || byScope('group').length ? [{ id: 'group', title: spaces.groupTitle, sub: spaces.groupCode ? t('Group {code}', { code: spaces.groupCode }) : '', items: filter(byScope('group')) }] : []),
+      { id: 'global', title: spaces.wording.all, sub: spaces.wording.allHint, items: filter(byScope('global')) },
     ]
   }
-  if (tab.value === 'personal') return [{ id: 'personal', title: '', items: filter(byScope('personal')) }]
+  if (tab.value === 'user') return [{ id: 'user', title: '', items: filter(byScope('user')) }]
   return []
 })
 
@@ -75,7 +75,7 @@ function info(tpl) {
 }
 
 // Badge of a card: the group name when the user belongs to several groups, otherwise the badge of the scope
-const badgeOf = (e) => (e.scope === 'region' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge)
+const badgeOf = (e) => (e.scope === 'group' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge)
 // Line under the preview of a template read from a file
 function fileInfo(tpl) {
   const { size, paper, per } = info(tpl)
@@ -99,7 +99,7 @@ async function dup(e) {
     const d = await duplicateEntry(e.id)
     if (!d) return
     toast(t('“{name}” added to My templates', { name: d.name }))
-    tab.value = 'personal'
+    tab.value = 'user'
   } catch (err) {
     reportError(err, t('The template could not be duplicated.'), 'TemplatePicker.duplicate')
   }
@@ -143,7 +143,7 @@ async function saveFile() {
   }
   toast(t('“{name}” saved to My templates', { name: e.name }))
   fileTpl.value = null
-  tab.value = 'personal'
+  tab.value = 'user'
 }
 </script>
 
@@ -187,20 +187,20 @@ async function saveFile() {
                 </template>
               </div>
             </article>
-            <button v-if="s.id === 'personal' && !q && canCreate" class="card create" @click="emit('create')">
+            <button v-if="s.id === 'user' && !q && canCreate" class="card create" @click="emit('create')">
               <span class="cplus"><Icon name="plus" :size="20" /></span>
               <span class="name">{{ t('Create a template') }}</span>
               <span class="sub">{{ t('Opens the editor with a blank template') }}</span>
             </button>
           </div>
-          <p v-if="!s.items.length && (s.id !== 'personal' || q)" class="empty">
+          <p v-if="!s.items.length && (s.id !== 'user' || q)" class="empty">
             {{ q ? t('No template matches this filter.') : t('No template in this category yet.') }}
           </p>
         </section>
         <p v-if="tab === 'shared'" class="foot-hint">
           <Icon name="info" :size="13" />
           {{ t('Shared templates cannot be edited here: duplicate them into “My templates” to adapt them.') }}
-          <template v-if="canWrite('national')">{{ ' ' + t('Administrator mode is on: you can rename or delete them.') }}</template>
+          <template v-if="canWrite('global')">{{ ' ' + t('Administrator mode is on: you can rename or delete them.') }}</template>
         </p>
       </template>
 
@@ -282,9 +282,9 @@ async function saveFile() {
 .nrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .nrow .name { flex: 1; min-width: 0; }
 .badge { flex: none; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #eef0f3; color: var(--text-2); }
-.b-national { color: var(--accent-hover); }
-.b-region { color: #8a4b00; }
-.b-personal { color: #2f6b3a; }
+.b-global { color: var(--accent-hover); }
+.b-group { color: #8a4b00; }
+.b-user { color: #2f6b3a; }
 .b-file { color: #6b3fa0; align-self: flex-start; }
 .actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: rgba(255, 255, 255, .95); box-shadow: 0 1px 4px rgba(16, 24, 40, .15); opacity: 0; transition: opacity .12s; }
 .card:hover .actions, .card:focus-within .actions { opacity: 1; }

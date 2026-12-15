@@ -237,7 +237,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .mname { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .msub { color: var(--text-2); font-size: 12.5px; }
 .badge { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #eef0f3; }
-.b-national { color: var(--accent-hover); } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
+.b-global { color: var(--accent-hover); } .b-group { color: #8a4b00; } .b-user { color: #2f6b3a; } .b-file { color: #6b3fa0; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
 .field.col { flex-direction: column; align-items: stretch; }
 .flabel { font-weight: 600; }

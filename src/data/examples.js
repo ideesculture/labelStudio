@@ -111,20 +111,20 @@ function palletTemplate() {
   })
 }
 
-// Library spaces of the examples, in order; then a personal example
-const SEED_SCOPES = ['national', 'national', 'region', 'region']
+// Library scopes of the examples, in order; then a user (personal) example
+const SEED_SCOPES = ['global', 'global', 'group', 'group']
 
 /** Templates of a new demo library: [{ template, scope }]. */
 export function demoLibrarySeed() {
   const ex = [containerTemplate(), bagTemplate(), shelfTemplate(), palletTemplate()]
-  const seed = ex.map((template, i) => ({ template, scope: SEED_SCOPES[i] || 'national' }))
-  // one personal example, adapted from the national container label
+  const seed = ex.map((template, i) => ({ template, scope: SEED_SCOPES[i] || 'global' }))
+  // one personal example, adapted from the shared container label
   const mine = JSON.parse(JSON.stringify(ex[0]))
   mine.name = 'Contenant 70 × 37 — sans QR code'
   mine.elements = mine.elements.filter((e) => e.type !== 'qr')
   const nom = mine.elements.find((e) => e.source === 'op_nom')
   if (nom) nom.w = 66
-  seed.push({ template: mine, scope: 'personal' })
+  seed.push({ template: mine, scope: 'user' })
   return seed
 }
 

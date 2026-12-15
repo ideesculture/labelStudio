@@ -230,7 +230,7 @@ defineExpose({ onKey })
 .tbtn:hover, .tbtn.on { border-color: var(--border-strong); background: var(--panel); }
 .tn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sb { flex: none; font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 8px; background: #eef0f3; color: var(--text-2); }
-.b-national { color: var(--accent-hover); } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
+.b-global { color: var(--accent-hover); } .b-group { color: #8a4b00; } .b-user { color: #2f6b3a; } .b-file { color: #6b3fa0; }
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e08a00; }
 .menu {
   position: absolute; left: 0; top: 34px; z-index: 150; width: 290px; padding: 6px; display: flex; flex-direction: column;

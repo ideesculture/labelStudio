@@ -21,7 +21,7 @@ const LS_LAST = 'labelstudio.print.last'
 
 const TABS = [
   { id: 'shared', icon: 'users', label: t('Shared') },
-  { id: 'personal', icon: 'user', label: t('My templates') },
+  { id: 'user', icon: 'user', label: t('My templates') },
   { id: 'file', icon: 'fileUp', label: t('File') },
 ]
 const tab = ref('shared')
@@ -53,10 +53,10 @@ const {
 
 const groups = computed(() => (tab.value === 'shared'
   ? [
-      ...(spaces.hasGroup || byScope('region').length ? [{ id: 'region', title: spaces.groupTitle, items: byScope('region') }] : []),
-      { id: 'national', title: spaces.wording.all, items: byScope('national') },
+      ...(spaces.hasGroup || byScope('group').length ? [{ id: 'group', title: spaces.groupTitle, items: byScope('group') }] : []),
+      { id: 'global', title: spaces.wording.all, items: byScope('global') },
     ]
-  : [{ id: 'personal', title: '', items: byScope('personal') }]))
+  : [{ id: 'user', title: '', items: byScope('user') }]))
 
 function choose(id) {
   selectedId.value = id
@@ -66,10 +66,10 @@ function choose(id) {
 
 function initialChoice() {
   const wanted = [route.templateId, readItem(LS_LAST)].find((id) => id && getEntry(id))
-  const first = wanted || byScope('region')[0]?.id || byScope('national')[0]?.id || library.items[0]?.id
+  const first = wanted || byScope('group')[0]?.id || byScope('global')[0]?.id || library.items[0]?.id
   if (first) {
     selectedId.value = first
-    if (getEntry(first)?.scope === 'personal') tab.value = 'personal'
+    if (getEntry(first)?.scope === 'user') tab.value = 'user'
   }
 }
 onMounted(() => { if (library.ready) initialChoice() })
@@ -103,7 +103,7 @@ async function saveFile() {
   }
   toast(t('“{name}” saved to My templates', { name: e.name }))
   fileTpl.value = null
-  tab.value = 'personal'
+  tab.value = 'user'
   choose(e.id)
 }
 
@@ -141,7 +141,7 @@ const makePdf = () => run(false)
         <div v-if="tab !== 'file'" :id="panelId" class="models" role="tabpanel" :aria-labelledby="tabId(tab)">
           <template v-for="g in groups" :key="g.id">
             <div v-if="g.title" class="gtitle"><Icon :name="SCOPES[g.id].icon" :size="15" />{{ g.title }}<span
-              v-if="g.id === 'region' && spaces.groupCode" class="muted"> · {{ spaces.groupCode }}</span></div>
+              v-if="g.id === 'group' && spaces.groupCode" class="muted"> · {{ spaces.groupCode }}</span></div>
             <button v-for="e in g.items" :key="e.id" type="button" class="model" :class="{ sel: !useFile && e.id === selectedId }" @click="choose(e.id)">
               <span class="mthumb"><TemplateThumb :template="e.template" :record="recs[0]" :max-w="112" :max-h="64" /></span>
               <span class="mtxt">
@@ -150,7 +150,7 @@ const makePdf = () => run(false)
               </span>
               <span class="radio" aria-hidden="true"><Icon v-if="!useFile && e.id === selectedId" name="check" :size="18" :stroke="2.5" /></span>
             </button>
-            <p v-if="!g.items.length" class="empty">{{ g.id === 'personal' ? t('No personal template on this tablet.') : t('No template.') }}</p>
+            <p v-if="!g.items.length" class="empty">{{ g.id === 'user' ? t('No personal template on this tablet.') : t('No template.') }}</p>
           </template>
         </div>
 
@@ -313,7 +313,7 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
 .preview { min-width: 0; overflow-y: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 10px; }
 .pinfo { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .badge { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 10px; background: #eef0f3; }
-.b-national { color: var(--accent-hover); } .b-region { color: #8a4b00; } .b-personal { color: #2f6b3a; } .b-file { color: #6b3fa0; }
+.b-global { color: var(--accent-hover); } .b-group { color: #8a4b00; } .b-user { color: #2f6b3a; } .b-file { color: #6b3fa0; }
 
 .action {
   display: flex; align-items: center; gap: 16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));

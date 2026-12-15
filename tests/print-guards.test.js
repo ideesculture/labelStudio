@@ -223,7 +223,7 @@ describe('library change without an answer in time', () => {
     const library = await import('../src/lib/library.js')
     const { TIMEOUTS } = await import('../src/lib/api.js')
     const { createDefaultTemplate } = await import('../src/lib/template.js')
-    const saving = library.saveToLibrary({ ...createDefaultTemplate(), name: 'Saved after all' }, 'personal').catch((e) => e)
+    const saving = library.saveToLibrary({ ...createDefaultTemplate(), name: 'Saved after all' }, 'user').catch((e) => e)
     await vi.advanceTimersByTimeAsync(TIMEOUTS.TemplateSave)
     const err = await saving
     expect(err).toMatchObject({ code: 'NETWORK', details: { maybeDone: true } })

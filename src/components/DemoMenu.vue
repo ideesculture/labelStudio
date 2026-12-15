@@ -2,6 +2,7 @@
 import { ref, useId } from 'vue'
 import { demoSession as session } from '../data/demo'
 import { apiMode } from '../lib/api'
+import { spaces } from '../lib/library'
 import { ctx, setContext } from '../router'
 import { t } from '../lib/i18n'
 import Icon from './Icon.vue'
@@ -35,7 +36,7 @@ const ORIGINS = [
       <div class="ph">{{ t('Simulation (demo)') }}</div>
       <div class="row2"><span>{{ t('Coming from') }}</span><Segmented :model-value="ctx.from" :options="ORIGINS" @update:model-value="setContext" /></div>
       <Check v-model="session.admin">{{ t('I am an administrator') }}</Check>
-      <p class="hint">{{ t('The administrator can save, rename or delete shared templates (region, national).') }}</p>
+      <p class="hint">{{ t('The administrator can save, rename or delete shared templates ({names}).', { names: spaces.sharedNames }) }}</p>
     </div>
   </div>
 </template>

@@ -191,7 +191,7 @@ export default {
   'Simulation (demo)': 'Simulation (démonstration)',
   'Coming from': 'Arrivée depuis',
   'I am an administrator': 'Je suis administratrice',
-  'The administrator can save, rename or delete shared templates (region, national).': 'L\'administratrice peut enregistrer, renommer ou supprimer les modèles partagés (région, national).',
+  'The administrator can save, rename or delete shared templates ({names}).': 'L\'administratrice peut enregistrer, renommer ou supprimer les modèles partagés ({names}).',
   '{n}%': '{n} %',
   'Zoom out (Ctrl −)': 'Zoom arrière (Ctrl −)',
   'Zoom (Ctrl + wheel)': 'Zoom (Ctrl + molette)',

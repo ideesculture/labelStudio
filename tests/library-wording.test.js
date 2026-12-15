@@ -11,6 +11,6 @@ describe('lib/library without the plugin API nor the demo', () => {
     expect(spaces.groupTitle).toBe('My group')
     expect(spaces.groupDetail).toBe('All members of the group')
     expect(spaces.sharedNames).toBe('group, whole database')
-    expect(SCOPES.region.label).toBe('My group')
+    expect(SCOPES.group.label).toBe('My group')
   })
 })

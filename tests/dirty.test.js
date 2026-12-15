@@ -14,7 +14,7 @@ async function openSaved() {
   tpl.name = 'With an image'
   tpl.images = [image('i1')]
   tpl.elements = [{ id: 'e1', type: 'image', imageId: 'i1', x: 1, y: 1, w: 10, h: 8 }]
-  const entry = await lib.saveToLibrary(tpl, 'personal')
+  const entry = await lib.saveToLibrary(tpl, 'user')
   store.openTemplate(entry.template)
 }
 

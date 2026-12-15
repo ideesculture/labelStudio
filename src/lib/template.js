@@ -139,12 +139,17 @@ function mergeEl(raw) {
   }
 }
 
-// Scopes: those of the API (CONTRAT.md § c) and those of the interface tabs
-const SCOPE_FROM_V2 = { global: 'national', group: 'region', user: 'personal' }
-const SCOPE_TO_V2 = { national: 'global', region: 'group', personal: 'user', file: 'user' }
-const UI_SCOPES = Object.keys(SCOPE_TO_V2)
-export const scopeToV2 = (s) => SCOPE_TO_V2[s] || 'user'
-export const scopeFromV2 = (s) => SCOPE_FROM_V2[s] || 'personal'
+// Scopes of the API (CONTRAT.md § c), used as they are by the interface: global (whole database), group, user.
+// The interface adds 'file': a template read from a file, outside the library, which the API does not know.
+export const API_SCOPES = ['global', 'group', 'user']
+const SCOPES_KNOWN = [...API_SCOPES, 'file']
+// Scope names written up to 1.0.0-rc.18 in the editor draft, the demo library and the version 1 files of the
+// first release: read only, never written again.
+const LEGACY_SCOPES = { national: 'global', region: 'group', personal: 'user' }
+/** Scope read from a stored or loaded template: an old name is converted; unknown or missing: null. */
+export const readScope = (s) => LEGACY_SCOPES[s] || (SCOPES_KNOWN.includes(s) ? s : null)
+/** Scope sent to the API or written in an exported file: 'file' and anything unknown become 'user'. */
+export const apiScope = (s) => (API_SCOPES.includes(s) ? s : 'user')
 
 const FIELD_KEY = /^(ca_[a-z_]+(\.[A-Za-z0-9_]+){1,4}|t_[a-z0-9_]{1,80})$/
 const SPECIAL = ['free', 'today', 'input']
@@ -176,7 +181,7 @@ function labelFrom(raw) {
 // Fills missing properties so older or hand-edited JSON files stay usable: the numbers of the label, the sheet
 // and the elements (position, size, style, stroke) are finite, otherwise replaced by their default value.
 // Reads version 1 (mock-up) and version 2 (CONTRAT.md § d); the returned object keeps, for the interface,
-// id (library) and scope (tab: national, region, personal, file), plus the version 2 properties.
+// id (library) and scope (global, group, user, file; old names converted, see readScope), plus the version 2 properties.
 /**
  * @param {any} raw
  * @returns {import('../types.js').Template}
@@ -202,10 +207,11 @@ export function normalizeTemplate(raw) {
   }
   return {
     schemaVersion: 2,
-    // An object of the interface (schema version 2 too) keeps its library id and tab; a version 2 file has
-    // no id and carries an API scope (global, group, user)
+    // An object of the interface (schema version 2 too) keeps its library id and scope; a version 2 file has
+    // no id and carries an API scope (global, group, user), which the interface uses as it is
     id: raw.id || null, // library id (null = not saved yet)
-    scope: UI_SCOPES.includes(raw.scope) ? raw.scope : v2 && raw.scope ? scopeFromV2(raw.scope) : null, // national | region | personal | file | null
+    // global | group | user | file | null; a version 2 file with an unknown scope is read as a user template
+    scope: readScope(raw.scope) || (v2 && raw.scope ? 'user' : null),
     group: raw.group || null,
     name: raw.name || t('Untitled template'),
     description: raw.description || '',
@@ -262,7 +268,7 @@ export function toSchemaV2(tpl) {
     description: tpl.description || '',
     table: tpl.table || '',
     types: tpl.types || [],
-    scope: scopeToV2(tpl.scope),
+    scope: apiScope(tpl.scope),
     group: tpl.group || null,
     label: { ...tpl.label },
     sheet: { ...JSON.parse(JSON.stringify(tpl.sheet)), records: null, start: 0 },

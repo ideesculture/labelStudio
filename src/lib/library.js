@@ -1,10 +1,10 @@
-// Template library with three origins: shared (national / region), personal, file.
+// Template library with three origins: shared (global / group scopes), the user's own (user scope), file.
 // Two adapters: the plugin API (Templates, Template, TemplateSave, TemplateDelete, TemplateDuplicate;
 // CONTRAT.md § c and e) when the host page provides LABELSTUDIO_BOOT, otherwise the local storage of the
-// demo. The interface tabs keep their names: Shared (global and group scopes),
-// My templates (user scope), Load a file.
+// demo. The interface uses the scopes of the API (global, group, user) plus 'file' (lib/template.js); its tabs are
+// Shared (global and group scopes), My templates (user scope), Load a file.
 import { reactive, computed } from 'vue'
-import { normalizeTemplate, uid, toSchemaV2, scopeToV2, scopeFromV2 } from './template.js'
+import { normalizeTemplate, uid, toSchemaV2, apiScope, readScope } from './template.js'
 import { demoLibrarySeed, migrateDemoTemplate } from '../data/examples.js'
 import { api, apiMode, boot } from './api.js'
 import { t } from './i18n.js'
@@ -65,9 +65,9 @@ export const spaces = reactive({
 })
 
 export const SCOPES = reactive({
-  national: computed(() => ({ label: wording.value.all, badge: wording.value.allBadge, icon: 'globe', shared: true })),
-  region: computed(() => ({ label: wording.value.group, badge: wording.value.groupBadge, icon: 'pin', shared: true })),
-  personal: { label: t('My templates'), badge: t('Personal'), icon: 'user', shared: false },
+  global: computed(() => ({ label: wording.value.all, badge: wording.value.allBadge, icon: 'globe', shared: true })),
+  group: computed(() => ({ label: wording.value.group, badge: wording.value.groupBadge, icon: 'pin', shared: true })),
+  user: { label: t('My templates'), badge: t('Personal'), icon: 'user', shared: false },
   file: { label: t('File'), badge: t('File'), icon: 'file', shared: false },
 })
 
@@ -91,16 +91,16 @@ const adapter = localStorageAdapter
 export const library = reactive({ ready: false, items: /** @type {import('../types.js').Entry[]} */ ([]) })
 
 const rights = () => (apiMode ? boot.rights || {} : { editTemplates: true, manageShared: demoSession.admin })
-export const canWrite = (scope) => (scope === 'personal' ? !!rights().editTemplates
-  : scope === 'region' ? !!rights().manageShared && spaces.hasGroup
-  : scope === 'national' ? !!rights().manageShared : false)
+export const canWrite = (scope) => (scope === 'user' ? !!rights().editTemplates
+  : scope === 'group' ? !!rights().manageShared && spaces.hasGroup
+  : scope === 'global' ? !!rights().manageShared : false)
 
 // Library entry built from a TemplateRecord of the API
 function entryFromRecord(rec) {
   const id = 's' + rec.id
-  const scope = scopeFromV2(rec.scope)
+  const scope = apiScope(rec.scope)
   const raw = rec.template || { schemaVersion: 2, name: rec.name, label: { width: 70, height: 37 }, elements: [] }
-  const tpl = normalizeTemplate({ ...raw, scope: rec.scope })
+  const tpl = normalizeTemplate({ ...raw, scope })
   Object.assign(tpl, { id, scope, name: rec.name })
   return { id, serverId: rec.id, revision: rec.revision, editable: !!rec.editable, name: rec.name, scope,
     group: rec.group || null, types: rec.types || [], table: rec.table, updatedAt: Date.parse(rec.updatedOn) || Date.now(), template: tpl }
@@ -158,9 +158,23 @@ function entryOf(tpl, scope) {
   return { id: tpl.id, name: tpl.name, scope, updatedAt: Date.now(), template: copy }
 }
 
+/**
+ * Demo library entry as stored up to 1.0.0-rc.18 (scopes national, region, personal) brought to the scopes of the
+ * API, on the entry and on its template; null when the entry is not a usable object. An entry without a known
+ * scope is a user template, as before.
+ */
+export function upgradeEntry(e) {
+  if (!e || typeof e !== 'object') return null
+  const scope = readScope(e.scope) || 'user'
+  const template = e.template && typeof e.template === 'object' ? { ...e.template, scope } : e.template
+  return { ...e, scope, template }
+}
+
 export async function loadLibrary(table = null) {
   if (apiMode) return loadFromApi(table)
   let items = await adapter.list()
+  // read with the current scope names (old names converted); written back only on the next change
+  if (Array.isArray(items)) items = items.map(upgradeEntry).filter(Boolean)
   if (items === null) {
     // first use: example templates of the demo (data/examples.js)
     items = demoLibrarySeed().map(({ template, scope }) => {
@@ -181,8 +195,7 @@ export async function loadLibrary(table = null) {
   library.items = items
     .map((e) => {
       try {
-        const scope = e.scope || 'personal'
-        return { ...e, scope, template: normalizeTemplate({ ...e.template, id: e.id, name: e.name, scope }) }
+        return { ...e, template: normalizeTemplate({ ...e.template, id: e.id, name: e.name, scope: e.scope }) }
       } catch { return null }
     })
     .filter(Boolean)
@@ -204,10 +217,10 @@ export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = n
   if (apiMode) {
     const cur = tpl.id ? getEntry(tpl.id) : null
     const same = cur && cur.scope === scope
-    const body = { id: same ? cur.serverId : null, scope: scopeToV2(scope), template: toSchemaV2({ ...tpl, scope }) }
+    const body = { id: same ? cur.serverId : null, scope: apiScope(scope), template: toSchemaV2({ ...tpl, scope }) }
     if (same) body.revision = baseRevision ?? cur.revision
     // group: the chosen one, otherwise that of the already saved template, otherwise the user's only group
-    if (scope === 'region') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? spaces.myGroups[0]?.id ?? null
+    if (scope === 'group') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? spaces.myGroups[0]?.id ?? null
     const { data } = await change('TemplateSave', body)
     const entry = entryFromRecord(data)
     replaceEntry(entry, same ? cur.id : entry.id)
@@ -230,7 +243,7 @@ export async function renameEntry(id, name, baseRevision = null) {
   const e = getEntry(id)
   if (!e || !canWrite(e.scope)) return
   if (apiMode) {
-    const { data } = await change('TemplateSave', { id: e.serverId, revision: baseRevision ?? e.revision, scope: scopeToV2(e.scope),
+    const { data } = await change('TemplateSave', { id: e.serverId, revision: baseRevision ?? e.revision, scope: apiScope(e.scope),
       groupId: e.group?.id ?? null, template: toSchemaV2({ ...e.template, name }) })
     replaceEntry(entryFromRecord(data), id)
     return
@@ -253,7 +266,7 @@ export async function duplicateEntry(id) {
   const copy = JSON.parse(JSON.stringify(e.template))
   copy.id = null
   copy.name = uniqueName(t('{name} (copy)', { name: e.name }))
-  return saveToLibrary(copy, 'personal')
+  return saveToLibrary(copy, 'user')
 }
 
 export async function removeFromLibrary(id) {
@@ -274,7 +287,7 @@ export function saveFileToMine(fileTpl) {
   const copy = JSON.parse(JSON.stringify(fileTpl))
   copy.id = null
   copy.name = uniqueName(copy.name)
-  return saveToLibrary(copy, 'personal')
+  return saveToLibrary(copy, 'user')
 }
 
 // Parses and validates a template file; throws an Error with a user-facing message

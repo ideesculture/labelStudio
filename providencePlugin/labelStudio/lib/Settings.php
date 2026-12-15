@@ -82,7 +82,7 @@ final class Settings
 	}
 
 	/**
-	 * Former setting of the path of wkhtmltopdf (up to 1.0.0-rc.18), stored in
+	 * Former setting of the path of wkhtmltopdf (up to 1.0.0-rc.17), stored in
 	 * the table by the installation screen. No longer read nor written: the
 	 * path comes from conf/labelstudio.conf or external_applications.conf
 	 * only (security plan 1.2). A value still in the table is only reported.

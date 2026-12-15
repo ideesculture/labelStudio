@@ -37,7 +37,7 @@ describe('start-up state', () => {
     expect(status.rights.editTemplates).toBe(true)
     expect(spaces.hasGroup).toBe(true)
     expect(spaces.groupTitle).toBe('My group · North')
-    expect(canWrite('region')).toBe(true)
+    expect(canWrite('group')).toBe(true)
     applyStatus({ engine: { state: 'missing' } })
     expect(status.engine).toBe('missing')
     expect(window.LABELSTUDIO_BOOT).toEqual(BOOT)

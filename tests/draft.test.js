@@ -1,5 +1,6 @@
 // Draft of the editor kept in the local storage, in plugin mode: owner, link to the library, revision sent.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { normalizeTemplate } from '../src/lib/template.js'
 
 const BOOT = {
   apiBase: '/api',
@@ -10,7 +11,7 @@ const BOOT = {
   engine: { state: 'ok' },
   context: {},
 }
-const DRAFT = { schemaVersion: 2, id: 's12', scope: 'national', name: 'My draft', label: { width: 70, height: 37 }, elements: [] }
+const DRAFT = { schemaVersion: 2, id: 's12', scope: 'global', name: 'My draft', label: { width: 70, height: 37 }, elements: [] }
 const record = (revision) => ({
   id: 12,
   revision,
@@ -100,6 +101,21 @@ describe('editor draft in plugin mode', () => {
     expect(saves.map((s) => s.revision)).toEqual([8, 9])
   })
 
+  it('reopens clean a draft written by 1.0.0-rc.18 (scope national), and saves it in place under the API scope', async () => {
+    // the shared template 12 as the editor held it after opening it, under the old scope name
+    const old = { ...normalizeTemplate({ ...record(8).template, scope: 'global' }), id: 's12', name: 'Shared', scope: 'national' }
+    const store = await startWith(old, { user: 5, instance: '/api', id: 's12', serverId: 12, revision: 8 })
+    await store.initLibrary()
+    expect(store.state.template.scope).toBe('global')
+    expect(store.dirty.value).toBe(false)
+    expect(store.canSaveInPlace.value).toBe(true)
+    store.state.template.label.width = 50
+    store.checkpoint()
+    expect(JSON.parse(localStorage.getItem('labelstudio.template.v1')).scope).toBe('global')
+    expect(await store.saveCurrent()).toBe(true)
+    expect(saves[0]).toMatchObject({ id: 12, revision: 8, scope: 'global', template: { scope: 'global' } })
+  })
+
   it('does not show the draft of another user', async () => {
     const store = await startWith(DRAFT, { user: 6, instance: '/api', id: 's12', serverId: 12, revision: 8 })
     expect(store.state.template.name).not.toBe('My draft')
@@ -185,7 +201,7 @@ describe('editor draft in plugin mode', () => {
     expect(store.history.canUndo).toBe(false)
     store.state.template.label.width = 44
     store.checkpoint()
-    await store.saveAs('Copy', 'personal')
+    await store.saveAs('Copy', 'user')
     expect(store.history.canUndo).toBe(false)
     store.undo()
     expect(store.state.template.id).toBe('s13')

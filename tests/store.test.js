@@ -85,7 +85,7 @@ describe('store library documents (demo storage)', () => {
   async function openSaved(name) {
     const tpl = createDefaultTemplate()
     tpl.name = name
-    const entry = await saveToLibrary(tpl, 'personal')
+    const entry = await saveToLibrary(tpl, 'user')
     openTemplate(entry.template)
     return entry.id
   }
@@ -93,10 +93,10 @@ describe('store library documents (demo storage)', () => {
   it('leaves the open template untouched when “save as” fails', async () => {
     const id = await openSaved('Original')
     // demo without the administrator switch: the shared spaces are read-only
-    await expect(saveAs('Copy', 'national')).rejects.toThrow()
+    await expect(saveAs('Copy', 'global')).rejects.toThrow()
     expect(state.template.name).toBe('Original')
     expect(state.template.id).toBe(id)
-    expect(state.template.scope).toBe('personal')
+    expect(state.template.scope).toBe('user')
   })
 
   it('renames the stored template without saving the content being edited', async () => {

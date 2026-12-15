@@ -31,7 +31,7 @@
  * @typedef {object} Template
  * @property {2} schemaVersion
  * @property {string|null} id library id (null: not saved)
- * @property {'national'|'region'|'personal'|'file'|null} scope library tab
+ * @property {'global'|'group'|'user'|'file'|null} scope scope of the library (API names), or 'file'
  * @property {object|null} group
  * @property {string} name
  * @property {string} description
@@ -53,7 +53,7 @@
  * @property {number} [revision]
  * @property {boolean} [editable]
  * @property {string} name
- * @property {'national'|'region'|'personal'} scope
+ * @property {'global'|'group'|'user'} scope
  * @property {object|null} [group]
  * @property {string[]} [types]
  * @property {string} [table]

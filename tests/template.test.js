@@ -4,8 +4,8 @@ import {
   toSchemaV2,
   createDefaultTemplate,
   isFieldKey,
-  scopeToV2,
-  scopeFromV2,
+  apiScope,
+  readScope,
   DEFAULT_LABEL,
 } from '../src/lib/template.js'
 
@@ -33,7 +33,8 @@ describe('lib/template normalizeTemplate', () => {
     const tpl = normalizeTemplate(v1())
     expect(tpl.schemaVersion).toBe(2)
     expect(tpl.id).toBe('m1')
-    expect(tpl.scope).toBe('national')
+    // version 1 files of the first release carry the old scope names: read under the API names
+    expect(tpl.scope).toBe('global')
     expect(tpl.label).toEqual({ ...DEFAULT_LABEL, width: 50, height: 30 })
     expect(tpl.sheet.margins).toEqual({ top: 3, right: 0, bottom: 0.5, left: 0 })
     expect(tpl.sheet.paper).toBe('A5')
@@ -54,13 +55,14 @@ describe('lib/template normalizeTemplate', () => {
   it('reads the API scope of a version 2 file, without library id', () => {
     const tpl = normalizeTemplate({ schemaVersion: 2, scope: 'group', label: { width: 10, height: 10 }, elements: [] })
     expect(tpl.id).toBeNull()
-    expect(tpl.scope).toBe('region')
+    expect(tpl.scope).toBe('group')
   })
 
   it('keeps the library id and tab of a template of the interface (opened in the editor, reloaded)', () => {
-    const tpl = normalizeTemplate({ schemaVersion: 2, id: 's4', scope: 'national', label: { width: 10, height: 10 }, elements: [] })
+    const tpl = normalizeTemplate({ schemaVersion: 2, id: 's4', scope: 'global', label: { width: 10, height: 10 }, elements: [] })
     expect(tpl.id).toBe('s4')
-    expect(tpl.scope).toBe('national')
+    expect(tpl.scope).toBe('global')
+    expect(normalizeTemplate({ schemaVersion: 2, id: 'm1', scope: 'file', label: { width: 10, height: 10 }, elements: [] }).scope).toBe('file')
   })
 
   it('keeps only string types and valid images', () => {
@@ -111,7 +113,7 @@ describe('lib/template toSchemaV2', () => {
     expect(back.fields).toEqual({})
     expect(back.label).toEqual(tpl.label)
     expect(back.elements.map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual(tpl.elements.map(({ x, y, w, h }) => ({ x, y, w, h })))
-    expect(back.scope).toBe('national')
+    expect(back.scope).toBe('global')
   })
 })
 
@@ -125,10 +127,12 @@ describe('lib/template helpers', () => {
     expect(isFieldKey(null)).toBe(false)
   })
 
-  it('maps the scopes of the interface and of the API both ways', () => {
-    for (const s of ['national', 'region', 'personal']) expect(scopeFromV2(scopeToV2(s))).toBe(s)
-    expect(scopeToV2('file')).toBe('user')
-    expect(scopeFromV2('unknown')).toBe('personal')
+  it('uses the scopes of the API, file and unknown scopes sent as user', () => {
+    for (const s of ['global', 'group', 'user']) expect(readScope(apiScope(s))).toBe(s)
+    expect(apiScope('file')).toBe('user')
+    expect(apiScope('unknown')).toBe('user')
+    expect(readScope('file')).toBe('file')
+    expect(readScope('unknown')).toBeNull()
   })
 
   it('creates a default template without the parts whose key is missing', () => {
