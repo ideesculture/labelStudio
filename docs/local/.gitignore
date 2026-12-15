@@ -1,0 +1,4 @@
+# Local working notes (plans, drafts): kept on each machine, never committed.
+# Only this file is tracked, so that the directory exists in every clone.
+*.md
+!.gitignore
