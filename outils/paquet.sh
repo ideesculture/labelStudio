@@ -16,9 +16,10 @@ npm run --silent build >/dev/null
 [ -z "$(git status --porcelain -- src "$plugin")" ] || fail "uncommitted changes in src/ or $plugin"
 ! grep -rq 'ls-demo-context-v1' "$plugin/ui/dist" || fail "demo data in ui/dist"
 
-# Left out: tests, development tools and test pages
+# Left out: tests, development tools and the labelMaker converter
 zip="$out/labelStudio-$label.zip"
 rm -f "$zip"
 git archive --format=zip --prefix=labelStudio/ -o "$zip" "HEAD:$plugin" . \
-	':(exclude)tests' ':(exclude)bin/render-fixture.php' ':(exclude)print/selftest.html' ':(exclude)ui/dist/index.html'
+	':(exclude)tests' ':(exclude)bin/render-fixture.php' ':(exclude)ui/dist/index.html' \
+	':(exclude)bin/convert-labelmaker.php' ':(exclude)lib/LabelMakerImport.php'
 echo "$zip"
