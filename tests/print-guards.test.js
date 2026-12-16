@@ -6,7 +6,7 @@ import { actionOf, clearBoot, json, loadPrintEngine, setBoot } from './helpers.j
 const flush = () => new Promise((r) => setTimeout(r, 5))
 const BOOT = {
   apiBase: '/api', csrfToken: 'x', printBase: '/print', fontsBase: '/fonts/', user: { id: 5, groups: [] },
-  rights: { print: true, editTemplates: true, manageShared: false, configure: false },
+  rights: { editTemplates: true, manageShared: false, configure: false },
   settings: { singlePageEngine: 'browser' }, schema: { state: 'ok' }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
 }
 // With all that the plugin needs to print by itself

@@ -152,6 +152,19 @@ describe('lib/printing serverJob', () => {
 })
 
 describe('lib/printing printLabels', () => {
+  it('sends a template that is not in the library in its stored form, which the server validates', async () => {
+    const { createDefaultTemplate, normalizeTemplate, toSchemaV2 } = await import('../src/lib/template.js')
+    const template = normalizeTemplate({ ...createDefaultTemplate(), scope: 'file' })
+    states = [{ status: 'done', downloadUrl: '/api/JobFile?id=j1', fileName: 'labels.pdf' }]
+    const printed = printing.printLabels({ template, sheet: template.sheet, records: [{ _id: 1 }], table: 'ca_objects', context: 'file', download: true })
+    await vi.advanceTimersByTimeAsync(2000)
+    await printed
+    const sent = JSON.parse(fetch.mock.calls.find(([url]) => actionOf(url) === 'Jobs')[1].body).template
+    expect(sent).toEqual(JSON.parse(JSON.stringify(toSchemaV2(template))))
+    expect(sent).not.toHaveProperty('id')
+    expect(sent.scope).toBe('user')
+  })
+
   it('passes its signal to the server job', async () => {
     const { createDefaultTemplate } = await import('../src/lib/template.js')
     const template = createDefaultTemplate()

@@ -633,7 +633,6 @@ class LsApiController extends ActionController
 			if (!$obj instanceof \stdClass) {
 				throw new ApiException('BAD_REQUEST', I18n::t('api.jobs.template_expected'));
 			}
-			$obj = TemplateValidator::upgrade($obj);
 			$errors = TemplateValidator::validate($obj);
 			if ($errors) {
 				throw new ApiException('VALIDATION_FAILED', null, ['errors' => array_map(static fn (array $e): array => ['path' => $e['path'], 'message' => $e['message']], $errors)]);

@@ -7,7 +7,7 @@ const BOOT = {
   apiBase: '/api',
   csrfToken: 'x',
   user: { id: 5, groups: [] },
-  rights: { print: true, editTemplates: true, manageShared: true, configure: true },
+  rights: { editTemplates: true, manageShared: true, configure: true },
   schema: { state: 'ok' },
   engine: { state: 'ok' },
   context: {},

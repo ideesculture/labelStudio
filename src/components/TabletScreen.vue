@@ -184,7 +184,7 @@ const makePdf = () => run(false)
           <div v-if="started" class="set">
             <span class="slabel">{{ t('First free cell') }}</span>
             <div class="stepper">
-              <button type="button" :disabled="start <= 0" :aria-label="t('Previous cell')" @click="start--"><Icon name="minus" :size="22" /></button>
+              <button type="button" :disabled="start <= 0" :aria-label="t('Previous cell')" @click="start = Math.min(start, layout.perPage) - 1"><Icon name="minus" :size="22" /></button>
               <output>{{ start + 1 }}</output>
               <button type="button" :disabled="start >= layout.perPage - 1" :aria-label="t('Next cell')" @click="start++"><Icon name="plus" :size="22" /></button>
             </div>

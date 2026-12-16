@@ -62,7 +62,7 @@ describe('start-up of the plugin', () => {
   beforeEach(() => {
     setBoot({
       apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] },
-      rights: { print: true, editTemplates: true, manageShared: true, configure: false },
+      rights: { editTemplates: true, manageShared: true, configure: false },
       schema: { state: 'ok' }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
     })
     calls = []

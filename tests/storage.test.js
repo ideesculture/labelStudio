@@ -4,7 +4,7 @@ import { clearBoot, json, setBoot, trackListeners } from './helpers.js'
 
 const PLUGIN_BOOT = {
   apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] },
-  rights: { print: true, editTemplates: true, manageShared: false, configure: false },
+  rights: { editTemplates: true, manageShared: false, configure: false },
   schema: { state: 'ok' }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
 }
 let stopListeners

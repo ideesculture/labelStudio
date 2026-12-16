@@ -27,7 +27,7 @@ const host = ref(null)
 const fieldLabels = computed(() => Object.fromEntries(Object.entries(props.fields || {}).map(([k, d]) => [k, d && d.label])))
 // in "fields" mode, templates that differ only by their labels must not share a rendering
 const key = computed(() => JSON.stringify([props.label, props.elements, props.mode, props.cut, props.record,
-  props.images.map((i) => i.id + ':' + (i.src || '').length), props.mode === 'fields' ? fieldLabels.value : null, fontsEpoch.value]))
+  props.images.map((i) => i.id + ':' + i.src.length), props.mode === 'fields' ? fieldLabels.value : null, fontsEpoch.value]))
 
 function build() {
   const template = { label: props.label, elements: props.elements, images: props.images }

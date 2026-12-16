@@ -600,7 +600,7 @@ final class LabelMakerImport
 			}
 		}
 		$obj = self::toObject($tpl);
-		$errors = TemplateValidator::validate(TemplateValidator::upgrade($obj));
+		$errors = TemplateValidator::validate($obj);
 		if ($errors) {
 			return ['refusé', null, I18n::t('import.message.invalid', ['errors' => implode(' ; ', array_map(static fn (array $e): string => $e['path'] . ' ' . $e['message'], array_slice($errors, 0, 3)))])];
 		}

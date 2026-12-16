@@ -14,7 +14,7 @@ vi.mock('../src/lib/host.js', async (importOriginal) => {
 })
 
 const flush = () => new Promise((r) => setTimeout(r, 5))
-const schemaOf = (state) => ({ state, version: 1, latest: 1, pending: [], missingTables: [], history: [] })
+const schemaOf = (state) => ({ state, version: 1, latest: 1, pending: [], missingTables: [] })
 
 let calls
 let app
@@ -25,7 +25,7 @@ async function start(schema, hash) {
   localStorage.clear()
   setBoot({
     apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] },
-    rights: { print: true, editTemplates: true, manageShared: true, configure: true },
+    rights: { editTemplates: true, manageShared: true, configure: true },
     schema: schemaOf(schema), engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
   })
   history.replaceState(null, '', location.pathname + hash)

@@ -208,7 +208,6 @@ final class TemplateStore
 		if (!$template instanceof \stdClass) {
 			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/template', 'message' => I18n::t('template.error.json_object_expected')]]]);
 		}
-		$template = TemplateValidator::upgrade($template);
 		$errors = TemplateValidator::validate($template);
 		if ($errors) {
 			foreach ($errors as $e) {

@@ -24,32 +24,6 @@ final class TemplateValidator
 		return self::$schema;
 	}
 
-	/** Upgrades a version 1 template, which has no schemaVersion. */
-	public static function upgrade(\stdClass $tpl): \stdClass
-	{
-		if (isset($tpl->schemaVersion)) {
-			return $tpl;
-		}
-		unset($tpl->id, $tpl->version);
-		$map = ['national' => 'global', 'region' => 'group', 'personal' => 'user', 'file' => 'user'];
-		$scope = isset($tpl->scope) && is_string($tpl->scope) ? $tpl->scope : 'user';
-		$tpl->scope = $map[$scope] ?? (in_array($scope, ['user', 'group', 'global'], true) ? $scope : 'user');
-		$tpl->schemaVersion = 2;
-		if (!isset($tpl->table)) {
-			$tpl->table = '';
-		}
-		if (!isset($tpl->types)) {
-			$tpl->types = [];
-		}
-		if (!isset($tpl->fields)) {
-			$tpl->fields = new \stdClass();
-		}
-		if (!isset($tpl->images)) {
-			$tpl->images = [];
-		}
-		return $tpl;
-	}
-
 	/** @return list<array{path: string, message: string}> */
 	public static function validate(\stdClass $tpl): array
 	{

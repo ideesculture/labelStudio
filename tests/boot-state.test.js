@@ -6,7 +6,7 @@ const BOOT = {
   apiBase: '/api',
   csrfToken: 'x',
   user: { id: 5, groups: [] },
-  rights: { print: true, editTemplates: false, manageShared: false, configure: true },
+  rights: { editTemplates: false, manageShared: false, configure: true },
   schema: { state: 'absent' },
   engine: { state: 'ok' },
   context: {},
@@ -30,7 +30,7 @@ describe('start-up state', () => {
     expect(spaces.hasGroup).toBe(false)
     applyStatus({
       schema: { state: 'ok' },
-      rights: { print: true, editTemplates: true, manageShared: true, configure: true },
+      rights: { editTemplates: true, manageShared: true, configure: true },
       user: { id: 5, groups: [{ id: 3, name: 'North', code: 'N' }] },
     })
     expect(status.schema).toBe('ok')

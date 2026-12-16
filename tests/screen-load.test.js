@@ -42,8 +42,8 @@ describe('screen that cannot be loaded', () => {
     localStorage.clear()
     setBoot({
       apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] }, locale: 'fr_FR',
-      rights: { print: true, editTemplates: true, manageShared: true, configure: true },
-      schema: { state: 'ok', version: 1, latest: 1, pending: [], missingTables: [], history: [] },
+      rights: { editTemplates: true, manageShared: true, configure: true },
+      schema: { state: 'ok', version: 1, latest: 1, pending: [], missingTables: [] },
       engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
     })
     history.replaceState(null, '', location.pathname + '#/imprimer')

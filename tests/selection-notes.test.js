@@ -14,7 +14,7 @@ beforeEach(async () => {
   localStorage.clear()
   setBoot({
     apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] }, locale: 'en_GB',
-    rights: { print: true, editTemplates: true, manageShared: true, configure: true },
+    rights: { editTemplates: true, manageShared: true, configure: true },
     schema: { state: 'ok', version: 1, latest: 1 }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
   })
   vi.resetModules()

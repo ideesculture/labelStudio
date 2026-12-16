@@ -4,6 +4,7 @@ import { api, apiMode, boot } from './api'
 import { lsp, defaultFontBase, fontFacesFor, loadPrintScripts, printFileUrl, browserTooOld } from './engine'
 import { t, lang } from './i18n'
 import { todayText } from './fields'
+import { toSchemaV2 } from './template'
 import { PRINT_SOURCES } from '../data/printSources.js'
 
 const JOB_POLL_MS = 1000
@@ -289,7 +290,7 @@ export async function printLabels(o) {
     device: o.device,
     context: o.context,
   }
-  if (o.templateId == null) req.template = o.template
+  if (o.templateId == null) req.template = toSchemaV2(o.template)
   else if (o.revision != null) req.revision = o.revision
   const job = await serverJob(req, o.onProgress, o.signal || null)
   const opened = deliver(job, o.download)
