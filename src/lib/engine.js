@@ -1,4 +1,4 @@
-// The rendering engine (print/render.js) is shared by the editor preview, the print screen and the wkhtmltopdf PDF
+// The rendering engine (print/render.js) is shared by the editor preview, the print screen and the PDF of the server
 import { ref } from 'vue'
 import { PRINT_SOURCES } from '../data/printSources.js'
 import { boot, apiMode } from './api.js'

@@ -43,7 +43,7 @@ final class Settings
 		'selectionRetentionHours' => [1, 168],
 	];
 
-	/** In megabytes. The rendering process gets ADDRESS_SPACE_FACTOR times more address space (Wkhtmltopdf::limits). */
+	/** In megabytes. The rendering process gets MEMORY_FACTOR times more (Renderer::limits). */
 	public const MEMORY_MIN_MB = 128;
 	public const MEMORY_MAX_MB = 2048;
 

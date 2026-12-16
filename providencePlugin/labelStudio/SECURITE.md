@@ -39,21 +39,22 @@ location ^~ /app/ {
 
 Si Providence n'est pas à la racine du site, préfixer le chemin (par exemple `/ca/app/`). Si un autre plugin sert des fichiers de `app/`, se limiter à `/app/plugins/labelStudio/` et `/app/tmp/`.
 
-### wkhtmltopdf et configuration
+### Moteur PDF et configuration
 
-- wkhtmltopdf et son répertoire appartiennent à root, sans droit d'écriture pour le serveur web.
-- Même règle pour `conf/` et `conf/labelstudio.conf` si ce fichier contient `wkhtmltopdf_path` ou `sandbox_command`.
+- Le programme (wkhtmltopdf ou Chromium) et son répertoire appartiennent à root, sans droit d'écriture pour le serveur web.
+- Même règle pour `conf/` et `conf/labelstudio.conf` si ce fichier contient `wkhtmltopdf_path`, `chromium_path`, `chromium_sandbox` ou `sandbox_command`.
+- Tenir Chromium à jour : c'est un navigateur, aux correctifs de sécurité fréquents. `chromium_sandbox = 0` retire sa protection interne.
 - Derrière un mandataire HTTPS, le déclarer : `trusted_proxies = [127.0.0.1]`.
-- Si un gros document échoue en `ENGINE_CRASHED`, poser `engine_limits = 0` retire les limites de mémoire et de temps processeur.
+- Si un gros document échoue (`ENGINE_CRASHED`, ou PDF absent avec Chromium), poser `engine_limits = 0` retire les limites de mémoire et de temps processeur.
 
 ### Bac à sable (facultatif)
 
-`sandbox_command` isole wkhtmltopdf. Si l'isolation échoue ou laisse le réseau ouvert, rien n'est imprimé.
+`sandbox_command` isole le moteur PDF. Si l'isolation échoue ou laisse le réseau ouvert, rien n'est imprimé.
 
 ```
 # fichiers en lecture seule, réseau coupé
 sandbox_command = [/usr/bin/bwrap, --unshare-all, --die-with-parent, --new-session, --ro-bind, /, /, --dev, /dev, --proc, /proc, --tmpfs, /tmp, --bind, /var/www/providence/app/tmp/labelstudio, /var/www/providence/app/tmp/labelstudio]
-# réseau coupé seulement
+# réseau coupé seulement ; wkhtmltopdf uniquement, prendre bwrap avec Chromium
 sandbox_command = [/usr/bin/unshare, --net, --map-root-user]
 ```
 
@@ -66,7 +67,8 @@ Les deux demandent des espaces de noms utilisateur non privilégiés, qu'Ubuntu 
 - **Quotas** par utilisateur sur les PDF et les lectures de fiches (`429`).
 - **Gabarits d'affichage** : entités HTML refusées, lectures d'autres tables contrôlées.
 - **Erreurs** : message générique et identifiant ; le détail, sans valeur de fiche, va au journal `ca_eventlog`.
-- **wkhtmltopdf** : lancé sans shell, accès limité aux polices et au répertoire du travail, réseau fermé, mémoire et temps bornés.
+- **Moteur PDF** : lancé sans shell, réseau fermé, mémoire (par processus avec Chromium) et temps bornés.
+- **Fichiers** : wkhtmltopdf n'ouvre que les polices et le répertoire du travail. Chromium n'a pas cette option : une CSP dans le document n'autorise que ses scripts, par empreinte, et les polices.
 
 ## Écarts assumés
 
@@ -74,7 +76,7 @@ Un analyseur (Acunetix ou autre) peut signaler ces points :
 
 - **Pas de `Cross-Origin-Opener-Policy`** sur les pages de l'application, et `rel="opener"` sur les liens du lanceur : l'onglet doit pouvoir rendre la main à Providence. La cible est toujours sur le même site.
 - **`'unsafe-inline'` et `'unsafe-eval'`** sur l'écran d'installation : exigés par les pages du cœur de Providence.
-- **JavaScript actif dans wkhtmltopdf** : le document vient du plugin, les valeurs des fiches y sont du texte.
+- **JavaScript actif dans le moteur PDF** : le document vient du plugin, les valeurs des fiches y sont du texte.
 - **Origine `https://<même hôte>` acceptée** sans mandataire déclaré, et `Sec-Fetch-Site` absent accepté : le jeton CSRF reste exigé.
 - **Cookie de session, HSTS, TLS, bannière du serveur** : du ressort de Providence et du serveur web.
 

@@ -308,7 +308,7 @@ class LsHostController extends ActionController
 				. self::e((string)$engine['state']) . ' ' . self::e((string)($engine['version'] ?? '')) . ' ' . self::e((string)($engine['path'] ?? ''))
 				. ' ' . self::e((string)($engine['reason'] ?? '')) . '</p>';
 			if ($engine['state'] !== 'ok') {
-				$body .= '<p>' . self::e(I18n::t('host.engine_message')) . '</p>';
+				$body .= '<p>' . self::e(I18n::t('host.engine_message_' . ($engine['name'] ?? 'wkhtmltopdf'))) . '</p>';
 			}
 			$body .= '<button type="button" id="labelstudio-recheck">' . self::e(I18n::t('host.recheck_button')) . '</button>';
 		}

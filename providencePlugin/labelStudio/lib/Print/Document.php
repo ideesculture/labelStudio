@@ -9,15 +9,20 @@ namespace LabelStudio\Print;
 
 use LabelStudio\Plugin;
 
-/** HTML document given to wkhtmltopdf. The layout itself is done in the page by print/render.js. */
+/** HTML document given to the PDF engine. The layout itself is done in the page by print/render.js. */
 final class Document
 {
 	/** No value can close the <script> element. */
 	public const JSON_FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 
+	public static function fileUrl(string $path): string
+	{
+		return 'file://' . str_replace('%2F', '/', rawurlencode($path));
+	}
+
 	public static function fontBaseFile(): string
 	{
-		return 'file://' . str_replace('%2F', '/', rawurlencode(Plugin::path('fonts/ttf'))) . '/';
+		return self::fileUrl(Plugin::path('fonts/ttf')) . '/';
 	}
 
 	/**
@@ -89,6 +94,17 @@ final class Document
 		return str_ireplace('</' . $tag, '<\/' . $tag, $code);
 	}
 
+	/**
+	 * Read by Chromium only: these scripts, fonts and embedded images, no other file.
+	 * @param list<string> $scripts
+	 */
+	private static function policy(array $scripts): string
+	{
+		$hashes = array_map(static fn (string $s): string => "'sha256-" . base64_encode(hash('sha256', $s, true)) . "'", $scripts);
+		return "default-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; font-src file:; style-src 'unsafe-inline'; script-src "
+			. implode(' ', $hashes);
+	}
+
 	/** @param array<string, mixed> $doc PrintDocument */
 	public static function html(array $doc, string $title): string
 	{
@@ -96,15 +112,20 @@ final class Document
 		if (!is_string($json)) {
 			throw new \RuntimeException('PrintDocument cannot be serialised: ' . json_last_error_msg());
 		}
-		$scripts = self::readAsset('print/vendor/qrcode.js') . "\n" . (string)file_get_contents(Plugin::path('print/render.js'));
-		return "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>"
+		$scripts = [
+			self::inline(self::readAsset('print/vendor/qrcode.js') . "\n" . (string)file_get_contents(Plugin::path('print/render.js')), 'script'),
+			'window.LS_DOC = ' . $json . ';',
+			'LabelStudioPrint.run(window.LS_DOC);',
+		];
+		$paper = SheetGrid::paperSize($doc['sheet']);
+		return "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\">"
+			. '<meta http-equiv="Content-Security-Policy" content="' . self::policy($scripts) . '"><title>'
 			. htmlspecialchars($title, ENT_QUOTES | ENT_HTML5, 'UTF-8') . "</title>\n"
 			. '<style>' . self::inline(self::fontFaceCss(), 'style') . "</style>\n"
 			. '<style>' . self::inline(self::readAsset('print/print.css'), 'style') . "</style>\n"
+			. sprintf("<style>@page{size:%.3Fmm %.3Fmm}</style>\n", $paper['w'], $paper['h'])
 			. "</head><body class=\"ls-pdf\">\n"
-			. '<script>' . self::inline($scripts, 'script') . "</script>\n"
-			. '<script>window.LS_DOC = ' . $json . ";</script>\n"
-			. "<script>LabelStudioPrint.run(window.LS_DOC);</script>\n"
+			. '<script>' . implode("</script>\n<script>", $scripts) . "</script>\n"
 			. "</body></html>\n";
 	}
 

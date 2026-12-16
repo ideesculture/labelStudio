@@ -9,8 +9,8 @@ namespace LabelStudio;
 
 use LabelStudio\Print\Document;
 use LabelStudio\Print\Engine;
+use LabelStudio\Print\Renderer;
 use LabelStudio\Print\SheetGrid;
-use LabelStudio\Print\Wkhtmltopdf;
 
 /** PDF job queue (labelstudio_jobs table). Does not use ca_task_queue; cron is optional. */
 final class Jobs
@@ -300,14 +300,15 @@ final class Jobs
 				self::fail($row, 'ENGINE_MISSING', I18n::t('error.ENGINE_MISSING'), $engine['version'] ?? null);
 				return;
 			}
-			$r = Wkhtmltopdf::render(
+			$r = Renderer::render(
 				(string)$engine['path'], $dir, $paper['w'], $paper['h'], $name, (int)Settings::get('pdfTimeoutSeconds'),
-				function (int $page, int $pages, int $pid) use ($jobId): void {
-					self::update($jobId, [
-						'progress' => 50 + (int)floor(49 * $page / max(1, $pages)), 'engine_pid' => $pid, 'heartbeat_on' => time(),
-					]);
+				function (int $page, int $pages) use ($jobId): void {
+					self::update($jobId, ['progress' => 50 + (int)floor(49 * $page / max(1, $pages))]);
 				},
-				fn (): bool => self::status($jobId) === 'cancelled'
+				function (int $pid) use ($jobId): bool {
+					self::update($jobId, ['engine_pid' => $pid, 'heartbeat_on' => time()]);
+					return self::status($jobId) === 'cancelled';
+				}
 			);
 			if ($r['errorCode'] === 'CANCELLED') {
 				self::cancelled($row);
@@ -378,7 +379,7 @@ final class Jobs
 		]);
 		$data = ['job' => $row['job_key'], 'error_code' => $code, 'error' => $message, 'labels_done' => (int)($row['labels_done'] ?? 0), 'engine_version' => $engineVersion];
 		if ($stderr) {
-			$data['stderr'] = mb_substr($stderr, -Wkhtmltopdf::STDERR_TAIL);
+			$data['stderr'] = mb_substr($stderr, -Renderer::STDERR_TAIL);
 		}
 		EventLog::err('print.server.error', 'PDF job failed (' . $code . ')', $data);
 	}
@@ -444,12 +445,13 @@ final class Jobs
 		while ($res && $res->nextRow()) {
 			$row = $res->getRow();
 			$pid = (int)$row['engine_pid'];
-			if (self::mayKillEngine($pid)) {
+			if (self::mayKillEngine($pid, (string)$row['job_key'])) {
 				@posix_kill($pid, 9);
 			}
 			$request = json_decode((string)$row['request'], true);
 			$tries = (int)($request['_recoveries'] ?? 0) + 1;
 			if ($tries > self::MAX_RECOVERIES) {
+				Engine::removeDir(self::jobDir((string)$row['job_key']));
 				self::fail($row, 'JOB_STALLED', I18n::t('jobs.error.stalled'), $row['engine_version'] !== null ? (string)$row['engine_version'] : null);
 				continue;
 			}
@@ -464,15 +466,15 @@ final class Jobs
 	/** Tests only: replaces /proc. */
 	public static ?string $procRoot = null;
 
-	/** The pid comes from the database and may have been reused: only kill a wkhtmltopdf of our own user. */
-	public static function mayKillEngine(int $pid): bool
+	/** The pid comes from the database and may have been reused: only kill the engine of this job, run by our own user. */
+	public static function mayKillEngine(int $pid, string $jobKey): bool
 	{
-		if ($pid <= 1 || !function_exists('posix_kill') || !function_exists('posix_geteuid')) {
+		if ($pid <= 1 || $jobKey === '' || !function_exists('posix_kill') || !function_exists('posix_geteuid')) {
 			return false;
 		}
 		$dir = (self::$procRoot ?? '/proc') . '/' . $pid;
 		$cmdline = is_file($dir . '/cmdline') ? @file_get_contents($dir . '/cmdline') : false;
-		if (!is_string($cmdline) || !str_contains($cmdline, 'wkhtmltopdf')) {
+		if (!is_string($cmdline) || !str_contains($cmdline, self::jobDir($jobKey) . '/')) {
 			return false;
 		}
 		$me = posix_geteuid();

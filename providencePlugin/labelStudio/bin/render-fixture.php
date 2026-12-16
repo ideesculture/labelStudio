@@ -5,8 +5,9 @@
  */
 
 /*
- * Renders a template and fixed data to PDF, with the same wkhtmltopdf options as the jobs. From the plugin directory:
- *   php bin/render-fixture.php tests/fixtures/modele-essai.json tests/fixtures/records.json /tmp/essai.pdf [wkhtmltopdf]
+ * Renders a template and fixed data to PDF, with the same engine options as the jobs. From the plugin directory:
+ *   php bin/render-fixture.php tests/fixtures/modele-essai.json tests/fixtures/records.json /tmp/essai.pdf [program]
+ * A program named chromium or google-chrome selects the Chromium engine.
  * The data is a list of {id, type, values}.
  */
 declare(strict_types=1);
@@ -16,13 +17,14 @@ if (PHP_SAPI !== 'cli') {
 }
 require_once dirname(__DIR__) . '/lib/Autoload.php';
 
+use LabelStudio\Plugin;
 use LabelStudio\Print\Document;
 use LabelStudio\Print\Engine;
+use LabelStudio\Print\Renderer;
 use LabelStudio\Print\SheetGrid;
-use LabelStudio\Print\Wkhtmltopdf;
 
 if ($argc < 4) {
-	fwrite(STDERR, "usage: php bin/render-fixture.php <template.json> <records.json> <output.pdf> [wkhtmltopdf]\n");
+	fwrite(STDERR, "usage: php bin/render-fixture.php <template.json> <records.json> <output.pdf> [program]\n");
 	exit(2);
 }
 $template = json_decode((string)file_get_contents($argv[1]), true);
@@ -31,7 +33,10 @@ if (!is_array($template) || !is_array($records)) {
 	fwrite(STDERR, "unreadable template or records\n");
 	exit(2);
 }
-$binary = $argv[4] ?? '/usr/local/bin/wkhtmltopdf';
+$binary = $argv[4] ?? Engine::DEFAULT_PATH;
+if (!str_contains(basename($binary), 'wkhtmltopdf')) {
+	Plugin::$confOverride = ['pdf_engine' => 'chromium'];
+}
 if (($why = Engine::refusal($binary)) !== null) {
 	fwrite(STDERR, "$binary refused: $why\n");
 	exit(2);
@@ -44,7 +49,7 @@ mkdir($dir, 0700, true);
 try {
 	$doc = Document::printDocument($template, $sheet, $records, date('d/m/Y'), 1000);
 	file_put_contents($dir . '/document.html', Document::html($doc, (string)($template['name'] ?? 'labelstudio')));
-	$r = Wkhtmltopdf::render($binary, $dir, $paper['w'], $paper['h'], (string)($template['name'] ?? ''), 300);
+	$r = Renderer::render($binary, $dir, $paper['w'], $paper['h'], (string)($template['name'] ?? ''), 300);
 	if (!$r['ok']) {
 		fwrite(STDERR, ($r['errorCode'] ?? 'ENGINE_FAILED') . ' ' . ($r['message'] ?? '') . "\n" . $r['stderrTail'] . "\n");
 		exit(1);

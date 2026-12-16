@@ -10,9 +10,11 @@ Label design and PDF printing for CollectiveAccess Providence, from records, set
 
 - Providence 2.0 or later
 - PHP 8.1 to 8.4, with `proc_open` allowed
-- [wkhtmltopdf 0.12.6.1 "with patched qt"](https://github.com/wkhtmltopdf/packaging/releases) (wkhtmltox package)
+- A PDF engine, one of:
+  - [wkhtmltopdf 0.12.6.1 "with patched qt"](https://github.com/wkhtmltopdf/packaging/releases) (wkhtmltox package), the default
+  - Chromium or Google Chrome, 132 or later, with `pdf_engine = chromium`
 
-The `wkhtmltopdf` package of Debian and Ubuntu lacks the patched Qt and does not work.
+The `wkhtmltopdf` package of Debian and Ubuntu lacks the patched Qt and does not work. Neither does the Chromium snap of Ubuntu: use the Google Chrome `.deb`.
 
 ## Installation
 
@@ -21,7 +23,7 @@ The `wkhtmltopdf` package of Debian and Ubuntu lacks the patched Qt and does not
 3. As an administrator, open **Manage > Install labelStudio** and click **Install**.
 4. Grant the rights below to your roles.
 
-Print buttons appear once the tables are installed and wkhtmltopdf is working.
+Print buttons appear once the tables are installed and the PDF engine is working.
 
 ## Rights
 
@@ -40,15 +42,19 @@ Nothing is required. For the options below, copy `conf/labelstudio.conf.exemple`
 | Option | Use |
 | --- | --- |
 | `enabled = 0` | turns the plugin off |
-| `wkhtmltopdf_path` | path of wkhtmltopdf, if not `/usr/local/bin/wkhtmltopdf` |
+| `pdf_engine` | `wkhtmltopdf` (default) or `chromium` |
+| `wkhtmltopdf_path`, `chromium_path` | path of the program, if it is not found |
 | `scope_group_…`, `scope_global_…` | names of the shared template spaces |
 
 The other options are described in the file itself.
 
+The two engines may lay text out slightly differently. Print a test sheet after changing engine.
+
 ## Troubleshooting
 
-- **PDF engine "Misconfigured"**: the installation screen gives the reason. wkhtmltopdf must belong to root.
+- **PDF engine "Misconfigured"**: the installation screen gives the reason. The program must belong to root.
 - **Reason "writable by the web server user"**: `chown root:root conf conf/labelstudio.conf`, then **Check again**.
+- **Chromium fails its self-test in a container**: allow user namespaces or, failing that, set `chromium_sandbox = 0`.
 - **Event log**: `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`.
 - **PDFs stuck in the queue**: run `bin/process-jobs.php` as the web server user, by cron if needed.
 

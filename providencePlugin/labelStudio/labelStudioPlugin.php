@@ -23,7 +23,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		Access::purgeStaleRoleActionCache();
 	}
 
-	/** Missing tables or wkhtmltopdf do not disable the plugin: it must still offer its installation. */
+	/** Missing tables or PDF engine do not disable the plugin: it must still offer its installation. */
 	public function checkStatus()
 	{
 		$enabled = Plugin::isEnabled();

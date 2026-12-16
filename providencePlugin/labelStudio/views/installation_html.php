@@ -64,7 +64,7 @@ $js = [
 	<p id="labelstudio-engine" data-state="<?= $e($engineState); ?>">
 		<strong><?= $e(I18n::t('host.engine_state.' . ($engineState !== '' ? $engineState : 'missing'))); ?></strong>
 <?php 	if (!empty($engine['version']) || !empty($engine['path'])) { ?>
-		: wkhtmltopdf <?= $e($engine['version'] ?? ''); ?> <code><?= $e($engine['path'] ?? ''); ?></code>
+		: <?= $e($engine['name'] ?? ''); ?> <?= $e($engine['version'] ?? ''); ?> <code><?= $e($engine['path'] ?? ''); ?></code>
 <?php 	} ?>
 <?php 	if (!empty($engine['reason'])) { ?>
 		<br/><?= $e($engine['reason']); ?>
@@ -77,7 +77,7 @@ $js = [
 	<p id="labelstudio-sandbox" data-isolated="<?= $e(var_export($sandbox['networkIsolated'] ?? null, true)); ?>"><?= $e(I18n::t('host.sandbox.' . (($sandbox['networkIsolated'] ?? null) === true ? 'isolated' : (($sandbox['networkIsolated'] ?? null) === false ? 'open' : 'unknown')), ['program' => (string)($sandbox['program'] ?? '')])); ?></p>
 <?php 	} ?>
 <?php 	if ($engineState !== 'ok') { ?>
-	<p><?= $e(I18n::t('host.engine_message')); ?></p>
+	<p><?= $e(I18n::t('host.engine_message_' . ($engine['name'] ?? 'wkhtmltopdf'))); ?></p>
 <?php 	} ?>
 
 	<h2><?= $e(I18n::t('host.exposure')); ?></h2>

@@ -5,7 +5,7 @@
  */
 /*
  * Unit tests, without Providence:
- *   php tests/run-tests.php [path of wkhtmltopdf]
+ *   php tests/run-tests.php [path of wkhtmltopdf] [path of Chromium]
  */
 declare(strict_types=1);
 
@@ -24,8 +24,10 @@ use LabelStudio\Launcher;
 use LabelStudio\Plugin;
 use LabelStudio\Schema;
 use LabelStudio\Settings;
+use LabelStudio\Print\Chromium;
 use LabelStudio\Print\Document;
 use LabelStudio\Print\Engine;
+use LabelStudio\Print\Renderer;
 use LabelStudio\Print\SheetGrid;
 use LabelStudio\Print\Wkhtmltopdf;
 
@@ -200,17 +202,29 @@ check('options: never --enable-local-file-access, --page-size, --orientation', !
 check('options: --disable-local-file-access, proxy closed, dpi 300', str_contains($flat, '--disable-local-file-access') && str_contains($flat, '--proxy http://127.0.0.1:1') && str_contains($flat, '--dpi 300'));
 check('options: dimensions in mm', str_contains($flat, '--page-width 70mm --page-height 37mm'));
 
+Plugin::$confOverride = [];
+$args = Chromium::arguments('/usr/bin/chromium', '/tmp/a b');
+check('Chromium options: network closed, loopback included', in_array('--proxy-server=http://127.0.0.1:1', $args, true) && in_array('--proxy-bypass-list=<-loopback>', $args, true));
+check('Chromium options: own sandbox kept by default', !in_array('--no-sandbox', $args, true));
+check('Chromium options: output and encoded address of the document', array_slice($args, -2) === ['--print-to-pdf=/tmp/a b/document.pdf', 'file:///tmp/a%20b/document.html'], json_encode($args));
+Plugin::$confOverride = ['chromium_sandbox' => '0'];
+check('Chromium options: chromium_sandbox = 0', in_array('--no-sandbox', Chromium::arguments('/usr/bin/chromium', '/tmp/x'), true));
+Plugin::$confOverride = null;
+check('Chromium version: Debian and Google packages', Chromium::parseVersion("Chromium 156.0.8078.149 built on Debian GNU/Linux 13 (trixie)\n")['version'] === '156.0.8078.149'
+	&& Chromium::parseVersion("Google Chrome 156.0.8078.149 \n")['version'] === '156.0.8078.149' && Chromium::parseVersion('error')['version'] === null);
+$args = Wkhtmltopdf::arguments('/usr/local/bin/wkhtmltopdf', 70, 37, 'Titre', '/tmp/x');
+
 // open files limit: prlimit prefix, no shell
-$limited = Wkhtmltopdf::withLimits($args, null, null, null);
+$limited = Renderer::withLimits($args, null, null, null);
 check('file limit: arguments kept at the end', array_slice($limited, -count($args)) === $args);
 check('file limit: no prefix, or prlimit --nofile=N: --', $limited === $args
 	|| (count($limited) === count($args) + 3 && str_ends_with($limited[0], '/prlimit') && preg_match('/^--nofile=\d+:$/', $limited[1]) && $limited[2] === '--'));
-check('signal: SIGSEGV named', Wkhtmltopdf::signalName(11) === 'SIGSEGV' && Wkhtmltopdf::signalName(31) === 'signal 31');
+check('signal: SIGSEGV named', Renderer::signalName(11) === 'SIGSEGV' && Renderer::signalName(31) === 'signal 31');
 // process killed by a signal
-$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5);
+$r = Renderer::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5);
 check('signal: SIGSEGV read from the process status (' . $r['signal'] . ')', $r['signal'] === 11);
 // PHP 8.3+: only the call that reaps the child reads its signal, so the first ended status is kept
-$status = new ReflectionMethod(Wkhtmltopdf::class, 'status');
+$status = new ReflectionMethod(Renderer::class, 'status');
 $proc = proc_open(['/bin/sh', '-c', 'kill -SEGV $$'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
 usleep(300000);
 $final = null;
@@ -221,13 +235,19 @@ proc_close($proc);
 check('signal: status of a process ended before the first reading, kept for the later readings',
 	!$first['running'] && $first['termsig'] === 11 && $again['signaled'] === true && $again['termsig'] === 11, json_encode([$first, $again]));
 for ($i = 0, $lost = 0; $i < 50; $i++) {
-	$lost += Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5)['signal'] === 11 ? 0 : 1;
+	$lost += Renderer::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5)['signal'] === 11 ? 0 : 1;
 }
 check('signal: SIGSEGV read on 50 runs in a row (' . $lost . ' lost)', $lost === 0);
-$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'exit 3'], sys_get_temp_dir(), 5);
+$r = Renderer::run(['/bin/sh', '-c', 'exit 3'], sys_get_temp_dir(), 5);
 check('signal: none on a plain exit', $r['signal'] === 0 && $r['exitCode'] === 3);
 
 // document
+$html = Document::html(Document::selftestDocument(), 'x');
+preg_match('/Content-Security-Policy" content="([^"]+)"/', $html, $policy);
+preg_match_all('#<script>(.*?)</script>#s', $html, $scripts);
+check('document: policy without other sources, hash of each script', str_contains($policy[1] ?? '', "default-src 'none'") && !str_contains($policy[1], 'http') && count($scripts[1]) === 3
+	&& array_filter($scripts[1], static fn (string $s): bool => !str_contains($policy[1], base64_encode(hash('sha256', $s, true)))) === []);
+check('document: page size of the sheet', str_contains($html, '@page{size:30.000mm 20.000mm}'));
 $doc = Document::selftestDocument();
 $doc['records'][0]['values']['ca_objects.idno'] = '</script><script>alert(1)</script>';
 $html = Document::html($doc, 'x');
@@ -505,6 +525,31 @@ try {
 	Settings::reset();
 	Engine::$systemDirsOverride = [$sys];
 
+	// pdf_engine = chromium: never wkhtmltopdf, and the reverse
+	Engine::$defaultPathOverride = $sys . '/wkhtmltopdf-default';
+	Plugin::$confOverride = ['pdf_engine' => 'chromium'];
+	check('Chromium: name of wkhtmltopdf refused', Engine::refusal($good) === 'unexpected program name');
+	check('Chromium: not found, no fallback on wkhtmltopdf', Engine::locate()['state'] === 'missing');
+	$chromium = $program($sys . '/chromium');
+	if ($asRoot) {
+		$loc = Engine::locate();
+		check('Chromium: detected in a system directory', $loc['state'] === null && $loc['source'] === 'path' && $loc['path'] === $chromium, json_encode($loc));
+		$chrome = $program($sys . '/google-chrome');
+		Plugin::$confOverride = ['pdf_engine' => 'chromium', 'chromium_path' => $chrome, 'wkhtmltopdf_path' => '/none'];
+		check('Chromium: chromium_path first, wkhtmltopdf_path ignored', Engine::locate()['path'] === $chrome, json_encode(Engine::locate()));
+		Plugin::$confOverride = ['pdf_engine' => 'chromium', 'chromium_sandbox' => '0'];
+		check('Chromium: chromium_sandbox = 0 accepted from a safe file', Engine::locate()['state'] === null);
+		chmod($scratch . '/conf/labelstudio.conf', 0666);
+		check('Chromium: chromium_sandbox = 0 refused from a file writable by everyone', Engine::locate()['state'] === 'misconfigured');
+		chmod($scratch . '/conf/labelstudio.conf', 0644);
+	}
+	Plugin::$confOverride = [];
+	check('wkhtmltopdf: name of Chromium refused', Engine::refusal($chromium) === 'unexpected program name');
+	foreach (['firefox', 'Chromium', ['chromium']] as $value) {
+		Plugin::$confOverride = ['pdf_engine' => $value];
+		check('pdf_engine ' . json_encode($value) . ': misconfigured', Engine::locate()['state'] === 'misconfigured');
+	}
+
 	// sandbox: program checked like the engine
 	$bwrap = $sys . '/bwrap';
 	file_put_contents($bwrap, "#!/bin/sh\nexec \"$@\"\n");
@@ -535,36 +580,41 @@ try {
 	}
 	$dir = $scratch . '/job';
 	mkdir($dir, 0700);
-	$r = Wkhtmltopdf::render($good, $dir, 30, 20, 'x', 5);
+	$r = Renderer::render($good, $dir, 30, 20, 'x', 5);
 	check('sandbox refused: render() starts no process (ENGINE_FAILED)', !$r['ok'] && $r['errorCode'] === 'ENGINE_FAILED' && $r['exitCode'] === -1);
 
 	// order: prlimit, sandbox, wkhtmltopdf
 	$args = Wkhtmltopdf::arguments('/usr/local/bin/wkhtmltopdf', 70, 37, 'Titre', '/tmp/x');
 	Plugin::$confOverride = [];
-	$limits = Wkhtmltopdf::limits('1024M', 300);
-	check('limits: address space 4 × jobMemoryLimit, processor time 2 × timeout + 30', $limits === ['as' => 4 * 1024 ** 3, 'cpuSoft' => 630, 'cpuHard' => 660]);
-	check('limits: at least 4 GiB of address space (JIT of QtWebKit)', Wkhtmltopdf::limits('128M', 30)['as'] === 4 * 1024 ** 3 && Wkhtmltopdf::limits('512M', 30)['as'] === 4 * 1024 ** 3);
-	Wkhtmltopdf::$prlimitOverride = '/usr/bin/prlimit';
-	Wkhtmltopdf::$rlimitOverride = ['soft openfiles' => 1024, 'hard openfiles' => 4096, 'hard totalmem' => 'unlimited', 'hard cpu' => 'unlimited'];
-	$cmd = Wkhtmltopdf::command($args, ['/usr/bin/bwrap', '--unshare-net'], $limits);
+	$limits = Renderer::limits('1024M', 300);
+	check('limits: address space 4 × jobMemoryLimit, processor time 2 × timeout + 30', $limits === ['memory' => 4 * 1024 ** 3, 'cpuSoft' => 630, 'cpuHard' => 660]);
+	check('limits: at least 4 GiB of address space (JIT of QtWebKit)', Renderer::limits('128M', 30)['memory'] === 4 * 1024 ** 3 && Renderer::limits('512M', 30)['memory'] === 4 * 1024 ** 3);
+	Renderer::$prlimitOverride = '/usr/bin/prlimit';
+	Renderer::$rlimitOverride = ['soft openfiles' => 1024, 'hard openfiles' => 4096, 'hard totalmem' => 'unlimited', 'hard cpu' => 'unlimited'];
+	$cmd = Renderer::command($args, ['/usr/bin/bwrap', '--unshare-net'], $limits);
 	check('command: prlimit --nofile --as --cpu --, sandbox, then the arguments unchanged', $cmd === array_merge(
 		['/usr/bin/prlimit', '--nofile=4096:', '--as=4294967296:4294967296', '--cpu=630:660', '--', '/usr/bin/bwrap', '--unshare-net'], $args), json_encode(array_slice($cmd, 0, 8)));
-	Wkhtmltopdf::$rlimitOverride = ['soft openfiles' => 65536, 'hard openfiles' => 65536, 'hard totalmem' => 2147483648, 'hard cpu' => 100];
-	$cmd = Wkhtmltopdf::command($args, [], $limits);
+	Renderer::$rlimitOverride = ['soft openfiles' => 65536, 'hard openfiles' => 65536, 'hard totalmem' => 2147483648, 'hard cpu' => 100];
+	$cmd = Renderer::command($args, [], $limits);
 	check('command: limits capped by the hard limits of the account', array_slice($cmd, 0, 4) === ['/usr/bin/prlimit', '--as=2147483648:2147483648', '--cpu=100:100', '--']);
-	Wkhtmltopdf::$prlimitOverride = false;
-	check('command: without prlimit, sandbox and arguments only', Wkhtmltopdf::command($args, ['/usr/bin/bwrap'], $limits) === array_merge(['/usr/bin/bwrap'], $args));
-	Wkhtmltopdf::$prlimitOverride = null;
-	Wkhtmltopdf::$rlimitOverride = null;
+	Plugin::$confOverride = ['pdf_engine' => 'chromium'];
+	Renderer::$rlimitOverride = ['hard data' => 'unlimited', 'hard totalmem' => 'unlimited', 'hard cpu' => 'unlimited'];
+	check('command: data limit for Chromium, not address space', array_slice(Renderer::command($args, [], $limits), 0, 4)
+		=== ['/usr/bin/prlimit', '--data=4294967296:4294967296', '--cpu=630:660', '--']);
+	Plugin::$confOverride = [];
+	Renderer::$prlimitOverride = false;
+	check('command: without prlimit, sandbox and arguments only', Renderer::command($args, ['/usr/bin/bwrap'], $limits) === array_merge(['/usr/bin/bwrap'], $args));
+	Renderer::$prlimitOverride = null;
+	Renderer::$rlimitOverride = null;
 	Plugin::$confOverride = ['engine_limits' => '0'];
-	check('limits: engine_limits = 0 turns them off', Wkhtmltopdf::limits('1024M', 300) === ['as' => null, 'cpuSoft' => null, 'cpuHard' => null]);
+	check('limits: engine_limits = 0 turns them off', Renderer::limits('1024M', 300) === ['memory' => null, 'cpuSoft' => null, 'cpuHard' => null]);
 	Plugin::$confOverride = [];
 	if (is_executable('/usr/bin/prlimit')) {
 		// the limits reach the child (ulimit -v in KiB, -t in seconds)
-		$r = Wkhtmltopdf::run(Wkhtmltopdf::command(['/bin/sh', '-c', 'ulimit -v; ulimit -t'], [], $limits), sys_get_temp_dir(), 10);
+		$r = Renderer::run(Renderer::command(['/bin/sh', '-c', 'ulimit -v; ulimit -t'], [], $limits), sys_get_temp_dir(), 10);
 		check('limits applied to the process: ' . trim(str_replace("\n", ' ', $r['stdout'])), $r['exitCode'] === 0 && preg_split('/\s+/', trim($r['stdout'])) === ['4194304', '630']);
 	}
-	check('signal: SIGXCPU named', Wkhtmltopdf::signalName(24) === 'SIGXCPU');
+	check('signal: SIGXCPU named', Renderer::signalName(24) === 'SIGXCPU');
 
 	// network seen from the sandbox
 	check('network: loopback only -> isolated', Engine::parseNetDev("Inter-|   Receive\n face |bytes\n    lo: 0 0 0\n") === true);
@@ -595,7 +645,7 @@ SH);
 		chmod($fake, 0755);
 		Plugin::$tempOverride = $scratch . '/app/tmp/labelstudio';
 		Plugin::$confOverride = [];
-		$v = Wkhtmltopdf::version($fake);
+		$v = Renderer::version($fake, $scratch);
 		check('version: read under the limits of prlimit', $v === ['version' => '0.12.6.1', 'patchedQt' => true]);
 		$open = Engine::networkIsolated([]) === false;
 		Plugin::$confOverride = ['sandbox_command' => [$bwrap]];
@@ -641,12 +691,12 @@ SH);
 // real rendering
 $bin = $argv[1] ?? '/usr/local/bin/wkhtmltopdf';
 if (Engine::refusal($bin) === null) {
-	$v = Wkhtmltopdf::version($bin);
-	check('wkhtmltopdf: version read ' . $v['version'] . ($v['patchedQt'] ? ' (patched Qt)' : ''), $v['version'] !== null);
 	$dir = sys_get_temp_dir() . '/labelstudio-tests-' . bin2hex(random_bytes(4));
 	mkdir($dir, 0700);
+	$v = Renderer::version($bin, $dir);
+	check('wkhtmltopdf: version read ' . $v['version'] . ($v['patchedQt'] ? ' (patched Qt)' : ''), $v['version'] !== null);
 	file_put_contents($dir . '/document.html', Document::html(Document::selftestDocument(), 'essai'));
-	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'essai', 10);
+	$r = Renderer::render($bin, $dir, 30, 20, 'essai', 10);
 	check('rendering: test 30 × 20 mm, 1 page, 1 label (' . $r['durationMs'] . ' ms)', $r['ok'] && $r['pages'] === 1 && $r['labels'] === 1);
 	// pages 210 mm high: one page per sheet
 	foreach ([['A4', 'landscape', 297, 210], ['A5', 'portrait', 148, 210]] as [$paper, $orient, $pw, $ph]) {
@@ -657,31 +707,85 @@ if (Engine::refusal($bin) === null) {
 		$doc['records'][] = $doc['records'][0];
 		$doc['limits']['maxPages'] = 10;
 		file_put_contents($dir . '/document.html', Document::html($doc, 'x'));
-		$r = Wkhtmltopdf::render($bin, $dir, $pw, $ph, 'x', 20);
+		$r = Renderer::render($bin, $dir, $pw, $ph, 'x', 20);
 		check("rendering: $paper $orient full page, 2 records, 2 pages (" . ($r['errorCode'] ?? $r['pages']) . ')', $r['ok'] && $r['pages'] === 2);
 	}
 	$bad = Document::selftestDocument();
 	file_put_contents($dir . '/document.html', str_replace('<body class="ls-pdf">', '<body class="ls-pdf"><img src="http://example.org/x.jpg">', Document::html($bad, 'x')));
-	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'x', 10);
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 10);
 	check('security: http:// image refused (' . ($r['errorCode'] ?? 'ok') . ')', !$r['ok'] && $r['errorCode'] === 'ENGINE_RESOURCE_BLOCKED');
 	file_put_contents($dir . '/document.html', str_replace('<body class="ls-pdf">', '<body class="ls-pdf"><img src="file:///etc/hostname">', Document::html($bad, 'x')));
-	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'x', 10);
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 10);
 	check('security: file:///etc/hostname refused (' . ($r['errorCode'] ?? 'ok') . ')', !$r['ok']);
 	// timeout
 	file_put_contents($dir . '/document.html', '<html><body><script>var a=1;</script></body></html>');
-	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'x', 2);
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 2);
 	check('timeout: without window.status, ENGINE_TIMEOUT (' . $r['durationMs'] . ' ms)', $r['errorCode'] === 'ENGINE_TIMEOUT');
 	// rendering engine error
 	$big = Document::selftestDocument();
 	$big['limits']['maxPages'] = 1;
 	$big['records'][] = $big['records'][0];
 	file_put_contents($dir . '/document.html', Document::html($big, 'x'));
-	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'x', 10);
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 10);
 	check('rendering: LSERR TOO_MANY_PAGES -> ENGINE_RENDER_ERROR', $r['errorCode'] === 'ENGINE_RENDER_ERROR' && $r['renderCode'] === 'TOO_MANY_PAGES');
 	Engine::removeDir($dir);
 } else {
 	echo "(wkhtmltopdf missing: rendering tests skipped)\n";
 }
+
+// real rendering with Chromium, which refuses to run as root with its sandbox
+$bin = $argv[2] ?? '/usr/bin/chromium';
+Plugin::$confOverride = ['pdf_engine' => 'chromium'] + ($asRoot ? ['chromium_sandbox' => '0'] : []);
+if (Engine::refusal($bin) === null) {
+	// as long as the job directory of a usual installation
+	$base = sys_get_temp_dir() . '/labelstudio-tests-' . bin2hex(random_bytes(4));
+	$dir = $base . '/' . str_repeat('d', 100);
+	mkdir($dir, 0700, true);
+	$v = Renderer::version($bin, $dir);
+	check('Chromium: version read ' . $v['version'], $v['version'] !== null);
+	foreach ([[30, 20], [210, 297]] as [$pw, $ph]) {
+		$doc = Document::selftestDocument();
+		$doc['sheet'] = array_merge($doc['sheet'], ['custom' => ['w' => $pw, 'h' => $ph], 'orientation' => $pw > $ph ? 'landscape' : 'portrait']);
+		$doc['records'][] = $doc['records'][0];
+		$doc['limits']['maxPages'] = 2;
+		file_put_contents($dir . '/document.html', Document::html($doc, 'x'));
+		$r = Renderer::render($bin, $dir, $pw, $ph, 'x', 30);
+		preg_match('#/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)#', (string)@file_get_contents($r['pdf']), $box);
+		check("Chromium: 2 pages of $pw × $ph mm (" . ($r['errorCode'] ?? $r['durationMs'] . ' ms') . ')', $r['ok'] && $r['pages'] === 2 && $r['labels'] === 2
+			&& abs((float)($box[1] ?? 0) - $pw * 72 / 25.4) < 1 && abs((float)($box[2] ?? 0) - $ph * 72 / 25.4) < 1, json_encode([$r, $box]));
+	}
+	// local files, network and injected scripts: blocked by the policy of the document
+	$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:8971', '-t', $dir], [2 => ['file', $base . '/requests', 'w']], $pipes);
+	usleep(500000);
+	@file_get_contents('http://127.0.0.1:8971/witness');
+	file_put_contents($base . '/secret.html', '<script>console.log("LSERR:FILE_READ:x")</script>');
+	$attack = '<iframe src="file://' . $base . '/secret.html"></iframe><img src="http://127.0.0.1:8971/x.png"><script>console.log("LSERR:INJECTED:x")</script>';
+	$html = Document::html(Document::selftestDocument(), 'x');
+	file_put_contents($dir . '/document.html', str_replace('<body class="ls-pdf">', '<body class="ls-pdf">' . $attack, $html));
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 30);
+	check('Chromium: frame on a local file and injected script blocked', $r['renderCode'] === null && $r['labels'] === 1, json_encode($r));
+	// without the policy, the closed proxy still cuts the network
+	file_put_contents($dir . '/document.html', preg_replace('/<meta http-equiv[^>]*>/', '', str_replace('<body class="ls-pdf">', '<body class="ls-pdf"><img src="http://127.0.0.1:8971/x.png">', $html)));
+	Renderer::render($bin, $dir, 30, 20, 'x', 30);
+	$requests = (string)file_get_contents($base . '/requests');
+	check('Chromium: no network request, even without the policy', str_contains($requests, 'witness') && !str_contains($requests, 'x.png'), $requests);
+	proc_terminate($server);
+	// errors
+	file_put_contents($dir . '/document.html', '<html><body></body></html>');
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 30);
+	check('Chromium: PDF without LSOK refused', !$r['ok'] && $r['errorCode'] === 'ENGINE_FAILED');
+	file_put_contents($dir . '/document.html', '<html><body><script>for (;;) {}</script></body></html>');
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 3);
+	check('Chromium: ENGINE_TIMEOUT', $r['errorCode'] === 'ENGINE_TIMEOUT');
+	$doc['limits']['maxPages'] = 1;
+	file_put_contents($dir . '/document.html', Document::html($doc, 'x'));
+	$r = Renderer::render($bin, $dir, 30, 20, 'x', 30);
+	check('Chromium: LSERR TOO_MANY_PAGES -> ENGINE_RENDER_ERROR', $r['errorCode'] === 'ENGINE_RENDER_ERROR' && $r['renderCode'] === 'TOO_MANY_PAGES');
+	Engine::removeDir($base);
+} else {
+	echo "(Chromium missing: rendering tests skipped)\n";
+}
+Plugin::$confOverride = null;
 
 // without the configure right: state only
 $full = ['state' => 'ok', 'version' => '0.12.6.1', 'patchedQt' => true, 'path' => '/usr/local/bin/wkhtmltopdf', 'source' => 'path', 'reason' => null, 'sandbox' => null];
@@ -708,14 +812,20 @@ $stderr = "Loading pages (1/6)\n[==>                    ] 10%\r[======>   ] 50%\
 	. "Warning: undefined:0 TypeError: $secret is not a function\n"
 	. "Counting pages (2/6)\nPrinting pages (6/6)\nPage 1 of 3\nDone\n"
 	. "Exit with code 1 due to network error: ContentNotFoundError " . str_repeat('y', 400) . "\n";
-$log = Wkhtmltopdf::logExcerpt($stderr);
+$stderr .= "[12:12:1216/154047.4:INFO:CONSOLE:90] \"$secret\", source: file:///x/document.html (90)\n";
+$log = Renderer::logExcerpt($stderr);
 check('log: no value of a record (console, LSCASE, script error)', !str_contains($log, $secret), $log);
 check('log: LSOK and LSERR code kept', str_contains($log, 'LSOK:3:24') && str_contains($log, 'LSERR:RENDER_ERROR:'), $log);
-check('log: LSERR message cut', (bool)preg_match('/LSERR:RENDER_ERROR:x{' . Wkhtmltopdf::LOG_LSERR_MAX . '}$/m', $log), $log);
+check('log: LSERR message cut', (bool)preg_match('/LSERR:RENDER_ERROR:x{' . Renderer::LOG_LSERR_MAX . '}$/m', $log), $log);
 check('log: messages of wkhtmltopdf kept, cut; progress bars left out', str_contains($log, 'Loading pages (1/6)') && str_contains($log, 'Exit with code 1 due to network error')
-	&& !str_contains($log, str_repeat('y', Wkhtmltopdf::LOG_LINE_MAX)) && !str_contains($log, '[=='), $log);
-check('log: script messages counted', str_contains($log, '[3 message(s) of the page script left out]'), $log);
-check('log: at most STDERR_TAIL characters', mb_strlen(Wkhtmltopdf::logExcerpt(str_repeat("Loading pages (1/6)\n", 500))) <= Wkhtmltopdf::STDERR_TAIL);
+	&& !str_contains($log, str_repeat('y', Renderer::LOG_LINE_MAX)) && !str_contains($log, '[=='), $log);
+check('log: script messages counted', str_contains($log, '[4 message(s) of the page script left out]'), $log);
+check('log: at most STDERR_TAIL characters', mb_strlen(Renderer::logExcerpt(str_repeat("Loading pages (1/6)\n", 500))) <= Renderer::STDERR_TAIL);
+
+Plugin::$confOverride = ['pdf_engine' => 'chromium'];
+$log = Renderer::logExcerpt("[1:1:INFO:CONSOLE:9] \"first\n$secret\", source: file:///x (9)\nbwrap: denied\n[1:1:ERROR:gpu.cc:1] lost\n");
+check('log: Chromium console message on several lines left out, engine and sandbox messages kept', !str_contains($log, $secret) && str_contains($log, 'bwrap: denied') && str_contains($log, 'gpu.cc'), $log);
+Plugin::$confOverride = null;
 
 // display templates reading another table: ways around the detection
 foreach ([
@@ -965,11 +1075,14 @@ if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/
 	echo "(real paths of the Providence list not tested: set LABELSTUDIO_SYSTEM_TESTS=1 in a disposable container)\n";
 }
 
-// SIGKILL only to a wkhtmltopdf process of the same user
+// SIGKILL only to the engine of the job, run by the same user
 $proc = sys_get_temp_dir() . '/labelstudio-proc-' . bin2hex(random_bytes(4));
 $me = posix_geteuid();
-foreach ([101 => ["wkhtmltopdf\0--dpi\0", "Name:\twkhtmltopdf\nUid:\t$me\t$me\t$me\t$me\n"], 102 => ["wkhtmltopdf\0", "Uid:\t65534\t65534\t65534\t65534\n"],
-	103 => ["/usr/sbin/sshd\0", "Uid:\t$me\t$me\t$me\t$me\n"], 104 => ["wkhtmltopdf\0", null]] as $pid => [$cmd, $status]) {
+$key = str_repeat('a', 32);
+$engine = "chromium\0file://" . Jobs::jobDir($key) . "/document.html\0";
+$other = "chromium\0file://" . Jobs::jobDir(str_repeat('b', 32)) . "/document.html\0";
+foreach ([101 => [$engine, "Name:\tchromium\nUid:\t$me\t$me\t$me\t$me\n"], 102 => [$engine, "Uid:\t65534\t65534\t65534\t65534\n"],
+	103 => [$other, "Uid:\t$me\t$me\t$me\t$me\n"], 104 => [$engine, null]] as $pid => [$cmd, $status]) {
 	mkdir($proc . '/' . $pid, 0755, true);
 	file_put_contents($proc . '/' . $pid . '/cmdline', $cmd);
 	if ($status !== null) {
@@ -978,11 +1091,11 @@ foreach ([101 => ["wkhtmltopdf\0--dpi\0", "Name:\twkhtmltopdf\nUid:\t$me\t$me\t$
 }
 Jobs::$procRoot = $proc;
 try {
-	check('kill: wkhtmltopdf of the same user allowed', Jobs::mayKillEngine(101));
-	check('kill: wkhtmltopdf of another user refused', !Jobs::mayKillEngine(102));
-	check('kill: identifier reused by another program refused', !Jobs::mayKillEngine(103));
-	check('kill: without status, owner of the directory compared', Jobs::mayKillEngine(104));
-	check('kill: missing process, pid 0 and 1 refused', !Jobs::mayKillEngine(105) && !Jobs::mayKillEngine(0) && !Jobs::mayKillEngine(1));
+	check('kill: engine of the job allowed', Jobs::mayKillEngine(101, $key));
+	check('kill: engine run by another user refused', !Jobs::mayKillEngine(102, $key));
+	check('kill: identifier reused by another job refused', !Jobs::mayKillEngine(103, $key));
+	check('kill: without status, owner of the directory compared', Jobs::mayKillEngine(104, $key));
+	check('kill: missing process, pid 0 and 1 refused', !Jobs::mayKillEngine(105, $key) && !Jobs::mayKillEngine(0, $key) && !Jobs::mayKillEngine(1, $key) && !Jobs::mayKillEngine(101, ''));
 } finally {
 	Jobs::$procRoot = null;
 	exec('rm -rf ' . escapeshellarg($proc));

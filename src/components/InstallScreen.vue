@@ -35,7 +35,7 @@ async function recheck() {
   busy.value = 'engine'; error.value = ''; message.value = ''
   try {
     if (apiMode) {
-      // the wkhtmltopdf path is read from the server configuration only: nothing to send
+      // the engine path is read from the server configuration only: nothing to send
       const { exposure: checked, ...data } = await api.post('EngineCheck', {}).then((r) => r.data)
       applyStatus(checked ? { engine: data, exposure: checked } : { engine: data })
       await refresh()
@@ -64,6 +64,10 @@ const sandboxText = computed(() => {
   return t('{program}: rendering works, network isolation not verified', { program })
 })
 const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt” build, on the web server. Install the wkhtmltox 0.12.6.1 package that matches your system, published at https://github.com/wkhtmltopdf/packaging/releases (for example {command}), then click “Check again”. The wkhtmltopdf package shipped by Debian and Ubuntu does not have the patched Qt and is not suitable. If the program is installed elsewhere than /usr/bin or /usr/local/bin, give its path in conf/labelstudio.conf of the plugin (wkhtmltopdf_path).')
+const chromiumHelp = t('pdf_engine = chromium needs a recent Chromium or Google Chrome on the web server. Install it (for example {command} on Debian), then click “Check again”. The Chromium of Ubuntu is a snap package and is not suitable: install the .deb package of Google Chrome.')
+const help = computed(() => (engine.value.name === 'chromium'
+  ? { text: chromiumHelp, command: 'apt install chromium' }
+  : { text: wkHelp, command: 'apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb' }))
 </script>
 
 <template>
@@ -113,7 +117,7 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
             <dt v-if="engine.reason">{{ t('Reason') }}</dt><dd v-if="engine.reason">{{ engine.reason }}</dd>
             <template v-if="sandbox"><dt>{{ t('Sandbox') }}</dt><dd :class="sandbox.networkIsolated === true ? 'ok' : 'ko'">{{ sandboxText }}</dd></template>
           </dl>
-          <p v-if="engine.state !== 'ok'" class="msg"><TextSlots :text="wkHelp"><template #command><code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code></template></TextSlots></p>
+          <p v-if="engine.state !== 'ok'" class="msg"><TextSlots :text="help.text"><template #command><code>{{ help.command }}</code></template></TextSlots></p>
           <template v-if="exposure">
             <h2>{{ t('Direct access to the files') }}</h2>
             <dl class="kv">

@@ -23,6 +23,29 @@ describe('demonstration adapter', () => {
     app.unmount()
   })
 
+  it('gives the installation help of the engine chosen on the server', async () => {
+    const { createApp } = await import('vue')
+    const { DEMO_STATUS } = await import('../src/data/demo.js')
+    const { default: InstallScreen } = await import('../src/components/InstallScreen.vue')
+    const engine = { ...DEMO_STATUS.engine }
+    const help = () => {
+      const el = document.createElement('div')
+      const app = createApp(InstallScreen)
+      app.mount(el)
+      const text = el.querySelector('.msg code').textContent
+      app.unmount()
+      return text
+    }
+    try {
+      Object.assign(DEMO_STATUS.engine, { state: 'missing' })
+      expect(help()).toContain('wkhtmltox')
+      Object.assign(DEMO_STATUS.engine, { name: 'chromium' })
+      expect(help()).toBe('apt install chromium')
+    } finally {
+      Object.assign(DEMO_STATUS.engine, engine)
+    }
+  })
+
   it('leaves the plugin build without fields, examples or vocabulary of the demo', async () => {
     const plugin = await import('../src/data/demo.greffon.js')
     const examples = await import('../src/data/examples.greffon.js')

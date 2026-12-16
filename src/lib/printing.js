@@ -1,4 +1,4 @@
-// With the plugin, wkhtmltopdf makes the PDF on the server (Jobs, Job, JobFile). The browser prints in the demo,
+// With the plugin, the server makes the PDF (Jobs, Job, JobFile). The browser prints in the demo,
 // and single sheets when singlePageEngine = browser. Both paths render with render.js
 import { api, apiMode, boot } from './api'
 import { lsp, defaultFontBase, fontFacesFor, loadPrintScripts, printFileUrl, browserTooOld } from './engine'

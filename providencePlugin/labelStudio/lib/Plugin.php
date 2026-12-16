@@ -106,6 +106,13 @@ final class Plugin
 		return ($value === null || $value === false || $value === '') ? null : $value;
 	}
 
+	/** True when the option is set to 0. */
+	public static function confOff(string $key): bool
+	{
+		$value = self::conf($key);
+		return is_scalar($value) && trim((string)$value) === '0';
+	}
+
 	public static function confFile(): string
 	{
 		return self::$confFileOverride ?? self::path('conf/labelstudio.conf');

@@ -12,20 +12,31 @@ enabled = 1
 # scope_global_badge = National
 # scope_global_hint = All regions
 
-# 3. Path of wkhtmltopdf, if not /usr/local/bin/wkhtmltopdf (wkhtmltox 0.12.6.1 "with patched qt" package).
+# 3. PDF engine: wkhtmltopdf (default) or chromium. Text may be laid out slightly differently: check your templates.
+# pdf_engine = chromium
+#
+#    Path of the program, if not /usr/local/bin/wkhtmltopdf (wkhtmltox 0.12.6.1 "with patched qt" package),
+#    /usr/bin/chromium or /usr/bin/google-chrome-stable.
 #    The program and its directory must be owned by root and not writable by others. Accepted directories:
-#    /usr/bin, /usr/local/bin, /bin, /usr/sbin, /usr/local/sbin, /opt/wkhtmltox/bin, /usr/local/wkhtmltox/bin.
-#    If the web server user owns or can write this file or conf/, options 3 and 4 are refused and nothing is printed.
+#    /usr/bin, /usr/local/bin, /bin, /usr/sbin, /usr/local/sbin, /opt/wkhtmltox/bin, /usr/local/wkhtmltox/bin,
+#    /opt/google/chrome.
+#    If the web server user owns or can write this file or conf/, the paths, chromium_sandbox and sandbox_command
+#    are refused and nothing is printed.
 # wkhtmltopdf_path = /usr/local/bin/wkhtmltopdf
+# chromium_path = /usr/bin/chromium
+#
+#    Chromium keeps its own sandbox. 0 turns it off, for a container that forbids user namespaces:
+# chromium_sandbox = 0
 
 # 4. Sandbox of the rendering process (off by default): bwrap or unshare, then its arguments.
 #    Replace /var/www/providence/app/tmp by the temporary directory of Providence, then use "Check again"
 #    on the installation screen. See SECURITY.md, "Hosting hardening".
 # sandbox_command = [/usr/bin/bwrap, --unshare-all, --die-with-parent, --new-session, --ro-bind, /, /, --dev, /dev, --proc, /proc, --tmpfs, /tmp, --bind, /var/www/providence/app/tmp/labelstudio, /var/www/providence/app/tmp/labelstudio]
+#    wkhtmltopdf only (Chromium keeps its own sandbox with bwrap, not with this one):
 # sandbox_command = [/usr/bin/unshare, --net, --map-root-user]
 
 # 5. Memory and processor time limits of the rendering process (1, default; 0: off).
-#    Memory: 4 x jobMemoryLimit, at least 4 GB. Processor time: 2 x pdfTimeoutSeconds + 30 s.
+#    Memory: 4 x jobMemoryLimit, at least 4 GB, for each process of Chromium. Processor time: 2 x pdfTimeoutSeconds + 30 s.
 # engine_limits = 1
 
 # 6. Quotas per user. Beyond them, requests are refused (HTTP 429).

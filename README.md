@@ -17,13 +17,13 @@ labelStudio is a label designer and printing plugin for CollectiveAccess Provide
 - share templates with a user group or with everyone;
 - use a tablet mode that only prints.
 
-The PDFs are produced on the server by wkhtmltopdf, so what you see in the editor is what gets printed. The plugin does not change any core or theme file of Providence. It only adds its own `labelstudio_` tables.
+The PDFs are produced on the server by wkhtmltopdf or Chromium, so what you see in the editor is what gets printed. The plugin does not change any core or theme file of Providence. It only adds its own `labelstudio_` tables.
 
 ### Requirements
 
 - CollectiveAccess Providence 2.x;
 - PHP 8.1, 8.2, 8.3 or 8.4, with `proc_open` allowed (not listed in `disable_functions`);
-- **wkhtmltopdf 0.12.6.1 "with patched qt"** on the web server. Use the wkhtmltox package for your system from [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). It installs `/usr/local/bin/wkhtmltopdf`, the default path of the plugin: nothing to configure (it is taken before the value shipped in external_applications.conf of Providence, and before a `/usr/bin/wkhtmltopdf` of another package). The `wkhtmltopdf` package shipped by Debian and Ubuntu lacks the patched Qt and will not work. Without a usable wkhtmltopdf, the plugin installs but stays locked: no print buttons are shown.
+- **wkhtmltopdf 0.12.6.1 "with patched qt"** on the web server. Use the wkhtmltox package for your system from [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). It installs `/usr/local/bin/wkhtmltopdf`, the default path of the plugin: nothing to configure (it is taken before the value shipped in external_applications.conf of Providence, and before a `/usr/bin/wkhtmltopdf` of another package). The `wkhtmltopdf` package shipped by Debian and Ubuntu lacks the patched Qt and will not work. Chromium or Google Chrome can be used instead: set `pdf_engine = chromium` in `conf/labelstudio.conf`. Without a usable engine, the plugin installs but stays locked: no print buttons are shown.
 
 The built interface is committed in this repository (`providencePlugin/labelStudio/ui/dist`), so the Providence server needs no Node.js and nothing has to be built to install the plugin.
 
@@ -41,7 +41,7 @@ To remove the plugin, delete `app/plugins/labelStudio`. Providence keeps working
 
 ### Configuration and rights
 
-No configuration file is required. The optional `conf/labelstudio.conf` file can rename the two shared-template spaces (by default "Mon groupe" and "Toute la base"). Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If wkhtmltopdf is not in a usual location (`/usr/bin`, `/usr/local/bin`…), set its path in `conf/labelstudio.conf` (`wkhtmltopdf_path`): for security, it cannot be set from the interface.
+No configuration file is required. The optional `conf/labelstudio.conf` file can rename the two shared-template spaces (by default "Mon groupe" and "Toute la base"). Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If the PDF engine is not in a usual location (`/usr/bin`, `/usr/local/bin`…), set its path in `conf/labelstudio.conf` (`wkhtmltopdf_path` or `chromium_path`): for security, it cannot be set from the interface.
 
 Any logged-in user can print. Everything else is granted through Providence roles (role editor, "Plugin actions"):
 
@@ -87,13 +87,13 @@ labelStudio est un plugin de conception et d'impression d'étiquettes pour Colle
 - de partager des modèles avec un groupe d'utilisateurs ou avec tous ;
 - d'utiliser un mode tablette, limité à l'impression.
 
-Les PDF sont produits sur le serveur par wkhtmltopdf : ce qui s'affiche dans l'éditeur est ce qui s'imprime. Le plugin ne modifie aucun fichier du cœur ni du thème de Providence. Il ajoute seulement ses propres tables `labelstudio_`.
+Les PDF sont produits sur le serveur par wkhtmltopdf ou Chromium : ce qui s'affiche dans l'éditeur est ce qui s'imprime. Le plugin ne modifie aucun fichier du cœur ni du thème de Providence. Il ajoute seulement ses propres tables `labelstudio_`.
 
 ### Prérequis
 
 - CollectiveAccess Providence 2.x ;
 - PHP 8.1, 8.2, 8.3 ou 8.4, avec la fonction `proc_open` autorisée (absente de `disable_functions`) ;
-- **wkhtmltopdf 0.12.6.1 « with patched qt »** sur le serveur web. Installez le paquet wkhtmltox de votre système, publié sur [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). Il installe `/usr/local/bin/wkhtmltopdf`, l'emplacement par défaut du plugin : rien à configurer (il passe avant la valeur livrée dans external_applications.conf de Providence et avant un `/usr/bin/wkhtmltopdf` d'un autre paquet). Le paquet `wkhtmltopdf` de Debian et d'Ubuntu n'a pas le Qt patché et ne convient pas. Sans wkhtmltopdf utilisable, le plugin s'installe mais reste bloqué : aucun bouton d'impression n'apparaît.
+- **wkhtmltopdf 0.12.6.1 « with patched qt »** sur le serveur web. Installez le paquet wkhtmltox de votre système, publié sur [https://github.com/wkhtmltopdf/packaging/releases](https://github.com/wkhtmltopdf/packaging/releases). Il installe `/usr/local/bin/wkhtmltopdf`, l'emplacement par défaut du plugin : rien à configurer (il passe avant la valeur livrée dans external_applications.conf de Providence et avant un `/usr/bin/wkhtmltopdf` d'un autre paquet). Le paquet `wkhtmltopdf` de Debian et d'Ubuntu n'a pas le Qt patché et ne convient pas. Chromium ou Google Chrome peut le remplacer : `pdf_engine = chromium` dans `conf/labelstudio.conf`. Sans moteur utilisable, le plugin s'installe mais reste bloqué : aucun bouton d'impression n'apparaît.
 
 L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelStudio/ui/dist`) : le serveur de Providence n'a pas besoin de Node.js, et l'installation ne demande aucune construction.
 
@@ -111,7 +111,7 @@ Pour retirer le plugin, supprimer `app/plugins/labelStudio`. Providence continue
 
 ### Configuration et droits
 
-Aucun fichier de configuration n'est nécessaire. Le fichier facultatif `conf/labelstudio.conf` permet de renommer les deux espaces de modèles partagés (par défaut « Mon groupe » et « Toute la base »). Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si wkhtmltopdf n'est pas à un emplacement habituel (`/usr/bin`, `/usr/local/bin`…), son chemin s'indique dans `conf/labelstudio.conf` (`wkhtmltopdf_path`) : par sécurité, il ne se règle pas depuis l'interface.
+Aucun fichier de configuration n'est nécessaire. Le fichier facultatif `conf/labelstudio.conf` permet de renommer les deux espaces de modèles partagés (par défaut « Mon groupe » et « Toute la base »). Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si le moteur PDF n'est pas à un emplacement habituel (`/usr/bin`, `/usr/local/bin`…), son chemin s'indique dans `conf/labelstudio.conf` (`wkhtmltopdf_path` ou `chromium_path`) : par sécurité, il ne se règle pas depuis l'interface.
 
 Tout utilisateur connecté peut imprimer. Le reste s'accorde par les rôles de Providence (éditeur de rôles, rubrique « Plugin actions ») :
 

@@ -99,6 +99,6 @@
   }
 
   bind('labelstudio-migrate', function () { post('Migrate', { target: B.target }, reload); });
-  // The wkhtmltopdf path is never sent: it comes from the configuration files only.
+  // The path of the PDF engine is never sent: it comes from the configuration files only.
   bind('labelstudio-recheck', function () { post('EngineCheck', {}, reload); });
 }());

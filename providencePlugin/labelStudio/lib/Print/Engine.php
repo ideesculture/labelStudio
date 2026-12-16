@@ -12,14 +12,13 @@ use LabelStudio\I18n;
 use LabelStudio\Plugin;
 
 /**
- * Lookup and verification of wkhtmltopdf.
+ * Lookup and verification of the PDF engine: wkhtmltopdf, or Chromium with pdf_engine = chromium.
  * The check result is cached by program fingerprint for CHECK_TTL; other requests only do a lookup and a stat().
  */
 final class Engine
 {
-	public const MIN_VERSION = '0.12.6';
 	public const CHECK_TTL = 86400;
-	public const SELFTEST_TIMEOUT = 10;
+	public const SELFTEST_TIMEOUT = 20;
 	private const CACHE_KEY = 'engine';
 	private const CACHE_NS = 'labelstudio';
 
@@ -27,7 +26,7 @@ final class Engine
 	private static ?array $state = null;
 
 	/** Accepted directories, compared after realpath (/bin and /usr/sbin are often links to /usr/bin). */
-	public const SYSTEM_DIRS = ['/usr/bin', '/usr/local/bin', '/bin', '/usr/sbin', '/usr/local/sbin', '/opt/wkhtmltox/bin', '/usr/local/wkhtmltox/bin'];
+	public const SYSTEM_DIRS = ['/usr/bin', '/usr/local/bin', '/bin', '/usr/sbin', '/usr/local/sbin', '/opt/wkhtmltox/bin', '/usr/local/wkhtmltox/bin', '/opt/google/chrome'];
 
 	/** Where the wkhtmltox "with patched qt" packages install the program. */
 	public const DEFAULT_PATH = '/usr/local/bin/wkhtmltopdf';
@@ -47,7 +46,14 @@ final class Engine
 	/** Seconds between two engine.missing entries for the same path and reason. */
 	public const MISSING_LOG_TTL = 3600;
 
-	private const ENGINE_NAME = '/^wkhtmltopdf(-[A-Za-z0-9._]{1,40})?$/';
+	/** Accepted program names. */
+	private const NAME_PATTERNS = [
+		'wkhtmltopdf' => '/^wkhtmltopdf(-[A-Za-z0-9._]{1,40})?$/',
+		'chromium' => '/^(chromium(-browser)?|google-chrome(-stable)?)$/',
+	];
+
+	/** Names looked for in SYSTEM_DIRS. */
+	private const DETECTED = ['wkhtmltopdf' => ['wkhtmltopdf'], 'chromium' => ['chromium', 'google-chrome-stable']];
 
 	/** Programs accepted as the first item of sandbox_command. */
 	public const SANDBOX_PROGRAMS = ['bwrap', 'unshare'];
@@ -57,6 +63,16 @@ final class Engine
 
 	/** Entries already logged by this request. @var array<string, bool> */
 	private static array $refusalsLogged = [];
+
+	public static function isChromium(): bool
+	{
+		return Plugin::conf('pdf_engine') === 'chromium';
+	}
+
+	public static function name(): string
+	{
+		return self::isChromium() ? 'chromium' : 'wkhtmltopdf';
+	}
 
 	/** @return list<string> resolved directories */
 	private static function systemDirs(): array
@@ -78,7 +94,7 @@ final class Engine
 	public static function refusal(string $path, string $kind = 'engine'): ?string
 	{
 		$nameOk = static fn (string $p): bool => $kind === 'engine'
-			? (bool)preg_match(self::ENGINE_NAME, basename($p))
+			? (bool)preg_match(self::NAME_PATTERNS[self::name()], basename($p))
 			: in_array(basename($p), self::SANDBOX_PROGRAMS, true);
 		if ($path === '' || $path[0] !== '/' || strlen($path) > 500 || preg_match('/[\x00-\x1F\x7F]/', $path)) {
 			return 'not an absolute path';
@@ -267,7 +283,8 @@ final class Engine
 	}
 
 	/**
-	 * Order: wkhtmltopdf_path, wkhtmltopdf_app, DEFAULT_PATH, SYSTEM_DIRS. Never the settings table nor PATH.
+	 * wkhtmltopdf: wkhtmltopdf_path, wkhtmltopdf_app, DEFAULT_PATH, SYSTEM_DIRS. Chromium: chromium_path, SYSTEM_DIRS.
+	 * Never the settings table nor PATH, never the other engine.
 	 * An invalid configured path is an error, not a reason to try the next source.
 	 * @return array{path: ?string, source: ?string, state: ?string, reason: ?string}
 	 */
@@ -286,7 +303,15 @@ final class Engine
 	/** @return array{path: ?string, source: ?string, state: ?string, reason: ?string} */
 	private static function locateProgram(): array
 	{
-		$conf = Plugin::conf('wkhtmltopdf_path');
+		if (!in_array(Plugin::conf('pdf_engine') ?? 'wkhtmltopdf', ['wkhtmltopdf', 'chromium'], true)) {
+			return ['path' => null, 'source' => 'conf', 'state' => 'misconfigured', 'reason' => I18n::t('engine.reason.engine_unknown')];
+		}
+		if (self::isChromium() && Plugin::confOff('chromium_sandbox') && ($why = self::confRefusal()) !== null) {
+			return ['path' => null, 'source' => 'conf', 'state' => 'misconfigured',
+				'reason' => I18n::t('engine.reason.conf_invalid', ['option' => 'chromium_sandbox', 'detail' => $why])];
+		}
+		$option = self::name() . '_path';
+		$conf = Plugin::conf($option);
 		if ($conf !== null) {
 			$path = is_string($conf) ? trim($conf) : '';
 			$why = self::confRefusal() ?? (is_string($conf) ? self::refusal($path) : 'not a single path');
@@ -296,7 +321,10 @@ final class Engine
 			$why ??= 'missing or not a regular file';
 			self::logRefusal($path, 'conf', $why);
 			return ['path' => $path !== '' ? $path : null, 'source' => 'conf', 'state' => 'misconfigured',
-				'reason' => I18n::t('engine.reason.conf_invalid', ['detail' => $why])];
+				'reason' => I18n::t('engine.reason.conf_invalid', ['option' => $option, 'detail' => $why])];
+		}
+		if (self::isChromium()) {
+			return self::detect();
 		}
 		$providence = self::providencePath();
 		if (is_string($providence) && trim($providence) !== '' && defined('__CA_CONF_DIR__')
@@ -326,19 +354,26 @@ final class Engine
 			}
 			self::logRefusal($default, 'default', $why ?? 'missing or not a regular file');
 		}
+		return self::detect($default);
+	}
+
+	/** @return array{path: ?string, source: ?string, state: ?string, reason: ?string} */
+	private static function detect(?string $skip = null): array
+	{
 		foreach (self::$systemDirsOverride ?? self::SYSTEM_DIRS as $dir) {
-			$candidate = rtrim($dir, '/') . '/wkhtmltopdf';
-			if ($candidate === $default || !file_exists($candidate)) {
-				continue;
+			foreach (self::DETECTED[self::name()] as $program) {
+				$candidate = rtrim($dir, '/') . '/' . $program;
+				if ($candidate === $skip || !file_exists($candidate)) {
+					continue;
+				}
+				$why = self::refusal($candidate);
+				if ($why === null && ($real = self::resolved($candidate)) !== null) {
+					return ['path' => $real, 'source' => 'path', 'state' => null, 'reason' => null];
+				}
+				self::logRefusal($candidate, 'path', $why ?? 'missing or not a regular file');
 			}
-			$why = self::refusal($candidate);
-			if ($why === null && ($real = self::resolved($candidate)) !== null) {
-				return ['path' => $real, 'source' => 'path', 'state' => null, 'reason' => null];
-			}
-			$why ??= 'missing or not a regular file';
-			self::logRefusal($candidate, 'path', $why);
 		}
-		return ['path' => null, 'source' => null, 'state' => 'missing', 'reason' => I18n::t('engine.reason.missing')];
+		return ['path' => null, 'source' => null, 'state' => 'missing', 'reason' => I18n::t('engine.reason.missing_' . self::name())];
 	}
 
 	/**
@@ -393,7 +428,7 @@ final class Engine
 		if ($cat === null || !function_exists('proc_open')) {
 			return null;
 		}
-		$r = Wkhtmltopdf::run(array_merge($sandbox, [$cat, '/proc/net/dev']), sys_get_temp_dir(), 5);
+		$r = Renderer::run(array_merge($sandbox, [$cat, '/proc/net/dev']), sys_get_temp_dir(), 5);
 		return $r['exitCode'] === 0 ? self::parseNetDev($r['stdout']) : null;
 	}
 
@@ -414,7 +449,8 @@ final class Engine
 
 	private static function fingerprint(?string $path): string
 	{
-		$conf = json_encode([Plugin::conf('wkhtmltopdf_path'), Plugin::conf('sandbox_command'), Plugin::conf('engine_limits')]);
+		$conf = json_encode(array_map([Plugin::class, 'conf'],
+			['pdf_engine', 'wkhtmltopdf_path', 'chromium_path', 'chromium_sandbox', 'sandbox_command', 'engine_limits']));
 		if ($path === null) {
 			return 'none|' . $conf;
 		}
@@ -496,7 +532,7 @@ final class Engine
 			if ($job !== null) {
 				$data['job'] = $job;
 			}
-			EventLog::err('engine.missing', 'wkhtmltopdf missing or refused when a PDF job was ' . ($stage === 'render' ? 'about to be rendered' : 'created') . ': ' . $why, $data);
+			EventLog::err('engine.missing', self::name() . ' missing or refused when a PDF job was ' . ($stage === 'render' ? 'about to be rendered' : 'created') . ': ' . $why, $data);
 		}
 		return $why;
 	}
@@ -555,51 +591,49 @@ final class Engine
 		if (!function_exists('proc_open')) {
 			return self::result('failing', $path, $source, null, null, I18n::t('engine.reason.proc_open'));
 		}
-		$v = Wkhtmltopdf::version($path);
-		if ($v['version'] === null) {
-			return self::result('unsupported', $path, $source, null, null, I18n::t('engine.reason.version_unreadable'));
-		}
-		if (version_compare($v['version'], self::MIN_VERSION, '<')) {
-			return self::result('unsupported', $path, $source, $v['version'], $v['patchedQt'], I18n::t('engine.reason.version_old', ['version' => $v['version']]));
-		}
-		if (!$v['patchedQt']) {
-			return self::result('unsupported', $path, $source, $v['version'], false, I18n::t('engine.reason.unpatched', ['version' => $v['version']]));
-		}
 		if (is_file(Plugin::path('fonts/fonts.json')) && !is_readable(Plugin::path('fonts/ttf'))) {
-			return self::result('failing', $path, $source, $v['version'], true, I18n::t('engine.reason.fonts'));
+			return self::result('failing', $path, $source, null, null, I18n::t('engine.reason.fonts'));
 		}
 		$tmp = Plugin::tempDir();
-		if (!is_dir($tmp) || !is_writable($tmp)) {
-			return self::result('failing', $path, $source, $v['version'], true, I18n::t('engine.reason.tempdir'));
-		}
 		$dir = $tmp . '/jobs/selftest-' . bin2hex(random_bytes(6));
-		if (!@mkdir($dir, 0700, true)) {
-			return self::result('failing', $path, $source, $v['version'], true, I18n::t('engine.reason.tempdir'));
+		if (!is_dir($tmp) || !is_writable($tmp) || !@mkdir($dir, 0700, true)) {
+			return self::result('failing', $path, $source, null, null, I18n::t('engine.reason.tempdir'));
 		}
 		try {
+			$v = Renderer::version($path, $dir);
+			if ($v['version'] === null) {
+				return self::result('unsupported', $path, $source, null, null, I18n::t('engine.reason.version_unreadable'));
+			}
+			$min = self::isChromium() ? Chromium::MIN_VERSION : Wkhtmltopdf::MIN_VERSION;
+			if (version_compare($v['version'], $min, '<')) {
+				return self::result('unsupported', $path, $source, $v['version'], $v['patchedQt'], I18n::t('engine.reason.version_old', ['version' => $v['version'], 'min' => $min]));
+			}
+			if ($v['patchedQt'] === false) {
+				return self::result('unsupported', $path, $source, $v['version'], false, I18n::t('engine.reason.unpatched', ['version' => $v['version']]));
+			}
 			file_put_contents($dir . '/document.html', Document::html(Document::selftestDocument(), 'labelstudio'));
 			// same limits and sandbox as a real job
-			$r = Wkhtmltopdf::render($path, $dir, 30, 20, 'labelstudio', self::SELFTEST_TIMEOUT);
+			$r = Renderer::render($path, $dir, 30, 20, 'labelstudio', self::SELFTEST_TIMEOUT);
 			if (!$r['ok'] || $r['pages'] !== 1 || $r['labels'] !== 1) {
 				$detail = trim(($r['errorCode'] ?? 'ENGINE_FAILED') . ' ' . ($r['message'] ?? ''));
-				$res = self::result('failing', $path, $source, $v['version'], true, I18n::t('engine.reason.selftest', ['detail' => $detail]));
+				$res = self::result('failing', $path, $source, $v['version'], $v['patchedQt'], I18n::t('engine.reason.selftest', ['detail' => $detail]));
 				$res['_stderrTail'] = $r['stderrTail'];
 				return $res;
 			}
 		} finally {
 			self::removeDir($dir);
 		}
-		$res = self::result('ok', $path, $source, $v['version'], true, null);
+		$res = self::result('ok', $path, $source, $v['version'], $v['patchedQt'], null);
 		$sandbox = self::sandbox()['command'];
 		if ($sandbox) {
 			$isolated = self::networkIsolated($sandbox);
 			if ($isolated === false) {
-				$res = self::result('misconfigured', $path, $source, $v['version'], true, I18n::t('engine.reason.sandbox_network'));
+				$res = self::result('misconfigured', $path, $source, $v['version'], $v['patchedQt'], I18n::t('engine.reason.sandbox_network'));
 			}
 			$res['sandbox'] = ['program' => basename($sandbox[0]), 'networkIsolated' => $isolated];
 			if ($isolated !== true) {
 				EventLog::err('engine.sandbox_network', $isolated === false
-					? 'The sandbox of wkhtmltopdf does not cut the network'
+					? 'The sandbox does not cut the network'
 					: 'The network isolation of the sandbox could not be checked', ['program' => $sandbox[0]]);
 			}
 		}
@@ -611,6 +645,7 @@ final class Engine
 	{
 		return [
 			'state' => $state,
+			'name' => self::name(),
 			'version' => $version,
 			'patchedQt' => $patched,
 			'path' => $path,
@@ -639,11 +674,11 @@ final class Engine
 				if ($tail) {
 					$data['stderr'] = $tail;
 				}
-				EventLog::err('engine.unavailable', 'wkhtmltopdf unusable (' . $result['state'] . ')', $data);
+				EventLog::err('engine.unavailable', $result['name'] . ' unusable (' . $result['state'] . ')', $data);
 				$lastErrLog = $now;
 			}
 		} elseif ($prevState !== 'ok' || $logOk) {
-			EventLog::sys('engine.ok', 'wkhtmltopdf ' . $result['version'] . ' verified', [
+			EventLog::sys('engine.ok', $result['name'] . ' ' . $result['version'] . ' verified', [
 				'path' => $result['path'], 'source' => $result['source'], 'version' => $result['version'],
 			]);
 		}
