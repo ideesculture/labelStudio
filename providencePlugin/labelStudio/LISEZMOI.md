@@ -54,9 +54,32 @@ Les deux moteurs peuvent placer le texte un peu différemment. Imprimer une plan
 
 - **Moteur PDF « Mal configuré »** : l'écran d'installation donne la raison. Le programme doit appartenir à root.
 - **Raison « writable by the web server user »** : `chown root:root conf conf/labelstudio.conf`, puis **Vérifier de nouveau**.
-- **Chromium échoue à l'essai dans un conteneur** : autoriser les espaces de noms utilisateur ou, à défaut, poser `chromium_sandbox = 0`.
+- **« Le moteur PDF a échoué (code 1) », avec « No usable sandbox! » dans le journal** : voir ci-dessous.
 - **Journal** : `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`.
 - **PDF bloqués en file** : lancer `bin/process-jobs.php` sous l'utilisateur du serveur web, par cron au besoin.
+
+### Chromium : « No usable sandbox! »
+
+Le bac à sable de Chromium a besoin d'espaces de noms, que le serveur interdit. Causes connues : `RestrictNamespaces=true` dans le service php-fpm du dépôt Sury (packages.sury.org), un conteneur, ou AppArmor sous Ubuntu 24.04.
+
+Pour php-fpm, créer `/etc/systemd/system/php8.2-fpm.service.d/chromium-labelstudio.conf`, en adaptant la version de PHP :
+
+```
+[Service]
+RestrictNamespaces=user pid net
+```
+
+Puis `systemctl daemon-reload && systemctl restart php8.2-fpm`, et **Vérifier de nouveau**.
+
+À défaut, `chromium_sandbox = 0` retire cette protection. Installer le paquet `chromium-sandbox` ne suffit pas : il a besoin des mêmes espaces de noms.
+
+Un essai en ligne de commande peut réussir alors que php-fpm échoue. Pour reproduire ses restrictions, depuis le répertoire du plugin dans un clone du dépôt (ces fichiers ne sont pas dans le zip) :
+
+```
+sudo systemd-run --wait --pipe -q -p User=www-data -p RestrictNamespaces=yes -p ProtectSystem=full \
+  -p "RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX" -p WorkingDirectory=$PWD \
+  php8.2 bin/render-fixture.php tests/fixtures/modele-essai.json tests/fixtures/records.json /tmp/essai.pdf /usr/bin/chromium
+```
 
 ## Mise à jour
 

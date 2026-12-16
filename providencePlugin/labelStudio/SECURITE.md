@@ -58,7 +58,7 @@ sandbox_command = [/usr/bin/bwrap, --unshare-all, --die-with-parent, --new-sessi
 sandbox_command = [/usr/bin/unshare, --net, --map-root-user]
 ```
 
-Les deux demandent des espaces de noms utilisateur non privilégiés, qu'Ubuntu 24.04 restreint par AppArmor.
+Les deux demandent des espaces de noms utilisateur non privilégiés, qu'Ubuntu 24.04 restreint par AppArmor. Le php-fpm du dépôt Sury les interdit aussi (`RestrictNamespaces=true`) : la surcharge du [LISEZMOI](LISEZMOI.md#dépannage) suffit à Chromium seul, pas à `bwrap`, qui en crée d'autres.
 
 ## Protections du plugin
 

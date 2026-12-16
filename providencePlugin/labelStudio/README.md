@@ -54,9 +54,32 @@ The two engines may lay text out slightly differently. Print a test sheet after 
 
 - **PDF engine "Misconfigured"**: the installation screen gives the reason. The program must belong to root.
 - **Reason "writable by the web server user"**: `chown root:root conf conf/labelstudio.conf`, then **Check again**.
-- **Chromium fails its self-test in a container**: allow user namespaces or, failing that, set `chromium_sandbox = 0`.
+- **"The PDF engine failed (exit code 1)", with "No usable sandbox!" in the event log**: see below.
 - **Event log**: `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`.
 - **PDFs stuck in the queue**: run `bin/process-jobs.php` as the web server user, by cron if needed.
+
+### Chromium: "No usable sandbox!"
+
+The Chromium sandbox needs namespaces, which the server forbids. Known causes: `RestrictNamespaces=true` in the php-fpm service of the Sury repository (packages.sury.org), a container, or AppArmor on Ubuntu 24.04.
+
+For php-fpm, create `/etc/systemd/system/php8.2-fpm.service.d/chromium-labelstudio.conf`, with your PHP version:
+
+```
+[Service]
+RestrictNamespaces=user pid net
+```
+
+Then `systemctl daemon-reload && systemctl restart php8.2-fpm`, and **Check again**.
+
+Failing that, `chromium_sandbox = 0` removes this protection. Installing the `chromium-sandbox` package is not enough: it needs the same namespaces.
+
+A command line test may succeed while php-fpm fails. To reproduce its restrictions, from the plugin directory of a clone of the repository (these files are not in the zip):
+
+```
+sudo systemd-run --wait --pipe -q -p User=www-data -p RestrictNamespaces=yes -p ProtectSystem=full \
+  -p "RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX" -p WorkingDirectory=$PWD \
+  php8.2 bin/render-fixture.php tests/fixtures/modele-essai.json tests/fixtures/records.json /tmp/essai.pdf /usr/bin/chromium
+```
 
 ## Update
 

@@ -58,7 +58,7 @@ sandbox_command = [/usr/bin/bwrap, --unshare-all, --die-with-parent, --new-sessi
 sandbox_command = [/usr/bin/unshare, --net, --map-root-user]
 ```
 
-Both need unprivileged user namespaces, which Ubuntu 24.04 restricts through AppArmor.
+Both need unprivileged user namespaces, which Ubuntu 24.04 restricts through AppArmor. The php-fpm of the Sury repository forbids them too (`RestrictNamespaces=true`): the override in the [README](README.md#troubleshooting) is enough for Chromium alone, not for `bwrap`, which creates others.
 
 ## Protections in the plugin
 
