@@ -26,7 +26,6 @@ final class Settings
 			'jobMemoryLimit' => '1024M',
 			'pdfRetentionHours' => 24,
 			'selectionRetentionHours' => 24,
-			'assetsMode' => 'controller',
 			'dateFormat' => 'dd/MM/yyyy',
 			// false: free templates only read the table of the label template
 			'allowCrossTableTemplates' => false,
@@ -60,25 +59,12 @@ final class Settings
 		return (int)$m[1] * ($m[2] === 'G' ? 1024 : 1);
 	}
 
-	/** Saved by old versions. Ignored and only reported: the path must come from a configuration file. */
-	public const LEGACY_ENGINE_PATH = 'wkhtmltopdfPath';
-
 	/** @var array<string, mixed>|null */
 	private static ?array $cache = null;
-
-	private static string $legacyEnginePath = '';
 
 	public static function reset(): void
 	{
 		self::$cache = null;
-		self::$legacyEnginePath = '';
-	}
-
-	/** Never run, only shown on the installation screen. */
-	public static function legacyEnginePath(): ?string
-	{
-		self::all();
-		return self::$legacyEnginePath !== '' ? self::$legacyEnginePath : null;
 	}
 
 	/** @return array<string, mixed> */
@@ -95,11 +81,6 @@ final class Settings
 				if ($res) {
 					while ($res->nextRow()) {
 						$key = (string)$res->get('setting_key');
-						if ($key === self::LEGACY_ENGINE_PATH) {
-							$legacy = json_decode((string)$res->get('value'), true);
-							self::$legacyEnginePath = is_string($legacy) ? mb_substr(trim($legacy), 0, 500) : '';
-							continue;
-						}
 						if (!array_key_exists($key, $values)) {
 							continue;
 						}
@@ -141,9 +122,6 @@ final class Settings
 	{
 		$err = static fn (string $m): array => [['path' => '/' . $key, 'message' => $m]];
 		$defaults = self::defaults();
-		if ($key === self::LEGACY_ENGINE_PATH) {
-			return $err(I18n::t('settings.engine_path_conf'));
-		}
 		if (!array_key_exists($key, $defaults)) {
 			return $err(I18n::t('settings.unknown'));
 		}
@@ -169,8 +147,6 @@ final class Settings
 				return in_array($value, ['iframe', 'tab'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'iframe', 'b' => 'tab']));
 			case 'singlePageEngine':
 				return in_array($value, ['server', 'browser'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'server', 'b' => 'browser']));
-			case 'assetsMode':
-				return in_array($value, ['controller', 'direct'], true) ? [] : $err(I18n::t('settings.either', ['a' => 'controller', 'b' => 'direct']));
 			case 'jobMemoryLimit':
 				$mb = self::memoryMegabytes($value);
 				return ($mb !== null && $mb >= self::MEMORY_MIN_MB && $mb <= self::MEMORY_MAX_MB) ? [] : $err(I18n::t('settings.memory_limit'));
@@ -181,19 +157,6 @@ final class Settings
 					? [] : $err(I18n::t('settings.date_format'));
 		}
 		return [];
-	}
-
-	/** True when a row was removed. */
-	public static function forgetLegacyEnginePath(int $userId): bool
-	{
-		$legacy = self::legacyEnginePath();
-		if ($legacy === null) {
-			return false;
-		}
-		Schema::db()->query('DELETE FROM labelstudio_settings WHERE setting_key = ?', [self::LEGACY_ENGINE_PATH]);
-		EventLog::sys('config.settings', 'Former wkhtmltopdfPath setting removed (never run)', ['path' => $legacy, 'removed_by' => $userId]);
-		self::reset();
-		return true;
 	}
 
 	/**

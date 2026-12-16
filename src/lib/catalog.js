@@ -55,7 +55,7 @@ export const paletteGroups = computed(() => {
   for (const f of [...catalog.fields].sort((a, b) => a.rank - b.rank)) {
     const g = f.group || t('Record')
     if (!by.has(g)) by.set(g, [])
-    by.get(g).push({ key: f.key, label: f.label, kind: 'text', def: f })
+    by.get(g).push({ key: f.key, label: f.label, kind: 'text' })
   }
   const groups = [...by.entries()].map(([label, fields], i) => ({ id: 'g' + i, label, icon: ICONS[i % ICONS.length], fields }))
   // common to the demo and the plugin

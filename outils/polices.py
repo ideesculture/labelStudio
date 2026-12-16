@@ -104,10 +104,8 @@ for fam in families:
     for i in fam['ids']:
         fonts[i] = fam['family']
 manifest = {
-    'description': 'Fonts shipped with labelStudio. fonts: one entry per family. aliases: font identifier of a template (style.font) to family id. A missing weight falls back to the closest one.',
+    'description': 'Fonts shipped with labelStudio. fonts: one entry per family. A missing weight falls back to the closest one.',
     'fonts': [{k: v for k, v in f.items() if k != 'ids'} for f in families],
-    'aliases': {i: f['id'] for f in families for i in f['ids']},
-    'weightFallback': 'graisse livrée la plus proche ; à égalité, la plus grasse au-dessus de 500, la plus maigre en dessous',
 }
 with open(os.path.join(OUT, 'fonts.json'), 'w', encoding='utf-8') as fh:
     json.dump(manifest, fh, ensure_ascii=False, indent=2)

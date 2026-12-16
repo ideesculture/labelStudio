@@ -205,7 +205,7 @@ final class LabelMakerImport
 	}
 
 	/** @return array{status: string, template: ?array<string, mixed>, warnings: list<string>, losses: list<string>, reason: ?string, region: ?string, sha1: string, name: string} */
-	public static function convert(string $file, bool $useCatalog = true): array
+	public static function convert(string $file): array
 	{
 		$raw = (string)file_get_contents($file);
 		$o = self::load($raw);
@@ -324,7 +324,7 @@ final class LabelMakerImport
 			}
 		}
 		$table = LabelMakerDefaults::rootTable($templates);
-		$index = $useCatalog ? self::catalogIndex($table) : [];
+		$index = self::catalogIndex($table);
 		$fields = [];
 		$elements = [];
 		$images = [];
@@ -454,7 +454,7 @@ final class LabelMakerImport
 				if (isset($index[$sig][1]['group']) && is_string($index[$sig][1]['group'])) {
 					$def['group'] = $index[$sig][1]['group'];
 				}
-			} elseif ($useCatalog) {
+			} else {
 				$warn[] = I18n::t('import.warn.not_in_catalog', ['id' => $bid]);
 			}
 			if (isset($fields[$key]) && FieldCatalog::signature($fields[$key]) !== $sig) {

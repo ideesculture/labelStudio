@@ -2,7 +2,7 @@
 // pages. Its addresses must be of the page origin, so that the CSRF token cannot leave for another one. The element is
 // protected from DOM clobbering, and refused when its id is duplicated
 
-export const BOOT_ELEMENT_ID = 'labelstudio-boot'
+const BOOT_ELEMENT_ID = 'labelstudio-boot'
 
 const SAME_ORIGIN_KEYS = ['apiBase', 'assetsBase', 'printBase', 'fontsBase', 'returnUrl', 'caUrlRoot']
 

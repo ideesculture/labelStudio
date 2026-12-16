@@ -164,12 +164,6 @@ final class Schema
 		];
 	}
 
-	/** @return array<string, mixed> */
-	public static function publicState(): array
-	{
-		return self::state();
-	}
-
 	/**
 	 * In the error state, also replays the SQL migrations already applied (CREATE TABLE IF NOT EXISTS).
 	 * @return array{applied: list<array<string, mixed>>, schema: array<string, mixed>}

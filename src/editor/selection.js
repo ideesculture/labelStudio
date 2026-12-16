@@ -9,10 +9,6 @@ export const selectedEls = computed(() =>
 /** null unless exactly one element is selected. */
 export const selectedEl = computed(() => (selectedEls.value.length === 1 ? selectedEls.value[0] : null))
 
-export function select(ids) {
-  state.ui.selected = [...ids]
-}
-
 export function toggleSelect(id) {
   const s = state.ui.selected
   state.ui.selected = s.includes(id) ? s.filter((x) => x !== id) : [...s, id]

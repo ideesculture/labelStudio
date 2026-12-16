@@ -67,7 +67,7 @@ function assetFileName(info) {
 // Demo: vite build --mode demo --base /labelstudio/, into dist/
 export default defineConfig(({ command, mode }) => ({
   base: command === 'serve' ? '/labelstudio-dev/' : './',
-  publicDir: command === 'build' && mode !== 'demo' ? false : 'public',
+  publicDir: false,
   plugins: [pluginBuildOnly(command, mode), vue(), engineFonts(mode)],
   // console.error and console.warn are kept: errors must stay visible in the console
   esbuild: command === 'build' && mode !== 'demo' ? { pure: ['console.log', 'console.debug', 'console.info'], drop: ['debugger'] } : {},
@@ -75,7 +75,6 @@ export default defineConfig(({ command, mode }) => ({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    allowedHosts: [],
     // HMR uses the same proxy. Vite joins hmr.path to base on both sides: setting a path would double it
     hmr: {
       protocol: 'wss',
@@ -89,7 +88,6 @@ export default defineConfig(({ command, mode }) => ({
     manifest: mode !== 'demo',
     // the sources are not published with the plugin
     sourcemap: false,
-    assetsDir: 'assets',
     assetsInlineLimit: (file) => (file.endsWith('.ttf') ? false : undefined),
     chunkSizeWarningLimit: 800,
     rollupOptions: {

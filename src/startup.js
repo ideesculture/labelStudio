@@ -26,14 +26,14 @@ export function initApp() {
 }
 
 /** Longest wait for the engine before the start-up error screen. */
-export const ENGINE_TIMEOUT_MS = 30 * 1000
+const ENGINE_TIMEOUT_MS = 30 * 1000
 
 /**
  * Written with text nodes only: no markup built from text.
  * @param {string} message for the user
  * @param {string} [detail] technical reason, shown under the message
  */
-export function showStartError(message, detail = '') {
+function showStartError(message, detail = '') {
   const root = document.getElementById('app') || document.body
   const box = document.createElement('div')
   box.className = 'start-error'

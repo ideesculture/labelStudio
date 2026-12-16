@@ -118,7 +118,7 @@ final class TemplateStore
 			}
 			$where[] = '(' . implode(' OR ', $vis) . ')';
 		}
-		$cols = 'template_id, table_num, type_codes, name, description, scope, user_id, group_id, json_version, revision, origin_kind, origin_key, created_on, created_by, updated_on, updated_by, deleted'
+		$cols = 'template_id, table_num, type_codes, name, description, scope, user_id, group_id, revision, origin_kind, origin_key, created_on, updated_on, updated_by, deleted'
 			. (!empty($f['withJson']) ? ', json, preview' : ', preview');
 		$res = self::db()->query(
 			'SELECT ' . $cols . ' FROM labelstudio_templates WHERE ' . implode(' AND ', $where)
@@ -363,7 +363,7 @@ final class TemplateStore
 			EventLog::sys('template.create', sprintf('Template "%s" created (%s, scope %s)', $name, $table, $scope), self::logData($row));
 			return self::toApi($user, $row, true);
 		}
-		$res = $db->query(
+		$db->query(
 			'UPDATE labelstudio_templates SET table_num = ?, type_codes = ?, name = ?, description = ?, scope = ?, group_id = ?, json = ?, json_version = 2,
 			 preview = ?, revision = revision + 1, updated_on = ?, updated_by = ? WHERE template_id = ? AND revision = ? AND deleted = 0',
 			[$tableNum, $types, $name, $desc, $scope, $groupId, $json, $preview, $now, $uid, (int)$old['template_id'], (int)$old['revision']]

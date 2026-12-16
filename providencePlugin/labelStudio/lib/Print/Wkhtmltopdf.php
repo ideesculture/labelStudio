@@ -106,16 +106,6 @@ final class Wkhtmltopdf
 		];
 	}
 
-	/**
-	 * Raises the open files limit only.
-	 * @param list<string> $args
-	 * @return list<string>
-	 */
-	public static function withFileLimit(array $args): array
-	{
-		return self::withLimits($args, null, null, null);
-	}
-
 	/** Tests only (false: no prlimit). */
 	public static string|false|null $prlimitOverride = null;
 
@@ -261,7 +251,6 @@ final class Wkhtmltopdf
 			$r = self::run($plain, $jobDir, $timeoutSeconds, $progress, $shouldCancel);
 		}
 		$stderr = $r['stderr'];
-		@file_put_contents($jobDir . '/engine.log', $stderr);
 		$out = [
 			'ok' => false, 'errorCode' => null, 'message' => null, 'renderCode' => null,
 			'pages' => 0, 'labels' => 0, 'exitCode' => $r['exitCode'], 'signal' => $r['signal'], 'durationMs' => $r['durationMs'],

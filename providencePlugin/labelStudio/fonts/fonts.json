@@ -1,5 +1,5 @@
 {
-  "description": "Fonts shipped with labelStudio. fonts: one entry per family. aliases: font identifier of a template (style.font) to family id. A missing weight falls back to the closest one.",
+  "description": "Fonts shipped with labelStudio. fonts: one entry per family. A missing weight falls back to the closest one.",
   "fonts": [
     {
       "id": "arimo",
@@ -376,20 +376,5 @@
       "licence": "Bitstream Vera Fonts Copyright, domaine public pour les ajouts DejaVu",
       "licenceFile": "licences/DejaVu-LICENCE.txt"
     }
-  ],
-  "aliases": {
-    "arial": "arimo",
-    "helvetica": "arimo",
-    "liberation": "arimo",
-    "times": "tinos",
-    "courier": "cousine",
-    "roboto": "roboto",
-    "roboto-condensed": "roboto-condensed",
-    "open-sans": "open-sans",
-    "source-sans": "source-sans",
-    "plex-sans": "plex-sans",
-    "plex-mono": "plex-mono",
-    "dejavu": "dejavu"
-  },
-  "weightFallback": "graisse livrée la plus proche ; à égalité, la plus grasse au-dessus de 500, la plus maigre en dessous"
+  ]
 }

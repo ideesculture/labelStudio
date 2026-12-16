@@ -50,7 +50,6 @@ return [
 	'host.engine_source.providence' => "Source: Providence (wkhtmltopdf_app of external_applications.conf).",
 	'host.engine_source.default' => "Source: default (/usr/local/bin/wkhtmltopdf, where the wkhtmltox 0.12.6.1 package installs it).",
 	'host.engine_source.path' => "Source: detected in a system directory.",
-	'host.ignored_setting' => "A path of wkhtmltopdf ({path}) saved from this screen by an earlier version is ignored and never run. To use it, write it in conf/labelstudio.conf (a copy of conf/labelstudio.conf.exemple), then click \"Check again\":",
 	'host.sandbox.isolated' => "Sandbox {program}: rendering works, network cut.",
 	'host.sandbox.open' => "Sandbox {program}: rendering works, but the network is NOT cut (check the options of sandbox_command).",
 	'host.sandbox.unknown' => "Sandbox {program}: rendering works; the network isolation could not be checked.",
@@ -80,7 +79,6 @@ return [
 	'error.SCHEMA_NEWER' => "The database is more recent than the plugin: editing is disabled.",
 	'error.ENGINE_UNAVAILABLE' => "Label printing is not available on this server (wkhtmltopdf).",
 	'error.ENGINE_MISSING' => "The program that makes the PDF labels (wkhtmltopdf) cannot be found on the server any more, or can no longer be used. Please tell your administrator.",
-	'error.NOT_IMPLEMENTED' => "Feature planned for a later release, not available yet.",
 	'error.JOB_NOT_READY' => "The document is not ready yet.",
 	'error.JOB_EXPIRED' => "The document has expired.",
 	'error.RATE_LIMITED' => "Too many requests, please try again in a moment.",
@@ -109,7 +107,6 @@ return [
 
 	'launcher.record_button' => "Labels",
 	'launcher.set_button' => "Labels for this set",
-	'launcher.block_title' => "Labels",
 	'launcher.print_all' => "Print labels… (all results: {count})",
 	'launcher.print_checked' => "The {count} checked records",
 	'launcher.no_results' => "No results to print.",
@@ -125,7 +122,6 @@ return [
 	'settings.memory_limit' => "value from 128M to 2G expected, such as 1024M",
 	'settings.boolean' => "boolean expected",
 	'settings.date_format' => "pattern made of dd, MM, yyyy or yy and of the separators / . - or space expected, such as dd/MM/yyyy",
-	'settings.engine_path_conf' => "the path of wkhtmltopdf is no longer a setting: write it in conf/labelstudio.conf (wkhtmltopdf_path) or in external_applications.conf",
 
 	'api.table_unsupported' => "Table missing or not supported.",
 	'api.param_integer' => "Parameter {name}: integer expected.",

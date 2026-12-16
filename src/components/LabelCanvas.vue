@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import {
-  state, records, selectedEls, toggleSelect, addField, addImage, bbox,
+  state, records, selectedEls, selectedEl as single, toggleSelect, addField, addImage, bbox,
 } from '../store'
 import { PX_PER_MM as PX, round, fmt, pxBox } from '../lib/units'
 import { useZoomPan } from '../composables/useZoomPan'
@@ -48,7 +48,6 @@ const offY = computed(() => Math.round((stageH.value - lh.value) / 2))
 const record = computed(() => records[state.ui.record] || records[0])
 
 const selBox = computed(() => bbox(selectedEls.value))
-const single = computed(() => (selectedEls.value.length === 1 ? selectedEls.value[0] : null))
 
 // Elements beyond the safety margin
 const outside = computed(() => {

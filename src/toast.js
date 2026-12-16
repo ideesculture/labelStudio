@@ -2,7 +2,7 @@
 import { shallowRef } from 'vue'
 
 /**
- * { msg, kind ('info' | 'error'), t (time shown), link ({ href, label } or null) }.
+ * { msg, kind ('info' | 'error'), link ({ href, label } or null) }.
  * Shallow: the value is the object itself, not a proxy, so that its timer recognises it.
  */
 export const activeToast = shallowRef(null)
@@ -13,7 +13,7 @@ const LONG = 12000
 
 // link: optional { href, label }
 export function toast(msg, kind = 'info', link = null) {
-  const shown = { msg, kind, t: Date.now(), link }
+  const shown = { msg, kind, link }
   activeToast.value = shown
   setTimeout(() => {
     if (activeToast.value === shown) activeToast.value = null

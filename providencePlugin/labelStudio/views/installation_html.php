@@ -20,12 +20,11 @@ $engineState = (string)($engine['state'] ?? '');
 $exposure = is_array($boot['exposure'] ?? null) ? $boot['exposure'] : null;
 $aclRefused = is_array($boot['aclRefusedFields'] ?? null) ? $boot['aclRefusedFields'] : [];
 $sandbox = is_array($engine['sandbox'] ?? null) ? $engine['sandbox'] : null;
-$ignored = is_string($engine['ignoredSetting'] ?? null) ? $engine['ignoredSetting'] : '';
 $needsInstall = in_array($schemaState, ['absent', 'error', 'outdated'], true);
 $upgrade = ($schemaState === 'outdated');
 $e = static fn ($s): string => htmlspecialchars((string)$s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-$button = static fn (string $id, string $label, string $attrs = ''): string =>
-	'<a href="#" class="form-button" id="' . $id . '" ' . $attrs . '><span class="form-button">' . htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</span></a>';
+$button = static fn (string $id, string $label): string =>
+	'<a href="#" class="form-button" id="' . $id . '"><span class="form-button">' . htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</span></a>';
 $js = [
 	'apiBase' => (string)($boot['apiBase'] ?? ''),
 	'csrfToken' => (string)($boot['csrfToken'] ?? ''),
@@ -76,9 +75,6 @@ $js = [
 <?php 	} ?>
 <?php 	if ($sandbox) { ?>
 	<p id="labelstudio-sandbox" data-isolated="<?= $e(var_export($sandbox['networkIsolated'] ?? null, true)); ?>"><?= $e(I18n::t('host.sandbox.' . (($sandbox['networkIsolated'] ?? null) === true ? 'isolated' : (($sandbox['networkIsolated'] ?? null) === false ? 'open' : 'unknown')), ['program' => (string)($sandbox['program'] ?? '')])); ?></p>
-<?php 	} ?>
-<?php 	if ($ignored !== '') { ?>
-	<p id="labelstudio-ignored-setting"><strong><?= $e(I18n::t('host.ignored_setting', ['path' => $ignored])); ?></strong><br/><code>wkhtmltopdf_path = <?= $e($ignored); ?></code></p>
 <?php 	} ?>
 <?php 	if ($engineState !== 'ok') { ?>
 	<p><?= $e(I18n::t('host.engine_message')); ?></p>

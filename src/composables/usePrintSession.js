@@ -146,7 +146,7 @@ export function usePrintSession(o) {
   return {
     ctx, recs, otherType, shownCount, unavailable, unreadableFields,
     copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
-    busy, progress, busyLabel, run, canCancel, cancel, cancelling, goBack, browserBlocked,
-    nLabels, nPages, nSheets, nRecords,
+    busy, busyLabel, run, canCancel, cancel, cancelling, goBack, browserBlocked,
+    nLabels, nSheets, nRecords,
   }
 }

@@ -13,6 +13,12 @@ describe('demonstration adapter', () => {
     })
   }
 
+  it('gives the installation screen of the demo a schema and an engine in service', async () => {
+    const { DEMO_STATUS } = await import('../src/data/demo.js')
+    expect(DEMO_STATUS.schema.state).toBe('ok')
+    expect(DEMO_STATUS.engine.state).toBe('ok')
+  })
+
   it('leaves the plugin build without fields, examples or vocabulary of the demo', async () => {
     const plugin = await import('../src/data/demo.greffon.js')
     const examples = await import('../src/data/examples.greffon.js')

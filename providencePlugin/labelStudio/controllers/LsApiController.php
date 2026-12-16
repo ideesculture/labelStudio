@@ -47,30 +47,30 @@ class LsApiController extends ActionController
 	/** Retry-After, in seconds, when the active jobs of a user reach the quota. */
 	private const ACTIVE_JOBS_RETRY = 15;
 
-	/** @var array<string, array{methods: list<string>, right: string, schema: bool, write: bool, engineFree: bool, impl: bool}> */
+	/** @var array<string, array{methods: list<string>, right: string, schema: bool, write: bool, engineFree: bool}> */
 	private const ROUTES = [
-		'Status' => ['methods' => ['GET'], 'right' => 'print', 'schema' => false, 'write' => false, 'engineFree' => true, 'impl' => true],
-		'EngineCheck' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => false, 'write' => false, 'engineFree' => true, 'impl' => true],
-		'Migrate' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => false, 'write' => false, 'engineFree' => true, 'impl' => true],
-		'Tables' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Fields' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'FieldsSave' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => true, 'engineFree' => false, 'impl' => true],
-		'FieldPreview' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Groups' => ['methods' => ['GET'], 'right' => 'manageShared', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Templates' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Template' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'TemplateSave' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false, 'impl' => true],
-		'TemplateDelete' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false, 'impl' => true],
-		'TemplateDuplicate' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false, 'impl' => true],
-		'Selection' => ['methods' => ['GET', 'POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Records' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Jobs' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Job' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'JobFile' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'JobCancel' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Log' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false, 'impl' => true],
-		'Settings' => ['methods' => ['GET'], 'right' => 'configure', 'schema' => true, 'write' => false, 'engineFree' => true, 'impl' => true],
-		'SettingsSave' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => true, 'engineFree' => true, 'impl' => true],
+		'Status' => ['methods' => ['GET'], 'right' => 'print', 'schema' => false, 'write' => false, 'engineFree' => true],
+		'EngineCheck' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => false, 'write' => false, 'engineFree' => true],
+		'Migrate' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => false, 'write' => false, 'engineFree' => true],
+		'Tables' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Fields' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'FieldsSave' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => true, 'engineFree' => false],
+		'FieldPreview' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Groups' => ['methods' => ['GET'], 'right' => 'manageShared', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Templates' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Template' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'TemplateSave' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false],
+		'TemplateDelete' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false],
+		'TemplateDuplicate' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false],
+		'Selection' => ['methods' => ['GET', 'POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Records' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Jobs' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Job' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'JobFile' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'JobCancel' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Log' => ['methods' => ['POST'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
+		'Settings' => ['methods' => ['GET'], 'right' => 'configure', 'schema' => true, 'write' => false, 'engineFree' => true],
+		'SettingsSave' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => true, 'engineFree' => true],
 	];
 
 	/** @var array<string, mixed>|null */
@@ -192,10 +192,6 @@ class LsApiController extends ActionController
 					return;
 				}
 			}
-			if (!$def['impl']) {
-				$this->fail('NOT_IMPLEMENTED');
-				return;
-			}
 			if ($method === 'POST' && in_array($action, self::READ_LIMITED, true)) {
 				$wait = RateLimit::hit('read_' . $action, (int)$user->getPrimaryKey(), self::quota('max_reads_per_minute'));
 				if ($wait !== null) {
@@ -313,10 +309,6 @@ class LsApiController extends ActionController
 
 	private function doEngineCheck(\ca_users $user): void
 	{
-		if (Plugin::conf('wkhtmltopdf_path') !== null) {
-			// The path comes from the configuration file; drop the legacy setting.
-			Settings::forgetLegacyEnginePath((int)$user->getPrimaryKey());
-		}
 		$engine = Engine::publicView(Engine::checkOnDemand(), true);
 		$engine['exposure'] = Exposure::check();
 		$this->send(200, Http::ok($engine));
@@ -356,8 +348,7 @@ class LsApiController extends ActionController
 
 	private function doSettingsSave(\ca_users $user): void
 	{
-		$body = $this->body ?? [];
-		$values = (isset($body['settings']) && is_array($body['settings'])) ? $body['settings'] : $body;
+		$values = $this->body ?? [];
 		if (array_key_exists('allowCrossTableTemplates', $values) && !Access::isAdministrator($user)) {
 			// Administrators only: this setting opens other tables to custom templates.
 			$this->fail('FORBIDDEN', I18n::t('api.settings.admin_only'), ['requiredRight' => 'administrator']);
@@ -374,10 +365,6 @@ class LsApiController extends ActionController
 		$changed = Settings::save($values, (int)$user->getPrimaryKey());
 		if ($changed) {
 			EventLog::sys('config.settings', 'labelstudio settings changed', ['keys' => $changed]);
-		}
-		// Drop the legacy wkhtmltopdfPath setting, which is never run.
-		if (Access::isAdministrator($user)) {
-			Settings::forgetLegacyEnginePath((int)$user->getPrimaryKey());
 		}
 		$this->send(200, Http::ok(Settings::all()));
 	}
@@ -712,7 +699,7 @@ class LsApiController extends ActionController
 	private function doJobs(\ca_users $user): void
 	{
 		$body = $this->body ?? [];
-		$this->checkKeys($body, ['templateId', 'revision', 'template', 'table', 'sel', 'ids', 'sheet', 'inputs', 'fileName', 'mode', 'purpose', 'device', 'context']);
+		$this->checkKeys($body, ['templateId', 'revision', 'template', 'table', 'sel', 'ids', 'sheet', 'inputs', 'mode', 'purpose', 'device', 'context']);
 		Jobs::housekeeping();
 		$userId = (int)$user->getPrimaryKey();
 		$maxActive = self::quota('max_active_jobs_per_user');
@@ -874,7 +861,7 @@ class LsApiController extends ActionController
 
 	private function doJob(\ca_users $user): void
 	{
-		$key = $this->getString('id') ?: $this->getString('job');
+		$key = $this->getString('id');
 		$row = $this->ownJob($user, $key);
 		if (($row['status'] ?? '') === 'queued') {
 			// Queued jobs must progress without cron: after the answer with PHP-FPM, else right here.
@@ -887,7 +874,7 @@ class LsApiController extends ActionController
 
 	private function doJobFile(\ca_users $user): void
 	{
-		$key = $this->getString('id') ?: $this->getString('job');
+		$key = $this->getString('id');
 		$row = $this->ownJob($user, $key);
 		if (in_array($row['status'], ['queued', 'running'], true)) {
 			throw new ApiException('JOB_NOT_READY');

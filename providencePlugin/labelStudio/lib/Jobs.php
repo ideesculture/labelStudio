@@ -298,7 +298,7 @@ final class Jobs
 				$chunks = array_chunk($ids, self::CHUNK);
 				foreach ($chunks as $i => $chunk) {
 					if (self::status($jobId) === 'cancelled') {
-						self::cancelled($row, 0);
+						self::cancelled($row);
 						return;
 					}
 					foreach ($provider((int)$row['table_num'], $chunk, $template, (int)$row['user_id'], $request) as $rec) {
@@ -317,7 +317,7 @@ final class Jobs
 			}
 			$doc = Document::printDocument(
 				$template, $sheet, $records, (array)($request['inputs'] ?? []), (string)($request['today'] ?? date('d/m/Y')),
-				(int)Settings::get('maxPagesServer'), 1, $preview ? 1 : null
+				(int)Settings::get('maxPagesServer'), $preview ? 1 : null
 			);
 			$name = (string)($row['template_name'] ?: ($template['name'] ?? 'labelstudio'));
 			file_put_contents($dir . '/document.html', Document::html($doc, $name));
@@ -338,7 +338,7 @@ final class Jobs
 				fn (): bool => self::status($jobId) === 'cancelled'
 			);
 			if ($r['errorCode'] === 'CANCELLED') {
-				self::cancelled($row, 0);
+				self::cancelled($row);
 				return;
 			}
 			if (!$r['ok']) {
@@ -426,10 +426,10 @@ final class Jobs
 	}
 
 	/** @param array<string, mixed> $row */
-	private static function cancelled(array $row, int $labelsDone): void
+	private static function cancelled(array $row): void
 	{
 		self::update((int)$row['job_id'], ['status' => 'cancelled', 'finished_on' => time()]);
-		EventLog::sys('print.server.cancel', 'PDF job cancelled', ['job' => $row['job_key'], 'labels_done' => $labelsDone]);
+		EventLog::sys('print.server.cancel', 'PDF job cancelled', ['job' => $row['job_key'], 'labels_done' => 0]);
 	}
 
 	public static function cancel(string $jobKey, int $userId): bool

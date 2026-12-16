@@ -27,7 +27,6 @@
   var FONT_FACES = {"ls-arimo": {"n": [400, 500, 600, 700], "i": [400, 700], "files": {"400n": "Arimo-Regular.ttf", "500n": "Arimo-Medium.ttf", "600n": "Arimo-SemiBold.ttf", "700n": "Arimo-Bold.ttf", "400i": "Arimo-RegularItalic.ttf", "700i": "Arimo-BoldItalic.ttf"}}, "ls-tinos": {"n": [400, 700], "i": [400, 700], "files": {"400n": "Tinos-Regular.ttf", "700n": "Tinos-Bold.ttf", "400i": "Tinos-Italic.ttf", "700i": "Tinos-BoldItalic.ttf"}}, "ls-cousine": {"n": [400, 700], "i": [400, 700], "files": {"400n": "Cousine-Regular.ttf", "700n": "Cousine-Bold.ttf", "400i": "Cousine-Italic.ttf", "700i": "Cousine-BoldItalic.ttf"}}, "ls-roboto": {"n": [300, 400, 500, 600, 700, 800], "i": [400, 700], "files": {"300n": "Roboto-Light.ttf", "400n": "Roboto-Regular.ttf", "500n": "Roboto-Medium.ttf", "600n": "Roboto-SemiBold.ttf", "700n": "Roboto-Bold.ttf", "800n": "Roboto-ExtraBold.ttf", "400i": "Roboto-RegularItalic.ttf", "700i": "Roboto-BoldItalic.ttf"}}, "ls-roboto-condensed": {"n": [300, 400, 500, 600, 700, 800], "i": [400, 700], "files": {"300n": "RobotoCondensed-Light.ttf", "400n": "RobotoCondensed-Regular.ttf", "500n": "RobotoCondensed-Medium.ttf", "600n": "RobotoCondensed-SemiBold.ttf", "700n": "RobotoCondensed-Bold.ttf", "800n": "RobotoCondensed-ExtraBold.ttf", "400i": "RobotoCondensed-RegularItalic.ttf", "700i": "RobotoCondensed-BoldItalic.ttf"}}, "ls-open-sans": {"n": [300, 400, 500, 600, 700, 800], "i": [400, 700], "files": {"300n": "OpenSans-Light.ttf", "400n": "OpenSans-Regular.ttf", "500n": "OpenSans-Medium.ttf", "600n": "OpenSans-SemiBold.ttf", "700n": "OpenSans-Bold.ttf", "800n": "OpenSans-ExtraBold.ttf", "400i": "OpenSans-RegularItalic.ttf", "700i": "OpenSans-BoldItalic.ttf"}}, "ls-source-sans": {"n": [400, 600, 700], "i": [400, 700], "files": {"400n": "SourceSans3-Regular.ttf", "600n": "SourceSans3-Semibold.ttf", "700n": "SourceSans3-Bold.ttf", "400i": "SourceSans3-It.ttf", "700i": "SourceSans3-BoldIt.ttf"}}, "ls-plex-sans": {"n": [400, 600, 700], "i": [400, 700], "files": {"400n": "IBMPlexSans-Regular.ttf", "600n": "IBMPlexSans-SemiBold.ttf", "700n": "IBMPlexSans-Bold.ttf", "400i": "IBMPlexSans-Italic.ttf", "700i": "IBMPlexSans-BoldItalic.ttf"}}, "ls-plex-mono": {"n": [400, 600, 700], "i": [400, 700], "files": {"400n": "IBMPlexMono-Regular.ttf", "600n": "IBMPlexMono-SemiBold.ttf", "700n": "IBMPlexMono-Bold.ttf", "400i": "IBMPlexMono-Italic.ttf", "700i": "IBMPlexMono-BoldItalic.ttf"}}, "ls-dejavu": {"n": [400, 700], "i": [400, 700], "files": {"400n": "DejaVuSans.ttf", "700n": "DejaVuSans-Bold.ttf", "400i": "DejaVuSans-Oblique.ttf", "700i": "DejaVuSans-BoldOblique.ttf"}}};
   /* FONTS:END */
 
-  LSP.fontIds = FONT_IDS;
   LSP.fontFaces = FONT_FACES;
 
   function fontFamily(id) {
@@ -219,8 +218,7 @@
         y = mt + r * (label.height + gv);
         var cell = {
           index: r * cols + c, row: r, col: c, x: x, y: y,
-          out: x + label.width > P.w + EPS || y + label.height > P.h + EPS || x < -EPS || y < -EPS,
-          overMargin: x + label.width > P.w - mr + EPS || y + label.height > P.h - mb + EPS
+          out: x + label.width > P.w + EPS || y + label.height > P.h + EPS || x < -EPS || y < -EPS
         };
         if (cell.out) out = true;
         cells.push(cell);
@@ -228,8 +226,7 @@
     }
     return {
       paper: P, availW: availW, availH: availH, autoCols: autoCols, autoRows: autoRows, cols: cols, rows: rows,
-      perPage: cols * rows, usedW: usedW, usedH: usedH, stepX: label.width + gh, stepY: label.height + gv,
-      offsetX: ml, offsetY: mt, cells: cells,
+      perPage: cols * rows, usedW: usedW, usedH: usedH, cells: cells,
       overflowX: usedW > availW + EPS, overflowY: usedH > availH + EPS, outsidePaper: out
     };
   };
@@ -426,8 +423,6 @@
     pxmm = measureBox.offsetWidth / 100 || (96 / 25.4);
   }
 
-  LSP.pxPerMm = function () { ensureMeasure(); return pxmm; };
-
   function setText(node, text) {
     while (node.firstChild) node.removeChild(node.firstChild);
     node.appendChild(root.document.createTextNode(text));
@@ -438,7 +433,6 @@
   var upscale = true;
   function scaleFor(sizePt) { return upscale ? Math.max(1, Math.ceil(96 / sizePt)) : 1; }
   LSP.setUpscale = function (on) { on = !!on; if (on !== upscale) { upscale = on; textCache = {}; } };
-  LSP.scaleFor = scaleFor;
 
   var BASE_TXT = 'position:absolute;left:0;top:0;margin:0;padding:0;border:0;font-kerning:none;-webkit-font-kerning:none;' +
     'font-variant-ligatures:none;-webkit-font-variant-ligatures:none;text-rendering:optimizeSpeed;';
@@ -645,7 +639,7 @@
   }
 
   // Local frame of cw x ch mm.
-  function renderContent(el, record, ctx, template, content, cw, ch, cases) {
+  function renderContent(el, record, ctx, template, content, cw, ch) {
     var st = el.style || {};
     var ph = placeholderMode(el, ctx);
     var color = ph ? '#2456d6' : (st.color || '#000000');
@@ -653,16 +647,15 @@
     if (el.type === 'text') {
       var text = LSP.elementText(el, record, ctx);
       if (st.uppercase) text = text.toUpperCase();
-      if (text === '') { if (cases) cases.push([el.id, 0, 0]); return; }
+      if (text === '') return;
       var face = resolveFace(st.font, st.weight, st.italic);
       var f = fitText(text, st, face, cw, ch);
-      if (cases) cases.push([el.id, f.size, f.lines]);
       content.appendChild(textNode(text, st, face, f, cw, ch, ph ? color : null));
       return;
     }
     if (el.type === 'barcode') {
       var v = LSP.elementText(el, record, ctx);
-      if (v === '') { if (cases) cases.push([el.id, 0, 0]); return; }
+      if (v === '') return;
       var code = LSP.code128(v);
       var showText = !el.code || el.code.showText !== false;
       var band = showText ? 1.1 * num(st.size, 8) * MM_PER_PT : 0;
@@ -672,11 +665,10 @@
         var face2 = resolveFace(st.font, st.weight, st.italic);
         var st2 = { size: st.size, lineHeight: 1.1, letterSpacing: st.letterSpacing, align: st.align || 'center', valign: 'top', fit: 'shrinkLine', color: st.color };
         var f2 = fitText(v, st2, face2, cw, band + 0.05);
-        if (cases) cases.push([el.id, f2.size, 1]);
         var tn = textNode(v, st2, face2, f2, cw, band, ph ? color : null);
         tn.style.top = mm(barsH);
         content.appendChild(tn);
-      } else if (cases) cases.push([el.id, 0, 1]);
+      }
       return;
     }
     if (el.type === 'qr') {
@@ -713,7 +705,7 @@
     }
   }
 
-  function renderElement(el, record, ctx, template, cases) {
+  function renderElement(el, record, ctx, template) {
     var st = el.style || {};
     var box = div('ls-el ls-' + el.type, 'position:absolute;left:' + mm(el.x) + ';top:' + mm(el.y) + ';width:' + mm(el.w) + ';height:' + mm(el.h) + ';');
     box.setAttribute('data-id', el.id);
@@ -743,7 +735,7 @@
     if (placeholderMode(el, ctx) && el.type === 'text') frame.style.backgroundColor = 'rgba(36,86,214,0.07)';
     var cw = Math.max(0, fw - 2 * pad - 2 * bw), ch = Math.max(0, fh - 2 * pad - 2 * bw);
     var content = div('ls-content', 'position:absolute;overflow:hidden;left:' + mm(pad) + ';top:' + mm(pad) + ';width:' + mm(cw) + ';height:' + mm(ch) + ';');
-    renderContent(el, record, ctx, template, content, cw, ch, cases);
+    renderContent(el, record, ctx, template, content, cw, ch);
     frame.appendChild(content);
     box.appendChild(frame);
     return box;
@@ -751,7 +743,7 @@
 
   /* label, document */
 
-  // ctx: {mode: 'filled'|'fields', today, inputs, fieldLabel(source), cut: bool, editor: bool, cases: []}
+  // ctx: {mode: 'filled'|'fields', today, inputs, fieldLabel(source), cut: bool, editor: bool}
   LSP.renderLabel = function (template, record, ctx) {
     ctx = ctx || {};
     var L = template.label, els = template.elements || [], i;
@@ -759,7 +751,7 @@
       ';background:' + (L.bg || '#ffffff') + ';border-radius:' + num(L.radius, 0) + 'mm;');
     for (i = 0; i < els.length; i++) {
       if (els[i].hidden) continue;
-      lbl.appendChild(renderElement(els[i], record, ctx, template, ctx.cases || null));
+      lbl.appendChild(renderElement(els[i], record, ctx, template));
     }
     if (ctx.cut && L.showCut !== false) {
       lbl.appendChild(div('ls-cut', 'position:absolute;left:0;top:0;width:' + mm(L.width) + ';height:' + mm(L.height) +
@@ -768,20 +760,17 @@
     return lbl;
   };
 
-  // options: {maxPages, cases: bool, onPage(node, page, index)}
-  LSP.renderDocument = function (doc, container, options) {
-    options = options || {};
+  LSP.renderDocument = function (doc, container) {
     var d = root.document;
     var sheet = sheetOf(doc);
     var lay = LSP.layout(doc.template, sheet);
     var range = doc.pageRange || { from: 1, to: null };
     var from = Math.max(1, range.from || 1);
     var to = range.to || Infinity;
-    if (options.maxPages) to = Math.min(to, from + options.maxPages - 1);
     var pages = LSP.paginate(doc, { maxPages: to === Infinity ? null : to });
     var ctx = { mode: 'filled', today: doc.today || '', inputs: doc.inputs || {}, cut: true };
     var frag = div('ls-pages', '');
-    var cache = {}, labels = 0, rendered = 0, p, c, page, cell, node, pdiv, cases = options.cases ? [] : null;
+    var cache = {}, labels = 0, rendered = 0, p, c, page, cell, node, pdiv;
     for (p = from - 1; p < pages.length && p < to; p++) {
       page = pages[p];
       // 0.1 mm less: wkhtmltopdf rounds some pages (210 mm high) shorter than the block, which then
@@ -792,11 +781,7 @@
         if (cell.rec === null) continue;
         if (cache[cell.rec]) node = cache[cell.rec].cloneNode(true);
         else {
-          var cc = null;
-          if (cases) { cc = []; ctx.cases = cc; }
           node = LSP.renderLabel(doc.template, doc.records[cell.rec], ctx);
-          ctx.cases = null;
-          if (cases) cases.push({ record: doc.records[cell.rec].id, elements: cc });
           cache[cell.rec] = node.cloneNode(true);
         }
         node.style.position = 'absolute';
@@ -805,14 +790,13 @@
         pdiv.appendChild(node);
         labels++;
       }
-      if (options.onPage) options.onPage(pdiv, page, p);
       frag.appendChild(pdiv);
       rendered++;
     }
     var all = frag.childNodes;
     if (all.length) all[all.length - 1].className += ' ls-last';
     container.appendChild(frag);
-    return { pages: rendered, labels: labels, totalPages: LSP.pageCount(doc), cases: cases };
+    return { pages: rendered, labels: labels };
   };
 
   /* pdf mode */
@@ -841,10 +825,7 @@
           if (!count) { fail('NO_LAYOUT', "aucune étiquette ne tient sur le papier"); return; }
           var body = root.document.body;
           body.className = (body.className ? body.className + ' ' : '') + 'ls-' + (doc.mode === 'pdf' ? 'pdf' : 'screen');
-          var res = LSP.renderDocument(doc, body, { cases: !!root.LS_DEBUG_CASES });
-          if (res.cases) {
-            for (var i = 0; i < res.cases.length; i++) log('LSCASE:' + JSON.stringify(res.cases[i]));
-          }
+          var res = LSP.renderDocument(doc, body);
           log('LSOK:' + res.pages + ':' + res.labels);
           res.ok = true;
           root.LS_RESULT = res;

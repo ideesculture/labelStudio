@@ -1,5 +1,5 @@
 <script setup>
-defineProps({ modelValue: Boolean, label: { type: String, default: undefined }, title: { type: String, default: undefined } })
+defineProps({ modelValue: Boolean, title: { type: String, default: undefined } })
 const emit = defineEmits(['update:modelValue'])
 </script>
 
@@ -7,7 +7,7 @@ const emit = defineEmits(['update:modelValue'])
   <label class="check" :title="title">
     <input type="checkbox" :checked="modelValue" @change="emit('update:modelValue', $event.target.checked)" />
     <span class="track"><span class="thumb"></span></span>
-    <span class="txt"><slot>{{ label }}</slot></span>
+    <span class="txt"><slot /></span>
   </label>
 </template>
 

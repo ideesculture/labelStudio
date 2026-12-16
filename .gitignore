@@ -4,7 +4,6 @@ dist/
 !providencePlugin/labelStudio/ui/dist/
 .qa/
 *.avant-*
-.context.js.avant-*
 paquets/
 # macOS Finder metadata
 .DS_Store

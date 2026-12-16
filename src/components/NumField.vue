@@ -21,8 +21,6 @@ const emit = defineEmits(['update:modelValue'])
 const fmt = (v) => fmtNumber(v, props.decimals)
 const roundD = (v) => Math.round(v * 10 ** props.decimals) / 10 ** props.decimals
 const clampR = (v) => roundD(Math.min(props.max, Math.max(props.min, v)))
-// Comma or point accepted whatever the language
-const parse = parseNumber
 
 const text = ref(fmt(props.modelValue))
 const focused = ref(false)
@@ -30,12 +28,12 @@ watch(() => props.modelValue, (v) => { if (!focused.value) text.value = fmt(v) }
 
 function onInput(e) {
   text.value = e.target.value
-  const v = parse(text.value)
+  const v = parseNumber(text.value)
   if (v !== null && v >= props.min && v <= props.max) emit('update:modelValue', roundD(v))
 }
 function commit() {
   focused.value = false
-  const v = parse(text.value)
+  const v = parseNumber(text.value)
   const final = v === null ? props.modelValue : clampR(v)
   if (final !== props.modelValue) emit('update:modelValue', final)
   text.value = fmt(final)
@@ -43,7 +41,7 @@ function commit() {
 function onKey(e) {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
-    const cur = parse(text.value) ?? props.modelValue
+    const cur = parseNumber(text.value) ?? props.modelValue
     const v = clampR(cur + (e.key === 'ArrowUp' ? 1 : -1) * props.step * (e.shiftKey ? 10 : 1))
     text.value = fmt(v)
     emit('update:modelValue', v)

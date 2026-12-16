@@ -84,7 +84,7 @@ check('options: --disable-local-file-access, proxy closed, dpi 300', str_contain
 check('options: dimensions in mm', str_contains($flat, '--page-width 70mm --page-height 37mm'));
 
 // open files limit: prlimit prefix, no shell
-$limited = Wkhtmltopdf::withFileLimit($args);
+$limited = Wkhtmltopdf::withLimits($args, null, null, null);
 check('file limit: arguments kept at the end', array_slice($limited, -count($args)) === $args);
 check('file limit: no prefix, or prlimit --nofile=N: --', $limited === $args
 	|| (count($limited) === count($args) + 3 && str_ends_with($limited[0], '/prlimit') && preg_match('/^--nofile=\d+:$/', $limited[1]) && $limited[2] === '--'));
@@ -379,17 +379,11 @@ try {
 	}
 	// path left in the settings table: ignored
 	$settingsCache = new ReflectionProperty(Settings::class, 'cache');
-	$settingsLegacy = new ReflectionProperty(Settings::class, 'legacyEnginePath');
-	$settingsCache->setValue(null, Settings::defaults());
-	$settingsLegacy->setValue(null, $good);
+	$settingsCache->setValue(null, ['wkhtmltopdfPath' => $good] + Settings::defaults());
 	Engine::$systemDirsOverride = [$other . '/none'];
 	Plugin::$confOverride = [];
 	$loc = Engine::locate();
-	check('legacy setting in the table: ignored by the lookup (missing), reported', $loc['state'] === 'missing' && $loc['path'] === null && Settings::legacyEnginePath() === $good, json_encode($loc));
-	check('legacy setting: shown to the configure right only', Engine::publicView(['state' => 'missing'], true)['ignoredSetting'] === $good && Engine::publicView(['state' => 'missing'], false)['ignoredSetting'] === null);
-	Plugin::$confOverride = ['wkhtmltopdf_path' => '/usr/local/bin/wkhtmltopdf'];
-	check('legacy setting: no longer shown once wkhtmltopdf_path is set in the configuration file', Engine::publicView(['state' => 'ok'], true)['ignoredSetting'] === null);
-	Plugin::$confOverride = [];
+	check('wkhtmltopdfPath among the settings: no effect on the lookup (missing)', $loc['state'] === 'missing' && $loc['path'] === null, json_encode($loc));
 	Settings::reset();
 	Engine::$systemDirsOverride = [$sys];
 
@@ -580,10 +574,10 @@ use LabelStudio\TemplateStore;
 
 // without the configure right: state only
 $full = ['state' => 'ok', 'name' => 'wkhtmltopdf', 'version' => '0.12.6.1', 'patchedQt' => true, 'path' => '/usr/local/bin/wkhtmltopdf', 'source' => 'path',
-	'reason' => null, 'checkedAt' => '2026-12-14T10:00:00+01:00', 'asyncWorker' => true, 'sandbox' => null, 'renderVersion' => Plugin::VERSION];
+	'reason' => null, 'checkedAt' => '2026-12-14T10:00:00+01:00', 'asyncWorker' => true, 'sandbox' => null];
 $view = Engine::publicView($full, false);
-check('2.1 engine without configure: state kept, no version of wkhtmltopdf or of the plugin, no path', $view['state'] === 'ok' && $view['version'] === null
-	&& $view['path'] === null && !str_contains(json_encode($view), Plugin::VERSION) && !str_contains(json_encode($view), '0.12.6'), json_encode($view));
+check('2.1 engine without configure: state kept, no version of wkhtmltopdf, no path', $view['state'] === 'ok' && $view['version'] === null
+	&& $view['path'] === null && !str_contains(json_encode($view), '0.12.6'), json_encode($view));
 check('2.1 engine with configure: version and path kept', Engine::publicView($full, true)['version'] === '0.12.6.1' && Engine::publicView($full, true)['path'] === '/usr/local/bin/wkhtmltopdf');
 
 // bounds of jobMemoryLimit, pattern of dateFormat

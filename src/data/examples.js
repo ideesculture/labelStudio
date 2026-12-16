@@ -22,7 +22,6 @@ function containerTemplate() {
   Object.assign(line, { x: 2, y: 17.6, w: 66, h: 0.8 })
   line.shape.strokeWidth = 0.25
   return normalizeTemplate({
-    version: 1,
     table: 'ca_objects',
     name: 'Contenant 70 × 37',
     label: { ...DEFAULT_LABEL },

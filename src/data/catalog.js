@@ -51,10 +51,10 @@ export const GROUPS = [
   },
 ]
 
-export const FIELDS = GROUPS.flatMap((g) => g.fields.map((f) => ({ kind: 'text', ...f, group: g.id })))
+const FIELDS = GROUPS.flatMap((g) => g.fields.map((f) => ({ kind: 'text', ...f })))
 export const FIELD_MAP = Object.fromEntries(FIELDS.map((f) => [f.key, f]))
 
-export function makeRecord(o) {
+function makeRecord(o) {
   const n = String(o.num)
   return {
     op_code_oa: o.oa,

@@ -64,7 +64,7 @@ final class FieldCatalog
 		return in_array($table, Plugin::TABLES, true) && \Datamodel::tableExists($table);
 	}
 
-	/** @return list<array{item_id: int, idno: string, parent_id: int|null, name: string, rank: int}> */
+	/** @return list<array{item_id: int, idno: string, parent_id: int|null, name: string}> */
 	public static function typeRows(string $table): array
 	{
 		$key = 'types/' . $table;
@@ -77,7 +77,7 @@ final class FieldCatalog
 		if ($listCode) {
 			$db = Schema::db();
 			$res = $db->query(
-				'SELECT li.item_id, li.idno, li.parent_id, li.`rank`, li.is_enabled
+				'SELECT li.item_id, li.idno, li.parent_id
 				 FROM ca_list_items li INNER JOIN ca_lists l ON l.list_id = li.list_id
 				 WHERE l.list_code = ? AND li.parent_id IS NOT NULL AND li.deleted = 0
 				 ORDER BY li.`rank`, li.item_id',
@@ -87,7 +87,7 @@ final class FieldCatalog
 				$rows[] = [
 					'item_id' => (int)$res->get('item_id'), 'idno' => (string)$res->get('idno'),
 					'parent_id' => $res->get('parent_id') !== null ? (int)$res->get('parent_id') : null,
-					'name' => '', 'rank' => (int)$res->get('rank'),
+					'name' => '',
 				];
 			}
 			if ($rows) {
@@ -256,7 +256,7 @@ final class FieldCatalog
 		return is_array($list) ? array_values($list) : [];
 	}
 
-	/** @return list<array{element_id: int, element_code: string, datatype: int, label: string}> */
+	/** @return list<array{element_code: string, datatype: int, label: string}> */
 	private static function subElements(int $rootId): array
 	{
 		$key = 'sub/' . $rootId;
@@ -264,7 +264,7 @@ final class FieldCatalog
 			return self::$cache[$key];
 		}
 		$res = Schema::db()->query(
-			'SELECT element_id, element_code, datatype FROM ca_metadata_elements
+			'SELECT element_code, datatype FROM ca_metadata_elements
 			 WHERE hier_element_id = ? AND element_id <> ? AND deleted = 0 ORDER BY hier_left, `rank`',
 			[$rootId, $rootId]
 		);
@@ -272,15 +272,14 @@ final class FieldCatalog
 		while ($res && $res->nextRow()) {
 			$code = (string)$res->get('element_code');
 			$rows[] = [
-				'element_id' => (int)$res->get('element_id'), 'element_code' => $code,
-				'datatype' => (int)$res->get('datatype'),
+				'element_code' => $code, 'datatype' => (int)$res->get('datatype'),
 				'label' => str_replace("\\'", "'", (string)(\ca_metadata_elements::getElementLabel($code) ?: $code)),
 			];
 		}
 		return self::$cache[$key] = $rows;
 	}
 
-	/** @return array{element_id: int, datatype: int, root_code: string}|null */
+	/** @return array{element_id: int, datatype: int}|null */
 	public static function elementInfo(string $code): ?array
 	{
 		$key = 'el/' . $code;
@@ -288,14 +287,12 @@ final class FieldCatalog
 			return self::$cache[$key];
 		}
 		$res = Schema::db()->query(
-			'SELECT e.element_id, e.datatype, r.element_code AS root_code FROM ca_metadata_elements e
-			 LEFT JOIN ca_metadata_elements r ON r.element_id = e.hier_element_id
-			 WHERE e.element_code = ? AND e.deleted = 0 LIMIT 1',
+			'SELECT element_id, datatype FROM ca_metadata_elements WHERE element_code = ? AND deleted = 0 LIMIT 1',
 			[$code]
 		);
 		$info = null;
 		if ($res && $res->nextRow()) {
-			$info = ['element_id' => (int)$res->get('element_id'), 'datatype' => (int)$res->get('datatype'), 'root_code' => (string)($res->get('root_code') ?: $code)];
+			$info = ['element_id' => (int)$res->get('element_id'), 'datatype' => (int)$res->get('datatype')];
 		}
 		return self::$cache[$key] = $info;
 	}
@@ -790,9 +787,6 @@ final class FieldCatalog
 		}
 		return I18n::t('catalog.refusal.free_template', ['tables' => implode(', ', $foreign), 'table' => $table]);
 	}
-
-	/** French wording of the refusal prefix; messages use aclRefusalPrefix(). */
-	public const ACL_REFUSAL_PREFIX = 'Lecture d\'une autre table refusée';
 
 	public static function aclRefusalPrefix(): string
 	{

@@ -15,9 +15,9 @@ export const LABEL_PRESETS = [
 ]
 
 export const PAPERS = [
-  { id: 'A5', label: 'A5', w: 148, h: 210 },
-  { id: 'A4', label: 'A4', w: 210, h: 297 },
-  { id: 'A3', label: 'A3', w: 297, h: 420 },
+  { id: 'A5' },
+  { id: 'A4' },
+  { id: 'A3' },
 ]
 
 export const LABEL_MIN = 10

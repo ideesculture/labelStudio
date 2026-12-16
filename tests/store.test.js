@@ -66,17 +66,10 @@ describe('store element actions', () => {
     const ids = () => state.template.elements.map((e) => e.id)
     state.template.elements = ['a', 'b', 'c', 'd'].map((id) => el(id, 0, 0, 1, 1))
     state.ui.selected = ['b']
-    reorder('up')
-    expect(ids()).toEqual(['a', 'c', 'b', 'd'])
-    reorder('down')
-    expect(ids()).toEqual(['a', 'b', 'c', 'd'])
     reorder('front')
     expect(ids()).toEqual(['a', 'c', 'd', 'b'])
     reorder('back')
     expect(ids()).toEqual(['b', 'a', 'c', 'd'])
-    state.ui.selected = ['a', 'd']
-    reorder('up')
-    expect(ids()).toEqual(['b', 'c', 'a', 'd'])
   })
 })
 

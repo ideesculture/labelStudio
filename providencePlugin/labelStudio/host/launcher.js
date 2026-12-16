@@ -42,24 +42,23 @@
     return C.hostUrl + '?' + qs(p);
   }
 
-  function closeOverlay(refresh) {
+  function closeOverlay() {
     if (!overlay) { return; }
     overlay.parentNode.removeChild(overlay);
     overlay = null; frame = null;
     document.documentElement.style.overflow = savedOverflow || '';
     if (savedTitle !== null) { document.title = savedTitle; savedTitle = null; }
-    if (refresh) { location.reload(); }
   }
 
   function requestClose() {
     if (!frame) { return; }
     var loading = overlay && overlay.getAttribute('data-ready') !== '1';
-    if (loading) { closeOverlay(false); return; }
-    try { frame.contentWindow.postMessage({ ns: NS, v: V, type: 'close-request' }, location.origin); } catch (e) { closeOverlay(false); }
+    if (loading) { closeOverlay(); return; }
+    try { frame.contentWindow.postMessage({ ns: NS, v: V, type: 'close-request' }, location.origin); } catch (e) { closeOverlay(); }
   }
 
   function openOverlay(src) {
-    closeOverlay(false);
+    closeOverlay();
     savedOverflow = document.documentElement.style.overflow;
     savedTitle = document.title;
     document.documentElement.style.overflow = 'hidden';
@@ -74,7 +73,7 @@
     btn.type = 'button';
     btn.className = 'labelstudio-close';
     btn.textContent = (C.texts && C.texts.close) || 'Close';
-    btn.onclick = function () { closeOverlay(false); }; // until "ready"
+    btn.onclick = function () { closeOverlay(); }; // until "ready"
     frame = document.createElement('iframe');
     frame.name = FRAME;
     frame.title = 'labelstudio';
@@ -83,7 +82,6 @@
     overlay.appendChild(frame);
     document.body.appendChild(overlay);
     if (src) { frame.src = src; }
-    return frame;
   }
 
   function onReady() {
@@ -99,11 +97,11 @@
     if (!m || m.ns !== NS || m.v !== V) { return; }
     switch (m.type) {
       case 'ready': onReady(); break;
-      case 'close': closeOverlay(!!m.refresh); break;
+      case 'close': closeOverlay(); break;
       case 'navigate':
-        if (safePath(m.url)) { closeOverlay(false); location.href = m.url; }
+        if (safePath(m.url)) { closeOverlay(); location.href = m.url; }
         break;
-      case 'session-expired': closeOverlay(false); location.reload(); break;
+      case 'session-expired': closeOverlay(); location.reload(); break;
       case 'title': if (typeof m.title === 'string') { document.title = m.title; } break;
     }
   });
@@ -119,7 +117,7 @@
     f.action = C.openUrl;
     f.target = target;
     f.style.display = 'none';
-    var fields = { csrfToken: token || '', table: table, ids: ids.join(','), embed: mode === 'iframe' ? '1' : '0', 'return': here(), route: 'imprimer' };
+    var fields = { csrfToken: token || '', table: table, ids: ids.join(','), embed: mode === 'iframe' ? '1' : '0', 'return': here() };
     for (var k in fields) {
       if (fields.hasOwnProperty(k)) { var i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = fields[k]; f.appendChild(i); }
     }
@@ -161,7 +159,6 @@
 
   // LsHost/Open spends the token (single use in recent Providence versions): get a new one for the next submission.
   function renewToken(link) {
-    if (!C.statusUrl) { return; }
     var x = new XMLHttpRequest();
     x.open('GET', C.statusUrl);
     x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');

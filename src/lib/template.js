@@ -5,7 +5,7 @@ import { t } from './i18n.js'
 let seq = 0
 export const uid = () => 'e' + Date.now().toString(36) + (seq++).toString(36)
 
-export const DEFAULT_STYLE = {
+const DEFAULT_STYLE = {
   font: 'arial',
   size: 8,
   weight: 400,
@@ -24,7 +24,7 @@ export const DEFAULT_STYLE = {
   radius: 0,
 }
 
-export const DEFAULT_SHAPE = { strokeWidth: 0.3, strokeColor: '#000000', dash: 'solid', fill: '' }
+const DEFAULT_SHAPE = { strokeWidth: 0.3, strokeColor: '#000000', dash: 'solid', fill: '' }
 
 export const DEFAULT_LABEL = {
   width: 70, height: 37, radius: 0, bg: '#ffffff', showCut: true, safety: 2, showSafety: true,
@@ -138,7 +138,7 @@ function mergeEl(raw) {
 }
 
 // The interface adds 'file' to the scopes of the API: a template read from a file, outside the library
-export const API_SCOPES = ['global', 'group', 'user']
+const API_SCOPES = ['global', 'group', 'user']
 const SCOPES_KNOWN = [...API_SCOPES, 'file']
 // Written up to 1.0.0-rc.18 in drafts, demo libraries and version 1 files: read only
 const LEGACY_SCOPES = { national: 'global', region: 'group', personal: 'user' }
@@ -152,7 +152,7 @@ const SPECIAL = ['free', 'today', 'input']
 /** ca_… or t_… */
 export const isFieldKey = (k) => typeof k === 'string' && FIELD_KEY.test(k)
 /** op_*, ct_*, mo_*, lo_* */
-export const isDemoKey = (k) => typeof k === 'string' && !!demoField(k) && !isFieldKey(k)
+const isDemoKey = (k) => typeof k === 'string' && !!demoField(k) && !isFieldKey(k)
 
 // the pixel size, optional, is kept only when positive
 function imageFrom(raw) {
@@ -290,7 +290,6 @@ export function createDefaultTemplate({ table = 'ca_objects', keys = DEMO_DEFAUL
   els.push(band)
   if (keys.place) els.push(textEl(keys.place, 3, 27.5, 64, 7.5, { size: 6.5, weight: 600, color: '#ffffff', fit: 'shrink', lineHeight: 1.1 }))
   return normalizeTemplate({
-    version: 1,
     table,
     name: t('Label 70 x 37'),
     label: { ...DEFAULT_LABEL },

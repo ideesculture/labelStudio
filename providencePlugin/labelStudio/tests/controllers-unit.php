@@ -672,7 +672,7 @@ $limited = static function (StubResponse $r, string $sent): bool {
 };
 RateLimit::$now = 1_800_000_000; // start of a minute: the window stays the same during the tests
 
-// wkhtmltopdf path left in the settings table: ignored and reported
+// wkhtmltopdf path left in the settings table: no effect
 $tok = caGenerateCSRFToken();
 $r = api('SettingsSave', 'POST', $tok, [], json_encode(['wkhtmltopdfPath' => '/usr/bin/wkhtmltopdf']));
 $errs = $r->json()['error']['details']['errors'] ?? [];
@@ -680,11 +680,9 @@ check('SettingsSave wkhtmltopdfPath: 422, refused (configuration file only)', $r
 $r = api('Settings', 'GET');
 check('Settings: no wkhtmltopdfPath', $r->code === 200 && !array_key_exists('wkhtmltopdfPath', (array)($r->json()['data'] ?? [])), $r->content);
 Schema::$tables = ['labelstudio_settings'];
-$GLOBALS['SQL'] = [];
 Schema::$db = new class {
 	public function query($sql, $params = [])
 	{
-		$GLOBALS['SQL'][] = $sql . ' ' . json_encode($params);
 		return new class {
 			private array $rows = [['setting_key' => 'wkhtmltopdfPath', 'value' => '"/var/www/upload/wkhtmltopdf"'], ['setting_key' => 'openMode', 'value' => '"tab"']];
 			private ?array $row = null;
@@ -701,13 +699,9 @@ Schema::$db = new class {
 	}
 };
 Settings::reset();
-check('legacy setting in the table: read as ignored, other settings kept', Settings::legacyEnginePath() === '/var/www/upload/wkhtmltopdf'
-	&& Settings::get('openMode') === 'tab' && !array_key_exists('wkhtmltopdfPath', Settings::all()));
+check('wkhtmltopdfPath in the table: not read, other settings kept', Settings::get('openMode') === 'tab' && !array_key_exists('wkhtmltopdfPath', Settings::all()));
 $r = api('Settings', 'GET');
-$GLOBALS['SQL'] = [];
-$r = api('SettingsSave', 'POST', caGenerateCSRFToken(), [], json_encode(['openMode' => 'iframe']));
-check('legacy setting: removed by the next saving of an administrator (point 7)', $r->code === 200
-	&& (bool)array_filter($GLOBALS['SQL'], static fn (string $q): bool => str_starts_with($q, 'DELETE FROM labelstudio_settings WHERE setting_key = ?') && str_contains($q, 'wkhtmltopdfPath')), $r->content . json_encode($GLOBALS['SQL']));
+check('wkhtmltopdfPath in the table: absent from Settings', $r->code === 200 && ($r->json()['data']['openMode'] ?? '') === 'tab' && !str_contains($r->content, 'wkhtmltopdf'), $r->content);
 Schema::$tables = [];
 Schema::$db = null;
 Settings::reset();

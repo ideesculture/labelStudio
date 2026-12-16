@@ -62,22 +62,19 @@ final class RecordData
 	 * @param list<int> $ids
 	 * @param array<string, array<string, mixed>> $fields already authorised
 	 * @param list<string>|null $restrictTypes type codes, null: all
-	 * @return array{records: list<array<string, mixed>>, denied: list<int>, missing: list<int>, excluded: list<int>}
+	 * @return array{records: list<array<string, mixed>>, denied: list<int>, missing: list<int>}
 	 */
 	public static function fetch(\ca_users $user, string $table, array $ids, array $fields, ?array $restrictTypes = null): array
 	{
 		[$allowed, $denied, $missing] = Access::filterReadable($user, $table, $ids);
 		$typeIds = FieldCatalog::typeIdsOf($table, $allowed);
 		$codes = FieldCatalog::typeCodeMap($table);
-		$excluded = [];
 		if ($restrictTypes) {
 			$keep = [];
 			foreach ($allowed as $id) {
 				$code = isset($typeIds[$id]) ? ($codes[$typeIds[$id]] ?? null) : null;
 				if ($code !== null && in_array($code, $restrictTypes, true)) {
 					$keep[] = $id;
-				} else {
-					$excluded[] = $id;
 				}
 			}
 			$allowed = $keep;
@@ -99,7 +96,7 @@ final class RecordData
 				];
 			}
 		}
-		return ['records' => $records, 'denied' => $denied, 'missing' => $missing, 'excluded' => $excluded];
+		return ['records' => $records, 'denied' => $denied, 'missing' => $missing];
 	}
 
 	/**

@@ -49,7 +49,6 @@ return [
 	'host.engine_source.providence' => "Source : Providence (wkhtmltopdf_app de external_applications.conf).",
 	'host.engine_source.default' => "Source : par défaut (/usr/local/bin/wkhtmltopdf, emplacement du paquet wkhtmltox 0.12.6.1).",
 	'host.engine_source.path' => "Source : détecté dans un répertoire système.",
-	'host.ignored_setting' => "Un chemin de wkhtmltopdf ({path}) enregistré depuis cet écran par une version précédente est ignoré et n'est jamais exécuté. Pour l'utiliser, inscrivez-le dans conf/labelstudio.conf (copie de conf/labelstudio.conf.exemple), puis cliquez sur « Vérifier de nouveau » :",
 	'host.sandbox.isolated' => "Bac à sable {program} : le rendu fonctionne, réseau coupé.",
 	'host.sandbox.open' => "Bac à sable {program} : le rendu fonctionne, mais le réseau n'est PAS coupé (vérifiez les options de sandbox_command).",
 	'host.sandbox.unknown' => "Bac à sable {program} : le rendu fonctionne ; la coupure du réseau n'a pas pu être vérifiée.",
@@ -79,7 +78,6 @@ return [
 	'error.SCHEMA_NEWER' => "La base est plus récente que le plugin : modification désactivée.",
 	'error.ENGINE_UNAVAILABLE' => "L'impression d'étiquettes n'est pas disponible sur ce serveur (wkhtmltopdf).",
 	'error.ENGINE_MISSING' => "Le programme qui produit les étiquettes en PDF (wkhtmltopdf) est introuvable sur le serveur ou n'est plus utilisable. Prévenez l'administrateur.",
-	'error.NOT_IMPLEMENTED' => "Fonction prévue dans un lot ultérieur, pas encore disponible.",
 	'error.JOB_NOT_READY' => "Le document n'est pas encore prêt.",
 	'error.JOB_EXPIRED' => "Le document a expiré.",
 	'error.RATE_LIMITED' => "Trop de requêtes, réessayez dans un instant.",
@@ -108,7 +106,6 @@ return [
 
 	'launcher.record_button' => "Étiquettes",
 	'launcher.set_button' => "Étiquettes de l'ensemble",
-	'launcher.block_title' => "Étiquettes",
 	'launcher.print_all' => "Imprimer des étiquettes… (tous les résultats : {count})",
 	'launcher.print_checked' => "Les {count} fiches cochées",
 	'launcher.no_results' => "Aucun résultat à imprimer.",
@@ -124,7 +121,6 @@ return [
 	'settings.memory_limit' => "valeur de 128M à 2G attendue, par exemple 1024M",
 	'settings.boolean' => "booléen attendu",
 	'settings.date_format' => "motif fait de dd, MM, yyyy ou yy et des séparateurs / . - ou espace attendu, par exemple dd/MM/yyyy",
-	'settings.engine_path_conf' => "le chemin de wkhtmltopdf n'est plus un réglage : inscrivez-le dans conf/labelstudio.conf (wkhtmltopdf_path) ou dans external_applications.conf",
 
 	'api.table_unsupported' => "Table absente ou non prise en charge.",
 	'api.param_integer' => "Paramètre {name} : entier attendu.",

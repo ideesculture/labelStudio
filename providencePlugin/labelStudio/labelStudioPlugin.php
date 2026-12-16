@@ -12,13 +12,10 @@ use LabelStudio\I18n;
 use LabelStudio\Launcher;
 use LabelStudio\Plugin;
 use LabelStudio\WidgetWrapper;
-use LabelStudio\Print\Engine;
 
 /** Plugin entry point. The constructor runs on every page: no SQL query there. */
 class labelStudioPlugin extends BaseApplicationPlugin
 {
-	public const VERSION = Plugin::VERSION;
-
 	public function __construct($plugin_path = null)
 	{
 		$this->description = I18n::t('plugin.description');
@@ -42,18 +39,6 @@ class labelStudioPlugin extends BaseApplicationPlugin
 	public static function getRoleActionList()
 	{
 		return Access::roleActionList();
-	}
-
-	/** Same list; Providence 2.0 does not call this hook for application plugins. */
-	public function hookGetRoleActionList($role_list)
-	{
-		if (!is_array($role_list)) {
-			$role_list = [];
-		}
-		foreach (Access::roleActionList() as $code => $info) {
-			$role_list[$code] = $info;
-		}
-		return $role_list;
 	}
 
 	/** Purges and recovers stuck PDF jobs, if a cron runs the Providence periodic tasks. */

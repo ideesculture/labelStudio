@@ -160,7 +160,6 @@ function step(f, d) {
 .bar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; background: var(--accent); color: #fff; }
 .brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .title { opacity: .85; }
-.spacer { flex: 1; }
 .bar .link { color: #e6edff; background: transparent; border: 0; display: inline-flex; gap: 6px; align-items: center; }
 main { max-width: 980px; margin: 0 auto; padding: 28px 24px 60px; }
 section { background: #fff; border: 1px solid var(--border, #e3e6ea); border-radius: 10px; padding: 18px 22px; margin-bottom: 18px; }

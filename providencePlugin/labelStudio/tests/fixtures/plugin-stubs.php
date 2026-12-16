@@ -215,7 +215,7 @@ namespace LabelStudio\Print {
 			return self::$missing;
 		}
 
-		public static function isOk(bool $allowCheck = true): bool
+		public static function isOk(): bool
 		{
 			return true;
 		}

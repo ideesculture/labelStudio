@@ -58,8 +58,8 @@ export const spaces = reactive({
 export const SCOPES = reactive({
   global: computed(() => ({ label: wording.value.all, badge: wording.value.allBadge, icon: 'globe', shared: true })),
   group: computed(() => ({ label: wording.value.group, badge: wording.value.groupBadge, icon: 'pin', shared: true })),
-  user: { label: t('My templates'), badge: t('Personal'), icon: 'user', shared: false },
-  file: { label: t('File'), badge: t('File'), icon: 'file', shared: false },
+  user: { label: t('My templates'), badge: t('Personal'), shared: false },
+  file: { label: t('File'), badge: t('File'), shared: false },
 })
 
 // Adapter: list() -> entries, or null when never initialised; writeAll(entries)
@@ -93,8 +93,8 @@ function entryFromRecord(rec) {
   const raw = rec.template || { schemaVersion: 2, name: rec.name, label: { width: 70, height: 37 }, elements: [] }
   const tpl = normalizeTemplate({ ...raw, scope })
   Object.assign(tpl, { id, scope, name: rec.name })
-  return { id, serverId: rec.id, revision: rec.revision, editable: !!rec.editable, name: rec.name, scope,
-    group: rec.group || null, types: rec.types || [], table: rec.table, updatedAt: Date.parse(rec.updatedOn) || Date.now(), template: tpl }
+  return { id, serverId: rec.id, revision: rec.revision, name: rec.name, scope,
+    group: rec.group || null, table: rec.table, updatedAt: Date.parse(rec.updatedOn) || Date.now(), template: tpl }
 }
 
 function replaceEntry(entry, oldId = entry.id) {
@@ -215,9 +215,7 @@ export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = n
   if (!tpl.id || tpl.scope !== scope || !getEntry(tpl.id)) tpl.id = 'm' + uid()
   tpl.scope = scope
   const entry = entryOf(tpl, scope)
-  const i = library.items.findIndex((e) => e.id === tpl.id)
-  if (i >= 0) library.items.splice(i, 1, entry)
-  else library.items.push(entry)
+  replaceEntry(entry)
   await persist()
   return entry
 }

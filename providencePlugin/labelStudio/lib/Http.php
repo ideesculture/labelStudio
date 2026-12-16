@@ -52,7 +52,6 @@ final class Http
 		'UNSUPPORTED_MEDIA_TYPE' => 415,
 		'RATE_LIMITED' => 429,
 		'INTERNAL_ERROR' => 500,
-		'NOT_IMPLEMENTED' => 501,
 		'NOT_INSTALLED' => 503,
 		'SCHEMA_OUTDATED' => 503,
 		'SCHEMA_NEWER' => 503,
@@ -64,7 +63,7 @@ final class Http
 		200 => 'OK', 202 => 'Accepted', 303 => 'See Other', 400 => 'Bad Request', 403 => 'Forbidden',
 		404 => 'Not Found', 405 => 'Method Not Allowed', 409 => 'Conflict', 410 => 'Gone',
 		413 => 'Payload Too Large', 415 => 'Unsupported Media Type', 422 => 'Unprocessable Entity', 429 => 'Too Many Requests',
-		500 => 'Internal Server Error', 501 => 'Not Implemented', 503 => 'Service Unavailable',
+		500 => 'Internal Server Error', 503 => 'Service Unavailable',
 	];
 
 	public static function reason(int $status): string
@@ -225,9 +224,9 @@ final class Http
 	}
 
 	/** @return int|false|null null when missing or empty, false when invalid */
-	public static function intParam(object $request, string $name, array $sources = ['GET', 'POST', 'PATH']): int|false|null
+	public static function intParam(object $request, string $name): int|false|null
 	{
-		$value = self::param($request, $name, 10, $sources);
+		$value = self::param($request, $name, 10);
 		if ($value === '') {
 			return null;
 		}
@@ -342,7 +341,7 @@ final class Http
 	 * Sends the headers already set, then the file in chunks. Leave the response content empty.
 	 * @return int bytes sent, -1 when the file cannot be opened
 	 */
-	public static function streamFile(object $response, string $path, int $chunk = 65536): int
+	public static function streamFile(object $response, string $path): int
 	{
 		if (self::$beforeOpen !== null) {
 			(self::$beforeOpen)($path);
@@ -357,7 +356,7 @@ final class Http
 		$sent = 0;
 		try {
 			while (!feof($fh)) {
-				$data = fread($fh, $chunk);
+				$data = fread($fh, 65536);
 				if ($data === false || $data === '') {
 					break;
 				}

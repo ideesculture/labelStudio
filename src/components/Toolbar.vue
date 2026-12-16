@@ -95,12 +95,6 @@ function rec(d) {
 .back { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 0; background: transparent; color: var(--text-2); font-size: 12.5px; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
 .back:hover { background: var(--accent-soft); color: var(--accent); }
 .bname { font-weight: 700; font-size: 13px; letter-spacing: -.01em; }
-.tname {
-  width: 170px; min-width: 80px; height: 26px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius-sm);
-  background: transparent; color: var(--text-2); font-weight: 500; text-overflow: ellipsis;
-}
-.tname:hover { border-color: var(--border-strong); }
-.tname:focus { outline: none; border-color: var(--accent); background: var(--panel); color: var(--text); box-shadow: 0 0 0 3px var(--accent-soft-2); }
 .screens { display: flex; gap: 2px; padding: 2px; background: #eceef1; border-radius: var(--radius); flex: none; }
 .scr { height: 24px; padding: 0 9px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .scr:hover { color: var(--text); }
@@ -110,8 +104,7 @@ function rec(d) {
   height: 26px; max-width: 230px; min-width: 90px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--panel); text-overflow: ellipsis; font-size: 11.5px;
 }
-.saved { display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 11px; white-space: nowrap; margin-right: 4px; }
 @media (max-width: 1500px) { .bname { display: none; } }
 @media (max-width: 1300px) { .recnav { display: none; } }
-@media (max-width: 1180px) { .recsel { max-width: 120px; } .tname { width: 110px; } }
+@media (max-width: 1180px) { .recsel { max-width: 120px; } }
 </style>

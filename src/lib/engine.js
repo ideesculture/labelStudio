@@ -54,11 +54,10 @@ export const engineReady = () => engineLoad
 /** undefined until the engine is loaded; see engineReady */
 export const lsp = () => window.LabelStudioPrint
 
-export const fontsReady = ref(false)
 /** Incremented on every font change: cached renderings must be redone. */
 export const fontsEpoch = ref(0)
 
-let fontBase = null
+let fontsRequested = false
 // Past it, text is measured with whatever has loaded
 const FONTS_TIMEOUT_MS = 8000
 
@@ -101,18 +100,15 @@ export function browserTooOld(win = window) {
   return ok ? null : t('This browser is too old to show and print the labels directly: update it. The PDF made by the server is still available.')
 }
 
-let declaredFaces = []
-
 /** Waits for the fonts, FONTS_TIMEOUT_MS at most. Plugin: FontFace API only. Demo: the <style> of the engine. */
-export function initFonts(base = defaultFontBase()) {
-  if (fontBase === base) return
-  fontBase = base
+export function initFonts() {
+  if (fontsRequested) return
+  fontsRequested = true
+  const base = defaultFontBase()
   const tooOld = browserTooOld()
   const fontFaces = tooOld ? null : fontFacesFor(window, base)
   if (fontFaces) {
-    for (const f of declaredFaces) document.fonts.delete(f)
     for (const f of fontFaces) document.fonts.add(f)
-    declaredFaces = fontFaces
   } else if (!tooOld) {
     lsp().injectFontFaces(base, [])
   }
@@ -125,7 +121,6 @@ export function initFonts(base = defaultFontBase()) {
   lsp().whenFontsReady(faces, (err) => {
     if (err) console.warn('labelstudio: fonts', err.code, err.message)
     lsp().clearCache()
-    fontsReady.value = true
     fontsEpoch.value++
   }, FONTS_TIMEOUT_MS)
 }

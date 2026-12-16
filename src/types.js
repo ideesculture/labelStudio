@@ -50,11 +50,9 @@
  * @property {string} id
  * @property {number} [serverId] plugin: id of the TemplateRecord
  * @property {number} [revision]
- * @property {boolean} [editable]
  * @property {string} name
  * @property {'global'|'group'|'user'} scope
  * @property {object|null} [group]
- * @property {string[]} [types]
  * @property {string} [table]
  * @property {number} updatedAt
  * @property {Template} template

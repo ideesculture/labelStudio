@@ -10,7 +10,6 @@ namespace LabelStudio\Print;
 use LabelStudio\EventLog;
 use LabelStudio\I18n;
 use LabelStudio\Plugin;
-use LabelStudio\Settings;
 
 /**
  * Lookup and verification of wkhtmltopdf.
@@ -507,9 +506,9 @@ final class Engine
 		return $why;
 	}
 
-	public static function isOk(bool $allowCheck = true): bool
+	public static function isOk(): bool
 	{
-		return (self::state($allowCheck)['state'] ?? '') === 'ok';
+		return (self::state()['state'] ?? '') === 'ok';
 	}
 
 	/**
@@ -626,7 +625,6 @@ final class Engine
 			'checkedAt' => Plugin::isoDate(time()),
 			'asyncWorker' => function_exists('fastcgi_finish_request'),
 			'sandbox' => null,
-			'renderVersion' => Document::usesStub() ? 'stub' : Plugin::VERSION,
 		];
 	}
 
@@ -687,12 +685,10 @@ final class Engine
 		if (!$configure) {
 			return [
 				'state' => (string)($state['state'] ?? 'missing'), 'name' => 'wkhtmltopdf', 'version' => null, 'patchedQt' => null,
-				'path' => null, 'source' => null, 'reason' => null, 'sandbox' => null, 'ignoredSetting' => null,
+				'path' => null, 'source' => null, 'reason' => null, 'sandbox' => null,
 			];
 		}
 		$state['sandbox'] ??= null;
-		// path left in the settings table by an old version: reported until the configuration file has one
-		$state['ignoredSetting'] = Plugin::conf('wkhtmltopdf_path') === null ? Settings::legacyEnginePath() : null;
 		return $state;
 	}
 

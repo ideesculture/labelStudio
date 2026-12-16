@@ -19,12 +19,7 @@ final class LabelMakerDefaults
 		return is_file($dir . '/conf/labelMaker.conf') ? $dir : null;
 	}
 
-	public static function reset(): void
-	{
-		self::$byTable = null;
-	}
-
-	/** @return list<array<string, mixed>> {label, kind, bundle|template, keyHint, origin} */
+	/** @return list<array<string, mixed>> {label, kind, bundle|template, keyHint} */
 	public static function fieldsFor(string $table): array
 	{
 		if (self::$byTable === null) {
@@ -61,10 +56,10 @@ final class LabelMakerDefaults
 					$label = trim((string)($opts['titre'] ?? ''));
 					$tpl = trim(html_entity_decode((string)($opts['display_template'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 					if ($tpl !== '') {
-						$push($table, ['label' => $label !== '' ? $label : self::elementLabel($code), 'kind' => 'template', 'template' => $tpl, 'keyHint' => $code, 'origin' => 'conf']);
+						$push($table, ['label' => $label !== '' ? $label : self::elementLabel($code), 'kind' => 'template', 'template' => $tpl, 'keyHint' => $code]);
 					} elseif (preg_match('/^[A-Za-z0-9_]+$/', $code)) {
 						$bundle = $code === 'preferred_labels' ? FieldCatalog::labelBundle($table) : $table . '.' . $code;
-						$push($table, ['label' => $label, 'kind' => 'bundle', 'bundle' => $bundle, 'keyHint' => $code, 'origin' => 'conf']);
+						$push($table, ['label' => $label, 'kind' => 'bundle', 'bundle' => $bundle, 'keyHint' => $code]);
 					}
 				}
 			}
@@ -84,9 +79,9 @@ final class LabelMakerDefaults
 					$t = $b['template'];
 					if (preg_match('/^\^(ca_[a-z_]+)\.([A-Za-z0-9_.]+)$/', $t, $m) && $m[1] === $table) {
 						$bundle = $m[2] === 'preferred_labels' ? FieldCatalog::labelBundle($table) : $table . '.' . $m[2];
-						$push($table, ['label' => $b['label'], 'kind' => 'bundle', 'bundle' => $bundle, 'keyHint' => $m[2], 'origin' => 'layout']);
+						$push($table, ['label' => $b['label'], 'kind' => 'bundle', 'bundle' => $bundle, 'keyHint' => $m[2]]);
 					} else {
-						$push($table, ['label' => $b['label'], 'kind' => 'template', 'template' => $t, 'keyHint' => $b['id'], 'origin' => 'layout']);
+						$push($table, ['label' => $b['label'], 'kind' => 'template', 'template' => $t, 'keyHint' => $b['id']]);
 					}
 				}
 			}

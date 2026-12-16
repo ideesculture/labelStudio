@@ -146,7 +146,7 @@ async function renewToken(signal) {
 
 // POST requests leave one at a time, since a token must never be sent by two at once. Waiting ones leave by priority,
 // then in order of arrival. background: readings and logs nobody waits for
-export const PRIORITIES = { cancel: 0, user: 1, background: 2 }
+const PRIORITIES = { cancel: 0, user: 1, background: 2 }
 const waiting = [] // { rank, order, start, signal, onAbort }
 let postRunning = false
 let arrivals = 0
@@ -311,7 +311,7 @@ async function call(method, action, { query = null, body = null, signal = null, 
   }
   // the session is valid (again, after a new login)
   sessionExpired = false
-  return { data: json.data, meta: json.meta || null, status: res.status }
+  return { data: json.data, meta: json.meta || null }
 }
 
 /** options: signal (AbortSignal), timeoutMs (see TIMEOUTS), priority of a POST (see PRIORITIES) */

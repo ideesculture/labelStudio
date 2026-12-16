@@ -12,7 +12,6 @@ describe('lib/text', () => {
     expect(firstFreeName('Group', new Set())).toBe('Group')
     expect(firstFreeName('Group', new Set(['Group', 'Group (2)']))).toBe('Group (3)')
     expect(firstFreeName('Group', new Set(['Group', 'Group 2']), (b, n) => b + ' ' + n)).toBe('Group 3')
-    expect(firstFreeName('A', (name) => name === 'A')).toBe('A (2)')
   })
 
   it('gives library names in the “name (n)” format', () => {

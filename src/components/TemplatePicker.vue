@@ -17,10 +17,9 @@ import TemplateThumb from './TemplateThumb.vue'
 import { t, tn } from '../lib/i18n'
 import { onTabKeydown } from '../lib/tabs'
 
-const props = defineProps({
+defineProps({
   record: { type: Object, default: null },
   selectedId: { type: String, default: null },
-  initialTab: { type: String, default: 'shared' },
   pickLabel: { type: String, default: t('Choose') },
   // right to edit templates
   canCreate: { type: Boolean, default: true },
@@ -32,7 +31,7 @@ const TABS = [
   { id: 'user', icon: 'user', label: t('My templates'), hint: t('Your personal templates, which you can edit') },
   { id: 'file', icon: 'fileUp', label: t('Load a file'), hint: t('A template you received or exported, in .json format') },
 ]
-const tab = ref(props.initialTab)
+const tab = ref('shared')
 const q = ref('')
 const tabIds = TABS.map((tb) => tb.id)
 const uid = useId()

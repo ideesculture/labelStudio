@@ -4,7 +4,7 @@ import { readHostBoot } from './hostBoot'
 const NS = 'labelstudio'
 const V = 1
 
-export const embedded = typeof window !== 'undefined' && window.parent !== window
+const embedded = typeof window !== 'undefined' && window.parent !== window
 
 export function postToParent(type, data = {}) {
   if (!embedded) return
@@ -35,11 +35,11 @@ function runCloseHooks() {
 }
 
 /** In an iframe, posts the close message; otherwise closes the window or goes to the return URL. */
-export async function closeApp({ refresh = false, force = false } = {}) {
-  if (!force && closeGuard && (await closeGuard()) === false) return false
+export async function closeApp() {
+  if (closeGuard && (await closeGuard()) === false) return false
   runCloseHooks()
   if (embedded) {
-    postToParent('close', { refresh })
+    postToParent('close')
     return true
   }
   const boot = readHostBoot() || {}

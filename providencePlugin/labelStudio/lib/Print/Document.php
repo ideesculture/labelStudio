@@ -15,18 +15,6 @@ final class Document
 	/** No value can close the <script> element. */
 	public const JSON_FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 
-	/** Development checkouts have no render.js: the test stub replaces it. */
-	public static function rendererFile(): string
-	{
-		$render = Plugin::path('print/render.js');
-		return is_file($render) ? $render : Plugin::path('tests/fixtures/render-stub.js');
-	}
-
-	public static function usesStub(): bool
-	{
-		return !is_file(Plugin::path('print/render.js'));
-	}
-
 	public static function fontBaseFile(): string
 	{
 		return 'file://' . str_replace('%2F', '/', rawurlencode(Plugin::path('fonts/ttf'))) . '/';
@@ -39,7 +27,7 @@ final class Document
 	 * @param array<string, string> $inputs
 	 * @return array<string, mixed>
 	 */
-	public static function printDocument(array $template, array $sheet, array $records, array $inputs, string $today, int $maxPages, int $from = 1, ?int $to = null): array
+	public static function printDocument(array $template, array $sheet, array $records, array $inputs, string $today, int $maxPages, ?int $to = null): array
 	{
 		return [
 			'v' => 1,
@@ -50,7 +38,7 @@ final class Document
 			'inputs' => (object)$inputs,
 			'today' => $today,
 			'fontBase' => self::fontBaseFile(),
-			'pageRange' => ['from' => max(1, $from), 'to' => $to],
+			'pageRange' => ['from' => 1, 'to' => $to],
 			'limits' => ['maxPages' => max(1, $maxPages)],
 		];
 	}
@@ -111,7 +99,7 @@ final class Document
 		if (!is_string($json)) {
 			throw new \RuntimeException('PrintDocument cannot be serialised: ' . json_last_error_msg());
 		}
-		$scripts = self::readAsset('print/vendor/qrcode.js') . "\n" . (string)file_get_contents(self::rendererFile());
+		$scripts = self::readAsset('print/vendor/qrcode.js') . "\n" . (string)file_get_contents(Plugin::path('print/render.js'));
 		return "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>"
 			. htmlspecialchars($title, ENT_QUOTES | ENT_HTML5, 'UTF-8') . "</title>\n"
 			. '<style>' . self::inline(self::fontFaceCss(), 'style') . "</style>\n"

@@ -558,7 +558,7 @@ $expo = $r['data']['exposure']['state'] ?? null;
 check('lot B: EngineCheck gives the exposure of the files (' . var_export($expo, true) . ')', in_array($expo, ['protected', 'exposed', 'unverified'], true), substr($c['admin']->raw, 0, 300));
 check('lot B: files of the plugin and of the temporary directory not exposed on the staging instance', $expo !== 'exposed', json_encode($r['data']['exposure'] ?? null));
 $r = $c['lsutilisateur']->get('Status');
-check('lot B: Status without the configure right: no exposure, no sandbox, no ignored path', !isset($r['data']['exposure']) && ($r['data']['engine']['sandbox'] ?? null) === null && ($r['data']['engine']['ignoredSetting'] ?? null) === null);
+check('lot B: Status without the configure right: no exposure, no sandbox', !isset($r['data']['exposure']) && ($r['data']['engine']['sandbox'] ?? null) === null);
 foreach (['/app/plugins/labelStudio/fonts/fonts.json', '/app/plugins/labelStudio/LISEZMOI.md', '/app/tmp/labelstudio/index.html', '/app/tmp/labelstudio/.htaccess'] as $path) {
 	$c['lsutilisateur']->request('GET', $path);
 	check('lot B: direct access to ' . $path . ': 403 or 404', in_array($c['lsutilisateur']->status, [403, 404], true), (string)$c['lsutilisateur']->status);

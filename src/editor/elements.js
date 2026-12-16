@@ -53,7 +53,7 @@ export function removeImage(id) {
   state.template.elements = state.template.elements.filter((e) => e.type !== 'image' || e.imageId !== id)
 }
 
-export function imageById(id) {
+function imageById(id) {
   return (state.template.images || []).find((i) => i.id === id) || null
 }
 
@@ -162,21 +162,9 @@ export function reorder(dir) {
   const list = state.template.elements
   const ids = new Set(state.ui.selected)
   if (!ids.size) return
-  if (dir === 'front' || dir === 'back') {
-    const sel = list.filter((e) => ids.has(e.id))
-    const rest = list.filter((e) => !ids.has(e.id))
-    state.template.elements = dir === 'front' ? [...rest, ...sel] : [...sel, ...rest]
-    return
-  }
-  const arr = [...list]
-  if (dir === 'up') {
-    for (let i = arr.length - 2; i >= 0; i--)
-      if (ids.has(arr[i].id) && !ids.has(arr[i + 1].id)) [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]]
-  } else {
-    for (let i = 1; i < arr.length; i++)
-      if (ids.has(arr[i].id) && !ids.has(arr[i - 1].id)) [arr[i], arr[i - 1]] = [arr[i - 1], arr[i]]
-  }
-  state.template.elements = arr
+  const sel = list.filter((e) => ids.has(e.id))
+  const rest = list.filter((e) => !ids.has(e.id))
+  state.template.elements = dir === 'front' ? [...rest, ...sel] : [...sel, ...rest]
 }
 
 export function moveElement(from, to) {

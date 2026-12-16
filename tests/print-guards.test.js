@@ -116,7 +116,7 @@ describe('browser too old, alternatives through the server (plugin)', () => {
     window.LABELSTUDIO_BOOT = structuredClone(BOOT)
     const { initFonts } = await import('../src/lib/engine.js')
     const { activeToast } = await import('../src/toast.js')
-    initFonts('/fonts/')
+    initFonts()
     expect(activeToast.value).toBeNull()
     expect(document.getElementById('ls-font-faces')).toBeNull()
   })

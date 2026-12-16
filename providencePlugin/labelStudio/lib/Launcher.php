@@ -128,7 +128,7 @@ final class Launcher
 	 * Plain click: iframe or tab, as set by openMode. Ctrl, Cmd or middle click: tab.
 	 * @param array<string, string|int> $params @param array<string, mixed> $opts
 	 */
-	private static function link(array $params, array $opts, ?string $returnUrl, string $label, string $class, ?string $html = null): string
+	private static function link(array $params, array $opts, ?string $returnUrl, string $label, string $class, string $html): string
 	{
 		$params['route'] = 'imprimer';
 		if ($returnUrl !== null) {
@@ -138,7 +138,7 @@ final class Launcher
 		$href = Plugin::hostUrl() . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 		$data = json_encode($opts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 		return '<a href="' . self::e($href) . '" target="_blank" rel="opener" class="labelstudio-launch ' . self::e($class) . '" data-labelstudio="' . self::e((string)$data) . '"'
-			. ($html !== null ? ' title="' . self::e($label) . '">' . $html : '>' . self::e($label)) . '</a>';
+			. ' title="' . self::e($label) . '">' . $html . '</a>';
 	}
 
 	private static function e(string $s): string

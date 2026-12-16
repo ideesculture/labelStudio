@@ -102,8 +102,10 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the ‚Äúwith patched qt‚Ä
             <p>{{ t('Schema version:') }} <strong>{{ schema.version }}</strong><span
               v-if="schema.state === 'newer'">{{ ' ' + t('(newer than plugin {version}: template editing disabled)', { version: startState.pluginVersion }) }}</span>.</p>
             <table v-if="(schema.history || []).length" class="hist">
-              <tr><th>{{ t('No.') }}</th><th>{{ t('Migration') }}</th><th>{{ t('Applied on') }}</th><th>{{ t('By') }}</th></tr>
-              <tr v-for="h in schema.history" :key="h.version"><td>{{ String(h.version).padStart(3, '0') }}</td><td>{{ h.name }}</td><td>{{ fmtDate(h.appliedOn) }}</td><td>{{ h.appliedBy }}</td></tr>
+              <tbody>
+                <tr><th>{{ t('No.') }}</th><th>{{ t('Migration') }}</th><th>{{ t('Applied on') }}</th><th>{{ t('By') }}</th></tr>
+                <tr v-for="h in schema.history" :key="h.version"><td>{{ String(h.version).padStart(3, '0') }}</td><td>{{ h.name }}</td><td>{{ fmtDate(h.appliedOn) }}</td><td>{{ h.appliedBy }}</td></tr>
+              </tbody>
             </table>
           </template>
         </section>
@@ -118,9 +120,6 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the ‚Äúwith patched qt‚Ä
             <dt v-if="engine.reason">{{ t('Reason') }}</dt><dd v-if="engine.reason">{{ engine.reason }}</dd>
             <template v-if="sandbox"><dt>{{ t('Sandbox') }}</dt><dd :class="sandbox.networkIsolated === true ? 'ok' : 'ko'">{{ sandboxText }}</dd></template>
           </dl>
-          <p v-if="engine.ignoredSetting" class="note warn ignored">
-            <Icon name="warning" :size="15" /><span>{{ t('A path of wkhtmltopdf saved from this screen by an earlier version ({path}) is ignored and never run. To use it, write it in conf/labelstudio.conf of the plugin (wkhtmltopdf_path), then click ‚ÄúCheck again‚Äù.', { path: engine.ignoredSetting }) }}</span>
-          </p>
           <p v-if="engine.state !== 'ok'" class="msg"><TextSlots :text="wkHelp"><template #command><code>apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb</code></template></TextSlots></p>
           <template v-if="exposure">
             <h2>{{ t('Direct access to the files') }}</h2>
@@ -148,7 +147,6 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the ‚Äúwith patched qt‚Ä
 .bar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; background: var(--accent); color: #fff; }
 .brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .title { opacity: .85; }
-.spacer { flex: 1; }
 .bar .link { color: #e6edff; background: transparent; border: 0; display: inline-flex; gap: 6px; align-items: center; }
 main { max-width: 860px; margin: 0 auto; padding: 28px 24px 60px; }
 section { background: #fff; border: 1px solid var(--border, #e3e6ea); border-radius: 10px; padding: 18px 22px; margin-bottom: 18px; }
@@ -163,6 +161,5 @@ h2 { font-size: 15px; margin: 0 0 12px; }
 .kv .ok { color: #1a7f37; font-weight: 600; }
 .kv .ko { color: var(--danger, #b42318); font-weight: 600; }
 .msg { line-height: 1.5; }
-.field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 14px; color: var(--text-2); }
 .note { display: flex; gap: 8px; align-items: center; }
 </style>

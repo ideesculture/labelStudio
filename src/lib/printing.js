@@ -11,7 +11,7 @@ import { PRINT_SOURCES } from '../data/printSources.js'
  * past it, the job is cancelled. Past maxQueuedMs, it is only no longer followed and keeps its place.
  * maxNetworkErrors: in a row. now: replaced by the tests.
  */
-export const JOB_POLLING = { intervalMs: 1000, maxRunMs: 40 * 60 * 1000, maxQueuedMs: 4 * 60 * 60 * 1000, maxNetworkErrors: 5, now: () => Date.now() }
+const JOB_POLLING = { intervalMs: 1000, maxRunMs: 40 * 60 * 1000, maxQueuedMs: 4 * 60 * 60 * 1000, maxNetworkErrors: 5, now: () => Date.now() }
 
 // Less when the signal aborts
 function wait(ms, signal) {
@@ -39,7 +39,7 @@ export const FRAME_READY = { timeoutMs: 30000 }
 
 const cancelledError = (job = null) => Object.assign(new Error(t('Printing cancelled.')), { code: 'CANCELLED', job })
 
-export function singlePageEngine() {
+function singlePageEngine() {
   return (boot && boot.settings && boot.settings.singlePageEngine) || 'server'
 }
 
@@ -130,13 +130,13 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
 }
 
 /** disposition: 'inline' (opened for printing) or 'attachment' (download). */
-export function jobFileUrl(job, disposition) {
+function jobFileUrl(job, disposition) {
   const base = job.downloadUrl || boot.apiBase.replace(/\/$/, '') + '/JobFile?id=' + encodeURIComponent(job.id)
   return base + (base.includes('?') ? '&' : '?') + 'disposition=' + disposition
 }
 
 /** Returns false when the browser blocked the new tab, which a click made several seconds ago no longer allows. */
-export function deliver(job, download) {
+function deliver(job, download) {
   const url = jobFileUrl(job, download ? 'attachment' : 'inline')
   if (download) {
     const a = document.createElement('a')
@@ -262,7 +262,7 @@ export function browserPrint(doc) {
 }
 
 /**
- * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, inputs, onProgress, signal,
+ * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, onProgress, signal,
  *   engine}; engine 'server' forces the PDF of the server; aborting signal cancels the job (error code CANCELLED).
  * Returns {pages, labels, engine}, and {job, blockedUrl} from the server: PDF whose new tab the browser blocked, or null.
  */
@@ -275,7 +275,7 @@ export async function printLabels(o) {
     const tooOld = browserTooOld()
     if (tooOld) throw Object.assign(new Error(tooOld), { code: 'BROWSER_TOO_OLD' })
     const t0 = Date.now()
-    const res = await browserPrint({ template: o.template, sheet: o.sheet, records: o.records.map(toPrintRecord), inputs: o.inputs || {} })
+    const res = await browserPrint({ template: o.template, sheet: o.sheet, records: o.records.map(toPrintRecord) })
     if (apiMode) {
       api.post('Log', { event: 'print.browser', data: {
         templateId: o.templateId ?? null, templateName: o.template.name || '', table: o.table, sel: o.sel ?? null,
@@ -291,22 +291,20 @@ export async function printLabels(o) {
     sel: o.sel ?? null,
     ids: o.records.map((r) => r._id),
     sheet: { copies: o.sheet.copies, start: o.sheet.start, fill: o.sheet.fill, paper: o.sheet.paper, orientation: o.sheet.orientation },
-    inputs: o.inputs || {},
     mode: 'filled',
-    purpose: o.purpose || 'print',
     device: o.device || 'desktop',
     context: o.context,
   }
   if (o.templateId == null) req.template = o.template
   else if (o.revision != null) req.revision = o.revision
   const job = await serverJob(req, o.onProgress, o.signal || null)
-  const opened = o.purpose === 'preview' || deliver(job, o.download)
+  const opened = deliver(job, o.download)
   // to offer as a link
   return { pages: job.pages, labels: job.labelsTotal, engine, job, blockedUrl: opened ? null : jobFileUrl(job, 'inline') }
 }
 
 // Flat record of the application to a PrintDocument record
-export function toPrintRecord(r) {
+function toPrintRecord(r) {
   const values = {}
   for (const [k, v] of Object.entries(r || {})) if (k[0] !== '_') values[k] = v
   return { id: r?._id ?? null, type: r?._type ?? null, values }

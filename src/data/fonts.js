@@ -16,8 +16,6 @@ export const FONTS = [
   { id: 'courier', label: 'Courier New', css: "'ls-cousine', monospace" },
 ]
 
-export const fontCss = (id) => (FONTS.find((f) => f.id === id) || FONTS[0]).css
-
 export const WEIGHTS = [
   { value: 300, label: t('300 · Light') },
   { value: 400, label: t('400 · Regular') },

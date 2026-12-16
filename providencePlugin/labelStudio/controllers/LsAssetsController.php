@@ -17,10 +17,10 @@ class LsAssetsController extends ActionController
 {
 	private const DIRS = [
 		'assets' => ['path' => 'ui/dist/assets', 'ext' => ['js', 'mjs', 'css', 'json', 'svg', 'png', 'jpg', 'ttf', 'woff2']],
-		'print' => ['path' => 'print', 'ext' => ['js', 'css']],
-		'host' => ['path' => 'host', 'ext' => ['js', 'css']],
+		'print' => ['ext' => ['js', 'css']],
+		'host' => ['ext' => ['js', 'css']],
 		'fonts' => ['path' => 'fonts/ttf', 'ext' => ['ttf', 'woff2']],
-		'image' => ['path' => '', 'ext' => ['png']],
+		'image' => ['ext' => ['png']],
 	];
 
 	private const TYPES = [
@@ -46,7 +46,7 @@ class LsAssetsController extends ActionController
 		// Not getParameter() of the core, which dies on a wrong type.
 		$version = Http::param($this->request, 'v', 40);
 		$found = null;
-		foreach (self::DIRS as $dir => $def) {
+		foreach (array_keys(self::DIRS) as $dir) {
 			$name = Http::param($this->request, $dir, 200);
 			if ($name === null) {
 				break;

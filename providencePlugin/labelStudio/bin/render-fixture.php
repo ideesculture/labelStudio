@@ -67,9 +67,8 @@ try {
 	if (!copy($r['pdf'], $argv[3])) {
 		exit(1);
 	}
-	printf("pages=%d (grid %d) labels=%d (grid %d) paper=%sx%s mm duration=%d ms engine=%s\n",
-		$r['pages'], $grid['pages'], $r['labels'], $grid['labels'], $paper['w'], $paper['h'], $r['durationMs'],
-		Document::usesStub() ? 'stub' : 'render.js');
+	printf("pages=%d (grid %d) labels=%d (grid %d) paper=%sx%s mm duration=%d ms\n",
+		$r['pages'], $grid['pages'], $r['labels'], $grid['labels'], $paper['w'], $paper['h'], $r['durationMs']);
 } finally {
 	Engine::removeDir($dir);
 }

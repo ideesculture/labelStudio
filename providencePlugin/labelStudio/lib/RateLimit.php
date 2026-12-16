@@ -15,6 +15,9 @@ final class RateLimit
 {
 	private const NS = 'labelstudio';
 
+	/** Seconds. */
+	private const WINDOW = 60;
+
 	/** Fallback without cache. @var array<string, int> */
 	private static array $memory = [];
 
@@ -26,14 +29,14 @@ final class RateLimit
 		return self::$now ?? time();
 	}
 
-	private static function key(string $name, int $userId, int $window): string
+	private static function key(string $name, int $userId): string
 	{
-		return 'rate_' . preg_replace('/[^a-z0-9_]/i', '_', $name) . '_' . $userId . '_' . intdiv(self::now(), max(1, $window));
+		return 'rate_' . preg_replace('/[^a-z0-9_]/i', '_', $name) . '_' . $userId . '_' . intdiv(self::now(), self::WINDOW);
 	}
 
-	public static function count(string $name, int $userId, int $window = 60): int
+	public static function count(string $name, int $userId): int
 	{
-		$key = self::key($name, $userId, $window);
+		$key = self::key($name, $userId);
 		if (class_exists('\CompositeCache')) {
 			try {
 				return (int)(\CompositeCache::fetch($key, self::NS) ?: 0);
@@ -44,14 +47,14 @@ final class RateLimit
 		return self::$memory[$key] ?? 0;
 	}
 
-	public static function add(string $name, int $userId, int $window = 60): int
+	public static function add(string $name, int $userId): int
 	{
-		$key = self::key($name, $userId, $window);
-		$count = self::count($name, $userId, $window) + 1;
+		$key = self::key($name, $userId);
+		$count = self::count($name, $userId) + 1;
 		self::$memory[$key] = $count;
 		if (class_exists('\CompositeCache')) {
 			try {
-				\CompositeCache::save($key, $count, self::NS, 2 * $window);
+				\CompositeCache::save($key, $count, self::NS, 2 * self::WINDOW);
 			} catch (\Throwable $e) {
 				// cache unavailable: in-process counters
 			}
@@ -60,26 +63,20 @@ final class RateLimit
 	}
 
 	/** Seconds until the next window. */
-	public static function retryAfter(int $window = 60): int
+	public static function retryAfter(): int
 	{
-		return max(1, $window - self::now() % max(1, $window));
+		return max(1, self::WINDOW - self::now() % self::WINDOW);
 	}
 
 	/** Counts a call. Returns the seconds to wait when over the limit, null otherwise. */
-	public static function hit(string $name, int $userId, int $limit, int $window = 60): ?int
+	public static function hit(string $name, int $userId, int $limit): ?int
 	{
-		return self::add($name, $userId, $window) > $limit ? self::retryAfter($window) : null;
+		return self::add($name, $userId) > $limit ? self::retryAfter() : null;
 	}
 
 	/** Same as hit(), without counting. */
-	public static function reached(string $name, int $userId, int $limit, int $window = 60): ?int
+	public static function reached(string $name, int $userId, int $limit): ?int
 	{
-		return self::count($name, $userId, $window) >= $limit ? self::retryAfter($window) : null;
-	}
-
-	/** Tests only. */
-	public static function reset(): void
-	{
-		self::$memory = [];
+		return self::count($name, $userId) >= $limit ? self::retryAfter() : null;
 	}
 }

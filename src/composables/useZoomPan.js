@@ -2,8 +2,8 @@
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { PX_PER_MM as PX, clamp } from '../lib/units'
 
-export const ZOOM_MIN = 0.1
-export const ZOOM_MAX = 8
+const ZOOM_MIN = 0.1
+const ZOOM_MAX = 8
 // Default steps (label canvas)
 export const ZOOM_STEPS = [0.1, 0.125, 0.167, 0.25, 0.333, 0.5, 0.667, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8]
 

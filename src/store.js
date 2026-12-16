@@ -10,14 +10,14 @@ import { initPreviewRecords } from './editor/previewRecords.js'
 
 export { state } from './editor/state.js'
 export { history, checkpoint, pauseHistory, resumeHistory, undo, redo } from './editor/history.js'
-export { selectedEls, selectedEl, select, toggleSelect, selectAll, bbox } from './editor/selection.js'
+export { selectedEls, selectedEl, toggleSelect, selectAll, bbox } from './editor/selection.js'
 export {
-  addField, IMAGE_MAX_BYTES, registerImage, removeImage, imageById, addImage, setElementType, removeSelected, duplicateSelected, nudge,
+  addField, IMAGE_MAX_BYTES, registerImage, removeImage, addImage, setElementType, removeSelected, duplicateSelected, nudge,
   align, distribute, reorder, moveElement, setLabelSize,
 } from './editor/elements.js'
 export { canon } from './editor/snapshot.js'
 export {
-  defaultTemplate, dirty, canSaveInPlace, initLibrary, openTemplate, newTemplate, saveCurrent, saveAs,
+  dirty, canSaveInPlace, initLibrary, openTemplate, newTemplate, saveCurrent, saveAs,
   renameCurrent, renameInLibrary, removeInLibrary, exportTemplate, importTemplate,
 } from './editor/document.js'
 export { records, printSheet } from './editor/previewRecords.js'

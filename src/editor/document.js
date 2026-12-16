@@ -16,7 +16,7 @@ import { t } from '../lib/i18n.js'
 const REVOKE_DELAY_MS = 1000
 
 /** Plugin: built from the catalogue of the table; a field missing from it is left out. */
-export async function defaultTemplate(table) {
+async function defaultTemplate(table) {
   if (!apiMode) return createDefaultTemplate()
   const tbl = table || 'ca_objects'
   await loadCatalog(tbl, null)

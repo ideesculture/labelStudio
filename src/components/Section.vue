@@ -1,8 +1,8 @@
 <script setup>
 import { ref, useId } from 'vue'
 import Icon from './Icon.vue'
-const props = defineProps({ title: { type: String, default: undefined }, collapsed: Boolean })
-const open = ref(!props.collapsed)
+defineProps({ title: { type: String, default: undefined } })
+const open = ref(true)
 const bodyId = useId()
 </script>
 
@@ -13,7 +13,6 @@ const bodyId = useId()
         <Icon :name="open ? 'chevronDown' : 'chevronRight'" :size="13" :stroke="2" />
         <span>{{ title }}</span>
       </button>
-      <div class="sec-actions"><slot name="actions" /></div>
     </header>
     <div v-show="open" :id="bodyId" class="sec-body"><slot /></div>
   </section>
@@ -28,6 +27,5 @@ const bodyId = useId()
   font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2);
 }
 .sec-toggle:hover { color: var(--text); }
-.sec-actions { display: flex; gap: 2px; }
 .sec-body { padding: 2px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 </style>
