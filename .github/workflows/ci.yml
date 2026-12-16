@@ -12,22 +12,22 @@ jobs:
   interface:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Known vulnerabilities (moderate and above) of the dependencies shipped with the plugin: blocking
+      # Dependencies shipped with the plugin: blocking
       - run: npm audit --omit=dev --audit-level=moderate
-      # The same for the development tools: reported, not blocking
+      # Development tools: reported, not blocking
       - run: npm audit --audit-level=moderate
         continue-on-error: true
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # The compiled interface is tracked by git (installation by plain copy): it must match the sources
+      # The compiled interface is tracked by git: it must match the sources
       - name: Compiled interface up to date
         run: |
           git status --porcelain providencePlugin/labelStudio/ui/dist
