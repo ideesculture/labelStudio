@@ -5,5 +5,7 @@ dist/
 .qa/
 *.avant-*
 paquets/
+# local settings of each server
+providencePlugin/labelStudio/conf/labelstudio.conf
 # macOS Finder metadata
 .DS_Store
