@@ -30,6 +30,18 @@ describe('Code 128', () => {
     expect(window.LabelStudioPrint.code128(text).modules).toBe(modules)
   })
 
+  it('is drawn as one path, without the bars of the quiet zone', () => {
+    const record = { id: 1, values: { f: 'X' } }
+    const el = { id: 'a', type: 'barcode', source: 'f', x: 0, y: 0, w: 30, h: 10, code: { showText: false } }
+    const svg = window.LabelStudioPrint.renderLabel({ label: { width: 30, height: 10 }, elements: [el] }, record, {}).querySelector('svg')
+    const [, modules] = VECTORS.find(([text]) => text === 'X')
+    const bars = [...svg.querySelector('path').getAttribute('d').matchAll(/M(\d+) 0h(\d+)v1h-\2z/g)]
+    const drawn = Array(modules.length).fill('0')
+    for (const [, x, width] of bars) drawn.fill('1', x - 10, x - 10 + Number(width))
+    expect(svg.childNodes.length).toBe(1)
+    expect(drawn.join('')).toBe(modules)
+  })
+
   it('prints accented letters without their accent', () => {
     const { code128 } = window.LabelStudioPrint
     expect(code128('dépôt-1').modules).toBe(code128('depot-1').modules)

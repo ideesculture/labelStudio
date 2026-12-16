@@ -4,7 +4,7 @@
  */
 
 /*
- * Label rendering, shared by the browser preview and wkhtmltopdf.
+ * Label rendering, shared by the browser preview and the PDF engines.
  * HAND-WRITTEN ES5 for an old QtWebKit, no build step: no let, const, arrow functions, template literals,
  * Promise, bind, requestAnimationFrame, includes, find, startsWith or Object.assign.
  * Security: record values are only inserted through document.createTextNode.
@@ -578,23 +578,27 @@
     return e;
   }
 
+  // One path per code: an element per bar takes gigabytes on large documents.
+  function bar(x, y, width) { return 'M' + x + ' ' + y + 'h' + width + 'v1h-' + width + 'z'; }
+
   function barcodeSvg(modules, color, wmm, hmm) {
     var quiet = 10, total = modules.length + 2 * quiet;
     var svg = svgEl('svg', { viewBox: '0 0 ' + total + ' 1', preserveAspectRatio: 'none', 'shape-rendering': 'crispEdges' });
     svg.style.cssText = 'position:absolute;left:0;top:0;width:' + mm(wmm) + ';height:' + mm(hmm) + ';';
-    var i = 0, start;
+    var i = 0, start, d = '';
     while (i < modules.length) {
       if (modules.charAt(i) === '1') {
         start = i;
         while (i < modules.length && modules.charAt(i) === '1') i++;
-        svg.appendChild(svgEl('rect', { x: start + quiet, y: 0, width: i - start, height: 1, fill: color }));
+        d += bar(start + quiet, 0, i - start);
       } else i++;
     }
+    svg.appendChild(svgEl('path', { d: d, fill: color }));
     return svg;
   }
 
   function qrSvg(rows, color, side) {
-    var n = rows.length, q = 2, total = n + 2 * q, r, c, start;
+    var n = rows.length, q = 2, total = n + 2 * q, r, c, start, d = '';
     var svg = svgEl('svg', { viewBox: '0 0 ' + total + ' ' + total, preserveAspectRatio: 'none', 'shape-rendering': 'crispEdges' });
     svg.style.cssText = 'position:absolute;left:0;top:0;width:' + mm(side) + ';height:' + mm(side) + ';';
     for (r = 0; r < n; r++) {
@@ -603,10 +607,11 @@
         if (rows[r][c]) {
           start = c;
           while (c < n && rows[r][c]) c++;
-          svg.appendChild(svgEl('rect', { x: start + q, y: r + q, width: c - start, height: 1, fill: color }));
+          d += bar(start + q, r + q, c - start);
         } else c++;
       }
     }
+    svg.appendChild(svgEl('path', { d: d, fill: color }));
     return svg;
   }
 
