@@ -1,5 +1,4 @@
-// Each step of the start-up (initApp) has an observable effect: undo history, display preferences, messages of
-// the host page (demo); preview records and default template completed from the field catalogue (plugin).
+// Each step of initApp has an observable effect, in the demo and in the plugin
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
 

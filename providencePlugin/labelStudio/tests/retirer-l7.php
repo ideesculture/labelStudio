@@ -1,23 +1,11 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * Tests of the removal of the templates imported from labelMaker (--retirer, --format).
- * Creates three test templates (labelmaker origin, layouts "__essai_lm_…"),
- * removes them one by one and checks that the other imported templates stay in
- * place. No other template is modified: the refused options are
- * tried with --simuler, and the real deletions by the command only
- * start if the dry run listed the test template only.
- *
+ * Removal of templates imported from labelMaker (--retirer, --format), on three test templates.
+ * Other templates are never touched: a real deletion runs only if its dry run lists the test template alone.
  *   sudo -u www-data php app/plugins/labelStudio/tests/retirer-l7.php --utilisateur=<account>
  */
 declare(strict_types=1);
@@ -106,7 +94,7 @@ $r = LabelMakerImport::remove(false, false, '__essai_lm_absent');
 check('--retirer --format unknown: nothing', !$r['removed'] && !$r['kept'] && $exists($names['b']));
 check('other imported templates still untouched', $countOthers() === $others);
 
-// the command itself (the bug that was fixed was in the option parsing)
+// through the command line, to cover option parsing
 $cmd = static function (string $args): array {
 	$out = [];
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/convert-labelmaker.php') . ' ' . $args . ' 2>&1', $out, $code);
@@ -115,7 +103,7 @@ $cmd = static function (string $args): array {
 [$code, $out] = $cmd('--retirer --simuler --format=' . escapeshellarg($names['b']));
 check('command --retirer --simuler --format: one line, this layout only', $code === 0 && str_contains($out, '1 template(s) to be removed') && substr_count($out, "to be removed\t") === 1);
 if ($fails) {
-	// never run the real deletion if the dry run goes beyond the layout
+	// stop if the dry run goes beyond the layout
 	$cleanup();
 	echo "stopped before the real deletions by the command\n$count tests, $fails failure(s)\n";
 	exit(1);

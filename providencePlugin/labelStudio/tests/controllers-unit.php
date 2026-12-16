@@ -1,29 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * Unit tests of the controllers (security plan, 1.1 and 1.4), on the command
- * line, without Providence:
+ * Unit tests of the controllers, without Providence:
  *   php tests/controllers-unit.php
- * The Providence classes and functions the controllers call are replaced by
- * minimal stand-ins below (tests/fixtures/plugin-stubs.php for the plugin
- * classes that need a database or wkhtmltopdf). The CSRF store follows
- * caValidateCSRFToken of Providence since 2025-08: a token accepted once,
- * then refused (null). The request stand-in fails the test whenever the
- * getParameter() of the core is called: it ends the request with die() on a
- * parameter of the wrong type.
- * Witness files are written in a temporary directory (Plugin::$dirOverride),
- * never in the plugin directory: the tests run on a read-only tree.
- * The expected headers are written out here, not computed by the plugin.
+ * The CSRF stand-in accepts a token once, as Providence since 2025-08.
+ * Expected headers are written out, not computed by the plugin.
  */
 declare(strict_types=1);
 
@@ -35,7 +19,7 @@ define('__CollectiveAccess__', '2.0.8');
 define('pString', 3);
 define('pInteger', 1);
 
-// ------------------------------------------------------------------ stand-ins of Providence
+// stand-ins of Providence
 final class StubView
 {
 	public array $vars = [];
@@ -66,7 +50,7 @@ class ActionController
 	}
 }
 
-/** Same header store as ResponseHTTP (addHeader with replace, clearHeader, getHeaders). */
+/** Same header store as ResponseHTTP. */
 final class StubResponse
 {
 	public array $headers = [];
@@ -75,7 +59,7 @@ final class StubResponse
 
 	public function __construct()
 	{
-		// headers set by index.php of Providence for every request
+		// set by index.php of Providence
 		$core = "script-src 'self' 'unsafe-inline' 'unsafe-eval';";
 		foreach (['Cache-Control' => 'no-cache, no-store, must-revalidate', 'Expires' => 'Mon, 26 Jul 1997 05:00:00 GMT', 'X-XSS-Protection' => '1; mode=block',
 			'X-Frame-Options' => 'SAMEORIGIN', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => $core, 'X-Content-Security-Policy' => $core] as $n => $v) {
@@ -101,7 +85,7 @@ final class StubResponse
 		return $name ? $this->headers[$name] : $this->headers;
 	}
 
-	/** Last value sent for a header (ResponseHTTP::sendHeaders: header() replaces the previous one), or null. */
+	/** Last value sent, or null: header() replaces the previous one. */
 	public function header(string $name): ?string
 	{
 		$values = $this->headers[$name] ?? [];
@@ -113,7 +97,7 @@ final class StubResponse
 		$this->code = (int)$code;
 	}
 
-	/** Headers as they were when ResponseHTTP::sendHeaders() was called (streamed answers), or null. */
+	/** Headers when sendHeaders() was called (streamed answers), or null. */
 	public ?array $sentHeaders = null;
 
 	public function sendHeaders(): void
@@ -132,12 +116,11 @@ final class StubResponse
 	}
 }
 
-/** Type of the core request, required by some signatures of the plugin. */
+/** Required by type hints of the plugin. */
 class RequestHTTP
 {
 }
 
-/** Request: parameter sets of the core (GET, POST, PATH), read through getParameters() only. */
 final class StubRequest extends RequestHTTP
 {
 	public $user;
@@ -169,7 +152,7 @@ final class StubRequest extends RequestHTTP
 		return $out;
 	}
 
-	/** The core version ends the request with die() on a wrong type: never to be called by the plugin. */
+	/** Never to be called: the core version ends with die() on a wrong type. */
 	public function getParameter($name, $type = null)
 	{
 		self::$getParameterCalls++;
@@ -213,7 +196,7 @@ class Configuration
 	}
 }
 
-/** Another account (id 8), for the counters per user. */
+/** For the counters per user. */
 class OtherUser extends ca_users
 {
 	public function getPrimaryKey()
@@ -222,7 +205,6 @@ class OtherUser extends ca_users
 	}
 }
 
-/** Cache of Providence (fetch/save of CompositeCache), in memory. */
 final class CompositeCache
 {
 	public static array $data = [];
@@ -239,7 +221,7 @@ final class CompositeCache
 	}
 }
 
-/** Data model of Providence: the tables of the plugin exist. */
+/** The tables of the plugin exist. */
 final class Datamodel
 {
 	public static function tableExists($table): bool
@@ -301,7 +283,7 @@ function check(string $name, bool $ok, string $extra = ''): void
 	echo ($ok ? 'ok   ' : 'FAIL  ') . $name . ($ok || $extra === '' ? '' : ' -- ' . mb_substr($extra, 0, 400)) . "\n";
 }
 
-// ------------------------------------------------------------------ expected headers, written out (oracle)
+// expected headers
 const CSP_PAGE = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
 const CSP_DATA = "default-src 'none'; frame-ancestors 'self'";
 const CSP_PDF = "default-src 'none'; object-src 'self'; frame-ancestors 'self'";
@@ -315,7 +297,7 @@ const COMMON = [
 	'Cross-Origin-Resource-Policy' => 'same-origin',
 ];
 
-/** Exactly one value per security header, the given policy, no legacy policy; opener policy as asked. */
+/** Each security header sent once, with the given policy. */
 function hasHeaders(StubResponse $r, string $csp, bool $isolate = true): bool
 {
 	foreach (COMMON + ['Content-Security-Policy' => $csp] as $name => $value) {
@@ -327,10 +309,7 @@ function hasHeaders(StubResponse $r, string $csp, bool $isolate = true): bool
 	return !isset($r->headers['X-Content-Security-Policy']) && ($isolate ? $coop === ['same-origin'] : $coop === null);
 }
 
-/**
- * Calls an action of the API; returns the response. $body: JSON body of a POST; $user: another account;
- * $contentType: Content-Type of the request, as the interface sends it unless given (null: none).
- */
+/** Calls an API action. $contentType null: no header. */
 function api(string $action, string $method = 'POST', ?string $token = null, array $get = [], ?string $body = null, ?ca_users $user = null, ?string $contentType = 'application/json'): StubResponse
 {
 	$_SERVER['HTTP_X_CSRF_TOKEN'] = $token ?? '';
@@ -352,7 +331,7 @@ function api(string $action, string $method = 'POST', ?string $token = null, arr
 	return $resp;
 }
 
-// ------------------------------------------------------------------ CSRF token renewed (plan 1.1)
+// CSRF token renewed
 $t1 = caGenerateCSRFToken();
 $r = api('EngineCheck', 'POST', $t1);
 $t2 = $r->header('X-CSRF-Token');
@@ -406,9 +385,7 @@ $resp = new StubResponse();
 check('no user: 403 JSON (never HTML, never a redirection)', $resp->code === 403 && ($resp->json()['error']['code'] ?? '') === 'FORBIDDEN'
 	&& $resp->header('Content-Type') === 'application/json; charset=utf-8' && !isset($resp->headers['Location']));
 
-// ------------------------------------------------------------------ PDF of a job (plan 1.4, 2.2)
-// the PDF lives in the temporary directory of the plugin (Plugin::$tempOverride here); it is sent in pieces
-// after the headers (ResponseHTTP::sendHeaders), never put into the content of the response
+// PDF of a job: streamed after the headers, never in the response content
 $pdfDir = sys_get_temp_dir() . '/labelstudio-pdf-' . bin2hex(random_bytes(4));
 mkdir($pdfDir, 0700, true);
 Plugin::$tempOverride = $pdfDir;
@@ -440,7 +417,7 @@ try {
 	check('PDF: link of the temporary directory to a file outside: 404 (realpath)', $r->code === 404 && $out === '');
 	[$r, $out] = $jobFile($pdfDir . '/../' . basename($pdfDir) . '/../' . basename($outside));
 	check('PDF: path climbing out of the temporary directory: 404', $r->code === 404 && $out === '');
-	// file removed between the check and the opening (purge running in another process)
+	// file removed between the check and the opening
 	$gone = $pdfDir . '/' . str_repeat('b', 32) . '.pdf';
 	file_put_contents($gone, $pdfBody);
 	Http::$beforeOpen = static function (string $p): void {
@@ -461,7 +438,7 @@ try {
 }
 check('PDF: witness files removed', !file_exists($pdfDir) && !file_exists($outside));
 
-// ------------------------------------------------------------------ parameters of the wrong type (die() of the core avoided)
+// wrong parameter types: the die() of the core is avoided
 foreach ([
 	'Fields?table[]=' => ['Fields', ['table' => ['x']]],
 	'Fields?mode[]=' => ['Fields', ['table' => 'ca_objects', 'mode' => ['config']]],
@@ -498,9 +475,9 @@ check('LsAssets ?host[]=: 404 with the headers', $r->code === 404 && hasHeaders(
 [$r] = $host('Open', [], ['csrfToken' => ['x']], [], 'POST');
 check('LsHost Open csrfToken[]=: 403 message page', $r->code === 403 && hasHeaders($r, CSP_PAGE, false));
 
-// ------------------------------------------------------------------ host page (plan 1.4)
+// host page
 $noInline = static function (string $html): bool {
-	// every <script> is a JSON data element or has a src; nothing styled or scripted inline
+	// every <script> is JSON data or has a src; nothing inline
 	preg_match_all('/<script\b[^>]*>/i', $html, $m);
 	foreach ($m[0] as $tag) {
 		if (!str_contains($tag, ' src="') && !str_contains($tag, 'type="application/json"')) {
@@ -523,7 +500,7 @@ if (is_file(Plugin::path('ui/dist/.vite/manifest.json'))) {
 } else {
 	echo "(ui/dist missing: Vue page tests skipped)\n";
 }
-// start-up data with values that try to close the element
+// values that try to close the element
 $hostCtl = new LsHostController(new StubRequest('GET'), new StubResponse());
 $call = static function (string $method, array $args) use ($hostCtl) {
 	$m = new ReflectionMethod(LsHostController::class, $method);
@@ -551,14 +528,14 @@ $resp = new StubResponse();
 (new LsHostController(new StubRequest('GET'), $resp))->__call('Inconnue', []);
 check('LsHost 404: page policy, no opener policy', $resp->code === 404 && hasHeaders($resp, CSP_PAGE, false), json_encode($resp->headers));
 
-// installation screen: Providence page, policy of the core completed
+// installation screen: core policy completed
 Schema::$state = ['state' => 'absent', 'version' => 0, 'latest' => 1, 'pending' => [['version' => 1, 'name' => 'initial', 'appliedOn' => null]],
 	'missingTables' => ['labelstudio_templates'], 'applied' => [], 'warnings' => []];
 [$r, $c] = $host('Index');
 check('installation screen: Providence view rendered', $c->rendered === ['installation_html.php'], json_encode($c->rendered));
 check('installation screen: policy of the core completed, no opener policy', hasHeaders($r, CSP_INSTALL, false), json_encode($r->headers));
 
-// ------------------------------------------------------------------ LsHost/Open: CSRF token of the form
+// LsHost/Open: CSRF token of the form
 $tok = caGenerateCSRFToken();
 [$r] = $host('Open', [], ['csrfToken' => $tok, 'table' => 'ca_objects', 'ids' => '1,2'], [], 'POST');
 check('Open with a valid token: 303 (tables to install), headers of the plugin', $r->code === 303 && str_contains((string)$r->header('Location'), 'route=installation')
@@ -576,7 +553,7 @@ unset($_SERVER['HTTP_ORIGIN']);
 check('Open with GET: 405 message page', $r->code === 405 && hasHeaders($r, CSP_PAGE, false));
 Schema::$state['state'] = 'ok';
 
-// ------------------------------------------------------------------ static files (plan 1.4, 2.6)
+// static files
 $r = $asset([], ['host' => 'launcher.js']);
 check('LsAssets host/launcher.js (path parameter): 200, private, revalidated', $r->code === 200 && $r->header('Cache-Control') === 'private, no-cache' && hasHeaders($r, CSP_DATA));
 check('LsAssets: no Pragma, no Expires of the core', !isset($r->headers['Pragma']) && !isset($r->headers['Expires']));
@@ -590,8 +567,7 @@ $r = $asset([], ['host' => 'launcher.js']);
 unset($_SERVER['HTTP_IF_NONE_MATCH']);
 check('LsAssets 304: headers of the plugin, no content, no Expires', $etag !== '' && $r->code === 304 && $r->content === '' && hasHeaders($r, CSP_DATA) && !isset($r->headers['Expires']));
 
-// witness files: present on disk, but outside the closed list (host/) or of a refused extension (.map). They are
-// written in a temporary copy of the tree (Plugin::$dirOverride), never in the plugin directory.
+// files outside the closed list or with a refused extension, in a temporary tree
 $root = sys_get_temp_dir() . '/labelstudio-witness-' . bin2hex(random_bytes(4));
 $files = ['host/launcher.js' => '/* listed */', 'host/temoin.js' => '/* witness */', 'ui/dist/assets/temoin-AbCdEf12.js' => '/* witness */',
 	'ui/dist/assets/temoin-AbCdEf12.js.map' => '{}'];
@@ -622,7 +598,7 @@ try {
 }
 check('witness files removed', !file_exists($root));
 
-// ------------------------------------------------------------------ launcher in the Providence pages (plan 1.4)
+// launcher in the Providence pages
 $done = new ReflectionProperty(LabelStudio\Launcher::class, 'scriptDone');
 $done->setAccessible(true);
 $html = LabelStudio\Launcher::resultsBlock('ca_objects', 3, 'basic_search', '/index.php/find/SearchObjects/Index', 'tok');
@@ -636,25 +612,24 @@ check('launcher: settings readable, relative addresses', is_array($conf) && ($co
 	&& ($conf['openUrl'] ?? '') === '/index.php/labelStudio/LsHost/Open' && ($conf['hostUrl'] ?? '') === '/index.php/labelStudio/LsHost/Index');
 check('launcher: script inserted once per page', LabelStudio\Launcher::script() === '' && $done->getValue() === true);
 
-// ------------------------------------------------------------------ widget called through a URL
+// widget called through a URL
 $resp = new StubResponse();
 (new LsWidgetController(new StubRequest('GET'), $resp))->Block();
 check('LsWidget direct call: 404 with the headers of the plugin', $resp->code === 404 && hasHeaders($resp, CSP_DATA));
 
-// ------------------------------------------------------------------ source and priority of the parameters
-// query string before path parameters, as the core: a query value hides the one of the path
+// query string before path parameters, as in the core
 [$r] = $host('Index', ['route' => 'editeur'], [], ['route' => 'imprimer']);
 preg_match('#id="labelstudio-boot">(.*?)</script>#s', $r->content, $m);
 check('Index: query parameter before the path parameter', $r->code === 200 && (json_decode($m[1] ?? '', true)['route'] ?? '') === 'editeur', $r->content);
 $r = $asset(['host' => 'absent.js'], ['host' => 'launcher.js']);
 check('LsAssets: query parameter before the path parameter', $r->code === 404);
-// path and query values decoded once more, as getParameter() of the core did
+// values decoded once more, as getParameter() of the core does
 $r = $asset([], ['host' => 'launcher%2Ejs']);
 check('LsAssets: path parameter decoded', $r->code === 200);
 [$r] = $host('Index', ['route' => 'imprimer', 'return' => '%2Findex.php%2Ffind']);
 preg_match('#id="labelstudio-boot">(.*?)</script>#s', $r->content, $m);
 check('Index: query value decoded (return)', (json_decode($m[1] ?? '', true)['returnUrl'] ?? '') === '/index.php/find');
-// an invalid return address is taken as missing: Referer, then the default; the application opens
+// invalid return address: Referer, then the default
 $_SERVER['HTTP_REFERER'] = 'http://ca.example/index.php/find/SearchObjects/Index';
 $_SERVER['HTTP_HOST'] = 'ca.example';
 foreach (['too long' => '/' . str_repeat('x', Http::PARAM_MAX + 1), 'control character' => "/index.php\n/x", 'array' => ['/index.php']] as $label => $value) {
@@ -666,7 +641,7 @@ unset($_SERVER['HTTP_REFERER']);
 [$r] = $host('Index', ['route' => 'imprimer', 'return' => ['/index.php']]);
 preg_match('#id="labelstudio-boot">(.*?)</script>#s', $r->content, $m);
 check('Index: invalid return without Referer: default (null)', $r->code === 200 && array_key_exists('returnUrl', (array)json_decode($m[1] ?? '', true)) && json_decode($m[1], true)['returnUrl'] === null);
-// Open reads the form (POST) only, values taken as they are
+// Open reads POST only, values as they are
 Schema::$state['state'] = 'absent';
 $tok = caGenerateCSRFToken();
 [$r] = $host('Open', ['csrfToken' => $tok], ['table' => 'ca_objects', 'ids' => '1'], [], 'POST');
@@ -680,15 +655,14 @@ $tok = caGenerateCSRFToken();
 [$r] = $host('Open', ['table' => 'ca_objects', 'ids' => '1'], ['csrfToken' => $tok], [], 'POST');
 check('Open: table and ids of the URL ignored (400, form without ids)', $r->code === 400 && hasHeaders($r, CSP_PAGE, false), $r->code . ' ' . $r->content);
 
-// ------------------------------------------------------------------ security plan, lot B
 use LabelStudio\Exposure;
 use LabelStudio\RateLimit;
 use LabelStudio\Settings;
 use LabelStudio\TemplateStore;
 
-/** Follows the token chain of the answers: the token for the next POST. */
+/** Token for the next POST. */
 $next = static fn (StubResponse $r): string => (string)$r->header('X-CSRF-Token');
-/** 429 RATE_LIMITED with Retry-After equal to details.retryAfter, new token in the header and in meta. */
+/** 429 with a consistent Retry-After and a new token. */
 $limited = static function (StubResponse $r, string $sent): bool {
 	$j = $r->json();
 	$wait = $j['error']['details']['retryAfter'] ?? null;
@@ -696,9 +670,9 @@ $limited = static function (StubResponse $r, string $sent): bool {
 		&& $r->header('Retry-After') === (string)$wait && is_string($r->header('X-CSRF-Token')) && $r->header('X-CSRF-Token') !== $sent
 		&& ($j['meta']['csrfToken'] ?? null) === $r->header('X-CSRF-Token') && hasHeaders($r, CSP_DATA);
 };
-RateLimit::$now = 1_800_000_000; // start of a minute: the window does not change during the tests
+RateLimit::$now = 1_800_000_000; // start of a minute: the window stays the same during the tests
 
-// 1.2: the path of wkhtmltopdf is no longer a setting; a value left in the table is ignored and reported
+// wkhtmltopdf path left in the settings table: ignored and reported
 $tok = caGenerateCSRFToken();
 $r = api('SettingsSave', 'POST', $tok, [], json_encode(['wkhtmltopdfPath' => '/usr/bin/wkhtmltopdf']));
 $errs = $r->json()['error']['details']['errors'] ?? [];
@@ -738,7 +712,7 @@ Schema::$tables = [];
 Schema::$db = null;
 Settings::reset();
 
-// 1.6: read actions limited per user and per minute, after the CSRF check, with the new token
+// read quota, checked after the CSRF token
 Plugin::$confOverride = ['max_reads_per_minute' => '10'];
 $tok = caGenerateCSRFToken();
 $codes = [];
@@ -767,7 +741,7 @@ $r = api('Selection', 'POST', $tok);
 check('limit below the minimum of 10: default bounds kept (not 429)', $r->code !== 429);
 Plugin::$confOverride = null;
 
-// 1.6: PDF jobs, quota of jobs queued or running, creations per minute, synchronous mode limited to its own job
+// job quotas; synchronous mode renders its own job only
 TemplateStore::$row = ['template_id' => 5, 'revision' => 1, 'name' => 'Essai', 'table_num' => 57,
 	'json' => json_encode(LabelStudio\Print\Document::selftestDocument()['template'])];
 $job = json_encode(['table' => 'ca_objects', 'ids' => [1, 2], 'templateId' => 5, 'purpose' => 'print']);
@@ -792,7 +766,7 @@ $r = api('Jobs', 'POST', $next($r), [], $job, new OtherUser());
 check('Jobs: another user is not limited by these creations', $r->code === 200, $r->content);
 Plugin::$confOverride = null;
 
-// 1.6, no cron: three previews at once with maxConcurrentJobs = 2 (A and B rendering in other processes, C waits)
+// no cron, maxConcurrentJobs = 2: A and B render elsewhere, C waits
 $preview = json_encode(['table' => 'ca_objects', 'ids' => [1], 'templateId' => 5, 'purpose' => 'preview']);
 $lastKey = static fn (): string => (string)array_key_last(Jobs::$rows);
 foreach ([false => 'mod_php', true => 'PHP-FPM'] as $fastcgi => $mode) {
@@ -805,7 +779,7 @@ foreach ([false => 'mod_php', true => 'PHP-FPM'] as $fastcgi => $mode) {
 		&& !in_array('runQueue', Jobs::$calls, true), $r->content . ' ' . json_encode(Jobs::$calls));
 	check("$mode: the queue of C is taken after the answer (PHP-FPM) or by its owner's follow-up (mod_php)",
 		$fastcgi ? in_array('continueAfterResponse', Jobs::$calls, true) : !in_array('continueAfterResponse', Jobs::$calls, true));
-	// A and B are done; D (another user) prints: only D is rendered before its answer, never C
+	// D (another user) prints: only D is rendered, never C
 	Jobs::$busy = 0;
 	Jobs::$calls = [];
 	$r = api('Jobs', 'POST', caGenerateCSRFToken(), [], $preview, new OtherUser());
@@ -813,11 +787,11 @@ foreach ([false => 'mod_php', true => 'PHP-FPM'] as $fastcgi => $mode) {
 	check("$mode: D (another user) rendered, C not rendered in the request of D", $r->code === 200 && Jobs::$rows[$d]['status'] === 'done' && Jobs::$rows[$c]['status'] === 'queued'
 		&& !in_array('runOwn:' . $c, Jobs::$calls, true));
 	check("$mode: queue not empty after D: continued after the answer of D only with PHP-FPM", (bool)$fastcgi === in_array('continueAfterResponse', Jobs::$calls, true));
-	// follow-up of C by another user: 404, C not touched
+	// C followed by another user: 404, not touched
 	Jobs::$calls = [];
 	$r = api('Job', 'GET', null, ['id' => $c], null, new OtherUser());
 	check("$mode: follow-up of C by another user: 404, nothing run", $r->code === 404 && Jobs::$calls === []);
-	// follow-up of C by its owner
+	// C followed by its owner
 	$r = api('Job', 'GET', null, ['id' => $c]);
 	if ($fastcgi) {
 		check("$mode: follow-up of C: still queued in the answer, queue processed after it", $r->code === 200 && ($r->json()['data']['status'] ?? '') === 'queued'
@@ -829,8 +803,7 @@ foreach ([false => 'mod_php', true => 'PHP-FPM'] as $fastcgi => $mode) {
 }
 Jobs::$fastcgi = false;
 
-// wkhtmltopdf removed (or refused) since the last check: POST Jobs answers 503 ENGINE_MISSING, with the new token,
-// before the quotas and without creating anything; neither the path nor the reason reach the user
+// wkhtmltopdf gone since the last check: 503 before the quotas, nothing created, no path or reason shown
 Jobs::$calls = [];
 Engine::$missingCalls = [];
 Engine::$missing = 'missing or not a regular file';
@@ -847,14 +820,14 @@ $r = api('Jobs', 'POST', (string)$newToken, [], $job);
 check('engine back: POST Jobs accepted again with the renewed token', $r->code === 200, $r->content);
 TemplateStore::$row = null;
 
-// 1.5: direct exposure of the files, with a simulated HTTP client
+// direct exposure of the files, with a simulated HTTP client
 $I18nWarm = LabelStudio\I18n::t('exposure.reason.exposed');
 $base = sys_get_temp_dir() . '/labelstudio-exposure-' . bin2hex(random_bytes(4));
 $outsideTmp = $base . '-outside/tmp';
 mkdir($base . '/app/plugins/labelStudio/fonts', 0700, true);
 mkdir($outsideTmp, 0700, true);
 file_put_contents($base . '/app/plugins/labelStudio/fonts/fonts.json', '{}');
-// app/tmp: a link to a directory outside the web root, which the web server may still serve (FollowSymLinks, nginx)
+// app/tmp linked outside the web root: may still be served (FollowSymLinks, nginx)
 symlink($outsideTmp, $base . '/app/tmp');
 define('__CA_BASE_DIR__', $base);
 $asked = [];
@@ -908,7 +881,7 @@ try {
 	$answers = ['plugin' => 404, 'temp' => 404];
 	Exposure::check();
 	check('exposure: a forged Host never changes the address or the port asked (no request forgery)', $asked && !array_filter($asked, static fn ($a) => !str_starts_with($a['url'], 'http://10.1.2.3:80/')));
-	// port: SERVER_PORT may come from the Host header (Apache, UseCanonicalName Off): never a port of the request
+	// SERVER_PORT may come from the Host header (UseCanonicalName Off): never trusted
 	foreach (['8080' => 'other port', '22' => 'port of another service'] as $port => $label) {
 		$asked = [];
 		$_SERVER['SERVER_PORT'] = $port;
@@ -939,7 +912,7 @@ try {
 	foreach ([401 => 'protected', 410 => 'protected', 204 => 'exposed', 301 => 'unverified', 503 => 'unverified'] as $status => $state) {
 		check("exposure: HTTP $status -> $state", Exposure::classify($status) === $state);
 	}
-	// EngineCheck: engine checked again and exposure checked again, in the same answer
+	// EngineCheck also checks the exposure
 	$_SERVER['SERVER_ADDR'] = '10.1.2.3';
 	$answers = ['plugin' => 200, 'temp' => 403];
 	$r = api('EngineCheck', 'POST', caGenerateCSRFToken());
@@ -956,8 +929,7 @@ try {
 check('exposure: witness files removed', !file_exists($base) && !file_exists($base . '-outside'));
 
 
-// ------------------------------------------------------------------ security plan, lot C
-/** Account without any role action of the plugin (print right only). */
+/** Print right only. */
 class PrintOnlyUser extends ca_users
 {
 	public function getPrimaryKey()
@@ -971,7 +943,7 @@ class PrintOnlyUser extends ca_users
 	}
 }
 
-/** POST of the API as a browser sends it, with the headers given; returns the response. */
+/** POST with the given headers, as a browser sends it. */
 $direct = static function (string $action, string $token, array $server, ?string $body = null): StubResponse {
 	foreach (['HTTP_ORIGIN', 'HTTP_SEC_FETCH_SITE', 'HTTP_X_FORWARDED_PROTO', 'REMOTE_ADDR', 'HTTP_HOST', 'HTTPS'] as $k) {
 		unset($_SERVER[$k]);
@@ -997,7 +969,7 @@ $direct = static function (string $action, string $token, array $server, ?string
 };
 $codeOf = static fn (StubResponse $r): string => (string)($r->json()['error']['code'] ?? '');
 
-// 2.5: Content-Type: application/json required, checked before the token (a refused request never spends it)
+// Content-Type checked before the token: a refused request does not spend it
 foreach (['no Content-Type' => null, 'text/plain' => 'text/plain', 'form' => 'application/x-www-form-urlencoded', 'multipart' => 'multipart/form-data; boundary=x'] as $label => $type) {
 	$tok = caGenerateCSRFToken();
 	$r = api('EngineCheck', 'POST', $tok, [], '{}', null, $type);
@@ -1013,7 +985,7 @@ $spent = caGenerateCSRFToken();
 api('EngineCheck', 'POST', $spent);
 $r = api('EngineCheck', 'POST', $spent, [], null, null, 'text/plain');
 check('2.5 order: the type is checked first (415 even with a spent token)', $r->code === 415);
-// 2.5: Sec-Fetch-Site
+// Sec-Fetch-Site
 $tok = caGenerateCSRFToken();
 $r = $direct('EngineCheck', $tok, ['HTTP_SEC_FETCH_SITE' => 'cross-site']);
 check('2.5 Sec-Fetch-Site: cross-site: 403 CSRF_INVALID, token not spent', $r->code === 403 && $codeOf($r) === 'CSRF_INVALID' && !isset($CSRF['used'][$tok]) && $r->header('X-CSRF-Token') === null);
@@ -1021,10 +993,10 @@ $r = $direct('EngineCheck', $tok, ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
 check('2.5 Sec-Fetch-Site: same-origin accepted', $r->code === 200, $r->content);
 $r = $direct('EngineCheck', caGenerateCSRFToken(), []);
 check('2.5 no Sec-Fetch-Site (older browser, curl): accepted', $r->code === 200);
-// 2.5: X-Forwarded-Proto trusted behind a declared proxy only
+// X-Forwarded-Proto trusted behind a declared proxy only
 $behind = ['HTTP_HOST' => 'ca.example', 'HTTP_ORIGIN' => 'https://ca.example', 'HTTP_X_FORWARDED_PROTO' => 'https', 'REMOTE_ADDR' => '10.0.0.9'];
 Plugin::$confOverride = [];
-// event log of these tests: without the Eventlog class of Providence, EventLog falls back to caLogEvent()
+// without the Eventlog class, EventLog falls back to caLogEvent()
 if (!function_exists('caLogEvent')) {
 	function caLogEvent($code, $message, $source)
 	{
@@ -1036,7 +1008,7 @@ $GLOBALS['CU_LOG'] = [];
 $proxyLogs = static fn (): int => count(array_filter($GLOBALS['CU_LOG'], static fn (string $m): bool => str_contains($m, '[proxy.undeclared]')));
 Http::$proxyNoted = false;
 CompositeCache::$data = [];
-// undeclared proxy ending HTTPS: Origin https://<same host> accepted for the comparison of origins only
+// undeclared HTTPS proxy: accepted for the origin check only
 $r = $direct('EngineCheck', caGenerateCSRFToken(), $behind);
 check('2.5 Origin https://same host behind an undeclared proxy: accepted (200)', $r->code === 200, $r->content);
 check('2.5 undeclared proxy: written once to the event log', $proxyLogs() === 1, json_encode($GLOBALS['CU_LOG']));
@@ -1064,7 +1036,7 @@ $r = $direct('EngineCheck', caGenerateCSRFToken(), ['HTTP_ORIGIN' => 'https://ev
 check('2.5 declared proxy, Origin of another site: 403', $r->code === 403);
 Plugin::$confOverride = null;
 
-// 2.1: Status and start-up data: versions, migrations and warnings for the configure right only
+// versions, migrations and warnings: configure right only
 Schema::$state = ['state' => 'ok', 'version' => 1, 'latest' => 1, 'pending' => [], 'missingTables' => [],
 	'applied' => [['version' => 1, 'name' => 'initial', 'appliedOn' => '2026-12-01T10:00:00+01:00']], 'warnings' => ['Migration 001 modified after application']];
 $r = api('Status', 'GET', null, [], null, new PrintOnlyUser());
@@ -1092,7 +1064,7 @@ $html = (string)$call('fallbackPage', [['csrfToken' => 'abc', 'apiBase' => '/ind
 check('2.1 fallback page without configure: no schema version, no engine', !str_contains($html, 'labelstudio-schema-ok') && !str_contains($html, 'labelstudio-engine') && str_contains($html, 'labelstudio-result'), $html);
 Schema::$state = ['state' => 'ok', 'version' => 1, 'latest' => 1, 'pending' => [], 'missingTables' => [], 'applied' => [], 'warnings' => []];
 
-// 2.4: failure of a migration: generic message and request identifier, no message of the database
+// migration failure: generic message, no database error
 Schema::$migrateError = "Migration 001_initial: SQLSTATE[42000]: You have an error in your SQL syntax near 'labelstudio_secret' at line 1";
 $r = api('Migrate', 'POST', caGenerateCSRFToken(), [], '{"target":1}');
 $err = (array)($r->json()['error'] ?? []);
@@ -1101,7 +1073,7 @@ check('2.4 Migrate failed: 500 INTERNAL_ERROR, nothing of the database in the an
 check('2.4 Migrate failed: requestId in the error and in the message', is_string($err['requestId'] ?? null) && $err['requestId'] !== '' && str_contains((string)($err['message'] ?? ''), $err['requestId']), $r->content);
 Schema::$migrateError = null;
 
-// 2.3: settings out of the bounds refused; a value of the table out of the pattern gives the default
+// out of bounds: refused when saved, default when read from the table
 $r = api('SettingsSave', 'POST', caGenerateCSRFToken(), [], json_encode(['jobMemoryLimit' => '4G', 'dateFormat' => '<img src=x>']));
 $paths = array_column((array)($r->json()['error']['details']['errors'] ?? []), 'path');
 check('2.3 SettingsSave jobMemoryLimit 4G and dateFormat with HTML: 422 for both', $r->code === 422 && in_array('/jobMemoryLimit', $paths, true) && in_array('/dateFormat', $paths, true), $r->content);
@@ -1135,7 +1107,7 @@ Schema::$tables = [];
 Schema::$db = null;
 Settings::reset();
 
-// guard of the whole file: the getParameter() of the core was never called by the controllers
+// guard for the whole file
 check('getParameter() of the core never called, in any test', StubRequest::$getParameterCalls === 0, (string)StubRequest::$getParameterCalls);
 
 echo "\n$count tests, $fails failure(s)\n";

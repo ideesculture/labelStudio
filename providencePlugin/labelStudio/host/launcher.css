@@ -1,5 +1,4 @@
-/* Launcher of labelStudio in the Providence pages (lib/Launcher.php): inspector button, results block and
-   full-screen overlay. Served by LsAssetsController, so that the Providence pages carry no inline style. */
+/* Launcher in the Providence pages. External file: no inline style. */
 .labelstudio-inspector {
 	margin:8px 0 4px 0;
 	text-align:center;
@@ -81,7 +80,7 @@ a.labelstudio-button:hover {
 	padding:4px 10px;
 	cursor:pointer;
 }
-/* hidden attribute of the "print the checked records" link, whatever the styles of the page */
+/* Wins over the display rules of the page. */
 .labelstudio-results .labelstudio-checked[hidden] {
 	display: none;
 }

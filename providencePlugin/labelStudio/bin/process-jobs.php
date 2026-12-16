@@ -1,19 +1,11 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * Manual processing of the PDF queue (fallback; never required, CONTRAT.md § i.8).
+ * Manual processing of the PDF queue (optional fallback), as the web server user:
  *   php app/plugins/labelStudio/bin/process-jobs.php
- * Run as the web server user (shared temporary files).
  */
 declare(strict_types=1);
 

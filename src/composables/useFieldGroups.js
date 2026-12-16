@@ -1,19 +1,17 @@
-// Fields of the configuration screen arranged in renamable groups, in display order: [{ id, name, fields }].
-// The order of the fields is that of the groups, then of the rows. A group exists on the server side only
-// through its fields (group property of each field, rank): an empty group is not saved.
+// Renamable groups, in display order: [{ id, name, fields }]. On the server, a group exists only through the group
+// property of its fields: an empty group is not saved
 import { ref, computed } from 'vue'
 import { t } from '../lib/i18n'
 import { firstFreeName } from '../lib/text'
 
 export function useFieldGroups() {
   const groups = ref([])
-  // Unsaved changes to the fields shown
   const dirty = ref(false)
   let groupSeq = 0
   const fields = computed(() => groups.value.flatMap((g) => g.fields))
   const enabledCount = computed(() => fields.value.filter((f) => f.enabled).length)
 
-  /** Groups of a list of fields (rank order, group property); the empty groups already shown are kept. */
+  /** The empty groups already shown are kept. */
   function build(list) {
     const empty = groups.value.filter((g) => !g.fields.length)
     const by = new Map()
@@ -30,7 +28,6 @@ export function useFieldGroups() {
     groups.value = []
   }
 
-  /** Changes made directly to a field (checkbox, label). */
   function touch() {
     dirty.value = true
   }
@@ -40,7 +37,7 @@ export function useFieldGroups() {
     dirty.value = true
   }
 
-  /** Adds an empty group with a free name; returns it. */
+  /** The group gets a free name. */
   function addGroup() {
     const names = new Set(groups.value.map((x) => x.name))
     const g = { id: ++groupSeq, name: firstFreeName(t('New group'), names, (b, n) => `${b} ${n}`), fields: [] }
@@ -48,7 +45,7 @@ export function useFieldGroups() {
     return g
   }
 
-  /** Renames a group: an empty name is refused; the name of another group merges the two. */
+  /** An empty name is refused; the name of another group merges the two. */
   function renameGroup(g, value) {
     const name = String(value).trim().slice(0, 100)
     if (!name || name === g.name) return
@@ -64,7 +61,6 @@ export function useFieldGroups() {
     dirty.value = true
   }
 
-  /** Moves a group up (d = -1) or down (d = 1). */
   function moveGroup(g, d) {
     const i = groups.value.indexOf(g)
     const j = i + d
@@ -74,12 +70,11 @@ export function useFieldGroups() {
     dirty.value = true
   }
 
-  /** Removes a group, if it is empty. */
   function removeGroup(g) {
     if (!g.fields.length) groups.value.splice(groups.value.indexOf(g), 1)
   }
 
-  /** Puts field f in group g, before or after the row of field target, or at the end of the group. */
+  /** Before or after the row of field target, or at the end of group g. */
   function place(f, g, target = null, pos = 'after') {
     if (target === f) return
     const from = groups.value.find((x) => x.fields.includes(f))
@@ -90,10 +85,7 @@ export function useFieldGroups() {
     dirty.value = true
   }
 
-  /**
-   * Moves a field one row up (d = -1) or down (d = 1); at the end of a group, it goes to the neighbouring
-   * group. Returns false when it cannot move (first row of the first group, last row of the last one).
-   */
+  /** At the end of a group, the field goes to the neighbouring one. Returns false when it cannot move. */
   function step(f, d) {
     const gi = groups.value.findIndex((x) => x.fields.includes(f))
     const g = groups.value[gi]
@@ -113,7 +105,7 @@ export function useFieldGroups() {
     return true
   }
 
-  /** Fields as sent to FieldsSave: rank in display order, group of their row, definition of an added field. */
+  /** As sent to FieldsSave: rank in display order, group of the row, definition of an added field. */
   function toSave() {
     return groups.value.flatMap((g) => g.fields.map((f) => ({ f, group: g.name }))).map(({ f, group }, k) => ({
       key: f.key, enabled: f.enabled, rank: k, label: f.label, group,

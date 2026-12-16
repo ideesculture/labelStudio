@@ -1,4 +1,4 @@
-// components/TextSlots.vue: translated sentences with markup placed by the template (no v-html).
+// TextSlots.vue: translated sentences with markup from the template
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, h } from 'vue'
 import TextSlots from '../src/components/TextSlots.vue'

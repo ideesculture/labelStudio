@@ -1,12 +1,11 @@
-// Label canvas (LabelCanvas.vue): pointer moves without re-rendering the canvas, move and resize with the
-// pointer (grid, QR code kept square), selection shown on top.
+// LabelCanvas.vue: pointer moves without re-rendering, move and resize, selection overlay
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, h, nextTick } from 'vue'
 import { PX_PER_MM } from '../src/lib/units.js'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const store = await import('../src/store.js')
@@ -14,14 +13,13 @@ const LabelCanvas = (await import('../src/components/LabelCanvas.vue')).default
 const { state } = store
 
 const pointer = (type, o = {}) => new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...o })
-// Screen px for a length in mm at zoom 1 (the label layer is at 0, 0 in the test DOM)
+// The label layer is at 0, 0 in the test DOM
 const px = (mm) => mm * PX_PER_MM
 const el = (id, type, x, y, w, height, extra = {}) => ({ id, type, x, y, w, h: height, locked: false, hidden: false, style: {}, ...extra })
 
 let app
 let updates
-// Mounts the canvas, then sets the zoom to 1 once the fit done at mount (empty view in the test DOM) is over;
-// the renders are counted from there
+// Zoom 1 once the fit done at mount is over (empty view in the test DOM); renders are counted from there
 async function mount() {
   document.body.innerHTML = '<div id="app" style="width:800px;height:600px"></div>'
   app = createApp({ render: () => h(LabelCanvas) })
@@ -103,7 +101,7 @@ describe('LabelCanvas', () => {
     expect(state.ui.selected).toEqual(['q'])
     await nextTick()
     expect(hits[1].getAttribute('aria-pressed')).toBe('true')
-    // reached again while part of a multiple selection: the selection is kept
+    // part of a multiple selection: the selection is kept
     state.ui.selected = ['a', 'q']
     hits[0].focus()
     expect(state.ui.selected).toEqual(['a', 'q'])

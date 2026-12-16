@@ -1,5 +1,4 @@
-// Start-up state of the plugin (lib/api.js boot): the answers of Status update the states read by the router and
-// the group spaces of the library, without changing the LABELSTUDIO_BOOT object of the host page.
+// Status updates the boot state without changing the LABELSTUDIO_BOOT object of the host page
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const BOOT = {

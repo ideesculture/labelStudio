@@ -1,11 +1,10 @@
-// Layer list (props/Layers.vue) with the keyboard: each layer reachable, selected with Enter or Space, the arrows
-// go from layer to layer, Alt + arrow moves the layer; these keys never reach the editor shortcuts.
+// Keyboard of the layer list; its keys never reach the editor shortcuts
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, nextTick } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const { state } = await import('../src/store.js')
@@ -74,20 +73,20 @@ describe('Layers keyboard', () => {
     key(names()[0], 'ArrowUp')
     expect(document.activeElement).toBe(names()[0])
     expect(state.ui.selected).toEqual(['c'])
-    // no element moved: the arrows did not reach the editor
+    // the arrows did not reach the editor
     expect(reached).toEqual([])
     expect(positions()).toEqual(before)
   })
 
   it('moves the layer with Alt + arrow and keeps the focus on it', async () => {
-    // b (middle) up the list: towards the front
+    // up the list: towards the front
     names()[1].focus()
     key(names()[1], 'ArrowUp', { altKey: true })
     expect(order()).toEqual(['a', 'c', 'b'])
     await nextTick()
     expect(document.activeElement.textContent).toBe(names()[0].textContent)
     expect(document.activeElement.closest('.layer').dataset.layer).toBe('b')
-    // already at the front: nothing moves
+    // already at the front
     key(document.activeElement, 'ArrowUp', { altKey: true })
     expect(order()).toEqual(['a', 'c', 'b'])
     key(document.activeElement, 'ArrowDown', { altKey: true })

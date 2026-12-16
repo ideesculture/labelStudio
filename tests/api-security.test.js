@@ -1,5 +1,4 @@
-// lib/api.js in plugin mode: CSRF token renewed from the answers, one new attempt after CSRF_INVALID, POST requests
-// one at a time, session expiry told apart from an ordinary failure, delay and cancellation of a call.
+// lib/api.js in plugin mode: CSRF token, POST queue, session expiry, delays and cancellation
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const json = (body, headers = {}, status = 200) => ({ status, headers: new Headers({ 'Content-Type': 'application/json', ...headers }), json: async () => body })
@@ -27,7 +26,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// Server answering with the given function; every request is recorded first
 function server(answer) {
   const fetch = vi.fn(async (url, init) => {
     const call = { action: actionOf(url), method: init.method, token: init.headers['X-CSRF-Token'] }
@@ -38,7 +36,7 @@ function server(answer) {
   return fetch
 }
 
-// Server of a recent Providence: a token is valid once; Status gives a new one; POST answers give none
+// Recent Providence: a token is valid once, and POST answers give none
 function singleUseServer() {
   const valid = new Set(['boot-token'])
   let n = 0
@@ -327,7 +325,7 @@ describe('session expiry', () => {
 })
 
 describe('delays', () => {
-  // fetch that waits for ever, unless its signal aborts (as the browser's fetch does)
+  // Waits for ever unless its signal aborts, as fetch does
   const hanging = () => server((call, init) => new Promise((resolve, reject) => {
     init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
   }))
@@ -399,7 +397,7 @@ describe('too many requests (HTTP 429, RATE_LIMITED)', () => {
     expect(err).toMatchObject({ code: 'RATE_LIMITED', status: 429, details: { retryAfter: 30 } })
     expect(err.message).toContain('30')
     expect(err.message).not.toContain('HTTP 429')
-    // no probe of the session: a 429 is not an expired session
+    // a 429 is not an expired session: no probe
     expect(sent.map((c) => c.action)).toEqual(['Jobs'])
     expect(parent.postMessage).not.toHaveBeenCalled()
   })

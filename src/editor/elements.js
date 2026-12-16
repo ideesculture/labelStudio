@@ -1,4 +1,3 @@
-// Element actions of the editor: add a field or an image, delete, duplicate, move, align, distribute, order.
 import { state } from './state.js'
 import { selectedEls, bbox } from './selection.js'
 import { elementFromField, baseElement, uid, isFieldKey } from '../lib/template.js'
@@ -12,7 +11,7 @@ export function addField(key, cx, cy) {
   const label = state.template.label
   const el = elementFromField(key)
   if (apiMode) {
-    // Codes: record number by default; catalogue field: its definition is copied into the template (D4)
+    // Codes: record number by default. The definition of a catalogue field is copied into the template
     const table = state.template.table || selection.table || 'ca_objects'
     if ((el.type === 'barcode' || el.type === 'qr') && !isFieldKey(el.source)) el.source = table + '.idno'
     if (isFieldKey(el.source) && !state.template.fields[el.source]) {
@@ -40,11 +39,8 @@ export function addField(key, cx, cy) {
   return el
 }
 
-/* ---------- Images (JPEG only, small, embedded in the template) ---------- */
-
 export const IMAGE_MAX_BYTES = 200 * 1024
 
-// Registers an image in the template library; returns its entry
 export function registerImage({ name, src, width, height }) {
   if (!state.template.images) state.template.images = []
   const img = { id: uid(), name, src, width, height }
@@ -61,7 +57,6 @@ export function imageById(id) {
   return (state.template.images || []).find((i) => i.id === id) || null
 }
 
-// Places an image element on the label, sized to fit while keeping its ratio
 export function addImage(id, cx, cy) {
   const img = imageById(id)
   if (!img) return null
@@ -84,10 +79,7 @@ export function addImage(id, cx, cy) {
   return el
 }
 
-/**
- * Changes the rendering of a data element (text, barcode, QR code), with the settings that suit the new
- * rendering: monospaced centred text for a barcode, and a QR code square.
- */
+/** With the settings that suit the new rendering: monospaced centred text for a barcode, square QR code. */
 export function setElementType(e, type) {
   if (e.type === type) return
   if (type === 'barcode') {
@@ -103,8 +95,6 @@ export function setElementType(e, type) {
   if (type === 'text' && e.source === null) e.source = 'free'
   e.type = type
 }
-
-/* ---------- Selection ---------- */
 
 export function removeSelected() {
   const ids = new Set(state.ui.selected)
@@ -134,7 +124,6 @@ export function nudge(dx, dy) {
   }
 }
 
-// Aligns the selection (to its bounding box, or to the label for a single element)
 export function align(mode) {
   const els = selectedEls.value.filter((e) => !e.locked)
   if (!els.length) return

@@ -38,7 +38,7 @@ describe('lib/snap targets and snapping', () => {
 
   it('snaps a moved box by its edges or its centre to the closest guide', () => {
     const targets = { xs: [30], ys: [0] }
-    // box 10 wide moved to x = 24.6: its centre (29.6) is 0.4 from the guide at 30
+    // its centre (29.6) is 0.4 from the guide at 30
     const r = snapMove({ x: 20, y: 10, w: 10, h: 4 }, 4.6, 0, targets, { threshold: 1, guides: true, grid: 0 })
     expect(r.dx).toBeCloseTo(5)
     expect(r.dy).toBe(0)

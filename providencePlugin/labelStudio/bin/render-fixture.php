@@ -1,22 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
- *
- * PDF rendering of a template and of a fixed data set (CONTRAT.md § i.9),
- * through the real wkhtmltopdf call (same options as the jobs).
- *
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
+ */
+
+/*
+ * Renders a template and fixed data to PDF, with the same wkhtmltopdf options as the jobs:
  *   php bin/render-fixture.php <template.json> <data.json|number> <output.pdf> [wkhtmltopdf]
- *
- * data: array of {id, type, values}; or a number N of generated records
- * (value "<key> N" for each field of the template).
+ * data: array of {id, type, values}, or a number of records to generate.
  */
 declare(strict_types=1);
 

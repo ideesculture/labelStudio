@@ -1,5 +1,4 @@
 <script setup>
-// Barcode or QR code: value shown under a barcode, colour of the code.
 import { useId } from 'vue'
 import { selectedEl as el } from '../../../store'
 import ColorField from '../../ColorField.vue'

@@ -1,5 +1,5 @@
 {
-  "description": "Manifeste unique des polices de labelstudio (CONTRAT.md § i.3). fonts : une entrée par famille livrée (id, famille CSS, fichiers de fonts/ttf par graisse et style). aliases : identifiant de police du modèle (style.font) vers id de famille. Une graisse absente est ramenée à la plus proche (weightFallback).",
+  "description": "Fonts shipped with labelStudio. fonts: one entry per family. aliases: font identifier of a template (style.font) to family id. A missing weight falls back to the closest one.",
   "fonts": [
     {
       "id": "arimo",

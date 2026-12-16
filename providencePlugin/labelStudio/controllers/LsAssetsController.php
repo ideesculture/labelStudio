@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 
 require_once dirname(__DIR__) . '/lib/Autoload.php';
@@ -17,11 +10,8 @@ use LabelStudio\Http;
 use LabelStudio\Plugin;
 
 /**
- * Static files (CONTRAT.md § a): /LsAssets/Get/<dir>/<file>, which
- * Providence reads as the parameter <dir>=<file>. Closed list of
- * directories, names and extensions; served even if wkhtmltopdf is missing.
- * The files sit behind the Providence authentication: the browser may keep
- * them (private cache), shared caches may not.
+ * Static files: Providence reads /LsAssets/Get/<dir>/<file> as the parameter <dir>=<file>.
+ * Only listed directories, names and extensions are served, with a private cache.
  */
 class LsAssetsController extends ActionController
 {
@@ -40,17 +30,10 @@ class LsAssetsController extends ActionController
 		'ttf' => 'font/ttf', 'woff2' => 'font/woff2',
 	];
 
-	/** Files of the print/ directory (qrcode.js is stored in print/vendor/). */
 	private const PRINT_FILES = ['render.js' => 'render.js', 'print.css' => 'print.css', 'qrcode.js' => 'vendor/qrcode.js'];
 
-	/**
-	 * Scripts and styles of the plugin pages (message, fallback, installation)
-	 * and of the launcher inserted in the Providence pages: no inline script
-	 * or style (plan 1.4).
-	 */
 	private const HOST_FILES = ['launcher.js' => 'launcher.js', 'launcher.css' => 'launcher.css', 'install.js' => 'install.js', 'page.css' => 'page.css'];
 
-	/** Plugin images served to the Providence pages (logo of the inspector button). */
 	private const IMAGE_FILES = ['logo-labelstudio.png' => 'logo-labelstudio.png'];
 
 	public function Get(): void
@@ -60,8 +43,7 @@ class LsAssetsController extends ActionController
 			$this->notFound();
 			return;
 		}
-		// parameters read without the getParameter() of the core (die() on a wrong type, see Http::param);
-		// a value of the wrong type gives the usual 404
+		// Not getParameter() of the core, which dies on a wrong type.
 		$version = Http::param($this->request, 'v', 40);
 		$found = null;
 		foreach (self::DIRS as $dir => $def) {
@@ -112,13 +94,13 @@ class LsAssetsController extends ActionController
 			return;
 		}
 		$etag = '"' . sha1($real . '|' . filesize($real) . '|' . filemtime($real)) . '"';
-		// files whose name or address carries the version of their content: kept by the browser
+		// Versioned name or URL: cached for good.
 		$hashed = (($dir === 'assets') && preg_match('/-[A-Za-z0-9_-]{8,}\.[a-z]+$/', $name))
 			|| ($version !== '' && hash_equals(Plugin::fileVersion($real), $version));
 		$this->response->addHeader('Content-Type', self::TYPES[$ext], true);
 		Http::applySecurityHeaders($this->response, Http::CSP_DATA);
 		$this->response->addHeader('Cache-Control', $hashed ? 'private, max-age=31536000, immutable' : 'private, no-cache', true);
-		// the Expires date in the past set by the core would contradict the cache lifetime: removed, as Pragma
+		// Set by the core, they would contradict Cache-Control.
 		$this->response->clearHeader('Pragma');
 		$this->response->clearHeader('Expires');
 		$this->response->addHeader('ETag', $etag, true);

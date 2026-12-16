@@ -1,7 +1,7 @@
 {
  "schemaVersion": 2,
  "name": "EXEMPLE L2",
- "description": "Étiquette de contenant : opération liée, matériaux, code-barres et QR code du numéro d'inventaire.",
+ "description": "Container label: related operation, materials, barcode and QR code of the identifier.",
  "table": "ca_objects",
  "types": [],
  "scope": "user",

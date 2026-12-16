@@ -21,10 +21,8 @@ const layout = computed(() => computeLayout(sheet.value, label.value))
 const pages = computed(() => paginate(layout.value, sheet.value, records))
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
 const ids = computed(() => selectedRecordIds(sheet.value, records))
-// Test sheet that the browser would print but is too old for (plugin): printed as a PDF by the server instead
-// (printSheet), said here before the click
+// Browser too old to print the sheet: the server makes a PDF instead (printSheet), said before the click
 const browserBlocked = computed(() => (engineFor(pages.value.length) === 'browser' ? browserTooOld() : null))
-// Demo records: identifier and summary of their fields
 const demoLines = computed(() => records.map(describeDemoRecord))
 
 const PAPER_OPTS = [...PAPERS.map((p) => ({ value: p.id, label: p.id })), { value: 'custom', label: t('Custom') }]
@@ -67,7 +65,7 @@ const footprint = computed(() => {
   return sheet.value.force ? t('Footprint {w} × {h} mm of {aw} × {ah} mm usable', vars)
     : t('Footprint {w} × {h} mm of {aw} × {ah} mm usable · computed automatically', vars)
 })
-// Totals: the numbers in bold, placed by the translated sentences ({count})
+// {count} in bold, placed by the translated sentences
 const labelsText = computed(() => tn('{count} label', '{count} labels', total.value))
 const sheetsText = computed(() => tn('{count} sheet', '{count} sheets', pages.value.length))
 </script>

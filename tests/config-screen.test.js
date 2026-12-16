@@ -1,6 +1,4 @@
-// Configuration screen in plugin mode: reading of the fields when the table or the type changes (one request,
-// the latest answer wins, confirmation before discarding unsaved changes). The API is a stubbed fetch; the
-// answers to the Fields requests of the screen are given by each test.
+// Configuration screen: one Fields request per change of table or type, the latest answer wins
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp } from 'vue'
 
@@ -63,7 +61,7 @@ beforeEach(async () => {
   app = createApp(ConfigScreen)
   app.mount('#app')
   await flush()
-  // first reading: all the types of the first table
+  // all the types of the first table
   expect(requests).toHaveLength(1)
   requests[0].resolve(fields('ca_objects.idno', 'ca_objects.preferred_labels'))
   await flush()

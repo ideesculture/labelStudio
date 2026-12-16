@@ -4,7 +4,7 @@ import { t } from '../lib/i18n'
 const props = defineProps({
   modelValue: { type: String, default: '' },
   allowNone: { type: Boolean, default: false },
-  // id of the hexadecimal field, for a <label for> placed outside; otherwise label names it
+  // for a <label for> placed outside; otherwise label names the field
   inputId: { type: String, default: null },
   label: { type: String, default: '' },
 })

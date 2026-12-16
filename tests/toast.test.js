@@ -1,5 +1,4 @@
-// Messages (toast.js): closed after their display time, longer with a link; the timer of a message never
-// closes a newer one.
+// Messages (toast.js); the timer of a message never closes a newer one
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { activeToast, toast } from '../src/toast.js'
 

@@ -1,4 +1,4 @@
-// Unit tests (Vitest). Separate from vite.config.js, whose plugins only concern the build and the dev server.
+// Separate from vite.config.js, whose plugins only concern the build and the development server
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 

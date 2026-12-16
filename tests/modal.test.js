@@ -1,6 +1,4 @@
-// Modal dialog (Modal.vue): dialog role and name, initial focus, focus kept inside (Tab and Shift+Tab), Escape
-// for the modal on top only, focus given back when it closes (to the modal below, or left on the page, when the
-// element it came from is gone); list of the open modals (lib/modals.js).
+// Modal.vue and lib/modals.js: role and name, focus trap and return, Escape for the modal on top only
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, h, ref, nextTick } from 'vue'
 import Modal from '../src/components/Modal.vue'
@@ -104,7 +102,7 @@ describe('Modal', () => {
   it('gives the focus to the modal below when the element it came from is gone', async () => {
     mount()
     await nextTick()
-    // the element that had the focus when the inner modal opened is removed meanwhile
+    // the button that had the focus is removed while the inner modal is open
     const button = document.getElementById('b1')
     button.focus()
     inner.value = true
@@ -123,7 +121,7 @@ describe('Modal', () => {
     inner.value = true
     await nextTick()
     expect(active().id).toBe('in1')
-    // focus trap of the modal on top only
+    // the focus trap is that of the modal on top
     expect(key('Tab').defaultPrevented).toBe(true)
     expect(document.querySelectorAll('[role="dialog"]')[1].contains(active())).toBe(true)
     key('Escape')

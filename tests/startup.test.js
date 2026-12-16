@@ -1,5 +1,4 @@
-// Start-up (startup.js): importing the modules starts nothing (no local storage read, no window listener,
-// no script); initApp runs the start-up in its order, and its result removes the listeners it added.
+// Importing the modules starts nothing; initApp starts in order, and its result removes the listeners it added
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 let getItem
@@ -47,7 +46,7 @@ describe('start-up', () => {
     const { device } = await import('../src/lib/device.js')
     const stop = initApp()
     expect(device.tablet).toBe(true)
-    // tablets only generate labels: the editor address leads to the print screen
+    // tablets only generate labels
     expect(route.name).toBe('print')
     stop()
   })

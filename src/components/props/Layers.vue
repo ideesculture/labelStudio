@@ -7,7 +7,7 @@ import Section from '../Section.vue'
 import { t } from '../../lib/i18n'
 
 const TYPE_ICON = { text: 'text', barcode: 'barcode', qr: 'qr', line: 'line', rect: 'rect', image: 'image' }
-// Top-most element first, like a layer list
+// Top-most element first
 const items = computed(() => state.template.elements.map((el, i) => ({ el, i })).reverse())
 
 function pick(el, e) {
@@ -16,7 +16,7 @@ function pick(el, e) {
 }
 
 let dragFrom = null
-// Drop indicator: gap index in the visual (top-first) list, 0..n
+// Gap index in the visual (top-first) list, 0..n
 const dropGap = ref(null)
 function onDragStart(i, e) { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-layer', String(i)) }
 function onDragOver(v, e) {
@@ -38,11 +38,8 @@ function onDrop() {
 }
 function onDragEnd() { dragFrom = null; clearDrop() }
 
-/* ---------- Keyboard: each layer name is a button, a span so that the row stays draggable in every browser
-   (Enter or Space selects, with Shift or Ctrl added to the selection). Up and down arrows go to the layer
-   above or below and select it, Home and End to the first and last one, as a click would (so that up and down
-   never act on another element than the one shown selected); with Alt, the layer itself moves up or down the
-   list (towards the front or the back of the label). Left and right arrows still move the selected element. */
+/* Keyboard: arrows, Home and End go to a layer and select it, Alt + arrow moves it. Each name is a focusable span, not a
+button, so that the row stays draggable in every browser. */
 const list = ref(null)
 const focusLayer = (id) => list.value?.querySelector(`[data-layer="${id}"] .nm`)?.focus()
 function onLayerKey(el, v, e) {
@@ -53,13 +50,13 @@ function onLayerKey(el, v, e) {
   const n = items.value.length
   const step = { ArrowUp: -1, ArrowDown: 1 }[e.key]
   if (step && e.altKey) {
-    // visual index v (top first) and model index i = n - 1 - v: up the list = towards the end of the model
+    // visual index v (top first), model index i = n - 1 - v
     const i = n - 1 - v
     const to = i - step
     if (to < 0 || to >= n) return stop(e)
     const id = items.value[v].el.id
     moveElement(i, to)
-    // the button may lose the focus when its row moves: given back once the list is rendered again
+    // moving the row may drop the focus
     nextTick(() => focusLayer(id))
     return stop(e)
   }
@@ -72,7 +69,7 @@ function onLayerKey(el, v, e) {
   }
   stop(e)
 }
-// The keys handled do not reach the shortcuts of the editor (arrows move the selected elements)
+// The keys handled must not reach the shortcuts of the editor
 function stop(e) {
   e.preventDefault()
   e.stopPropagation()
@@ -111,7 +108,7 @@ function stop(e) {
 }
 .layer { position: relative; }
 .layer:hover { background: var(--panel-2); }
-/* Insertion line shown where the dragged layer will land */
+/* Insertion line of the dragged layer */
 .layer.drop-before::before, .layer.drop-after::after {
   content: ''; position: absolute; left: 4px; right: 4px; height: 2px; border-radius: 2px;
   background: var(--accent); box-shadow: 0 0 0 1px var(--panel); pointer-events: none; z-index: 1;
@@ -125,7 +122,7 @@ function stop(e) {
 .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2px; }
 .layer .icon-btn { opacity: 0; }
 .layer:hover .icon-btn, .layer .icon-btn.act { opacity: 1; }
-/* reached with the keyboard (not after a click): lock and visibility buttons shown */
+/* keyboard focus only, not after a click */
 .layer:has(:focus-visible) .icon-btn { opacity: 1; }
 .icon-btn.act { color: var(--text); }
 </style>

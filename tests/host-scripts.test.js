@@ -1,7 +1,5 @@
-// Scripts of the plugin pages served by LsAssets (providencePlugin/labelStudio/host): launcher.js, inserted in the
-// Providence pages, and install.js (installation screen, fallback page). Their settings come from a JSON data
-// element: same guards as lib/hostBoot.js (single element, JSON data script, addresses of this site only), so that
-// the CSRF token never leaves for another origin, neither in a form field nor in a header.
+// launcher.js and install.js (providencePlugin/labelStudio/host): same guards on their settings as lib/hostBoot.js, so
+// that the CSRF token never leaves for another origin
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +16,7 @@ const conf = (id, data, { type = 'application/json', tag = 'script' } = {}) => {
   return el
 }
 
-// XMLHttpRequest standing in for the network: requests recorded, answers given by the test
+// Requests are recorded, answers given by the test
 class FakeXHR {
   static sent = []
   open(method, url) {

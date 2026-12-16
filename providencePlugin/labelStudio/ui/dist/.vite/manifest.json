@@ -1,58 +1,58 @@
 {
-  "_DemoMenu-CrdtD3d3.js": {
-    "file": "assets/DemoMenu-CrdtD3d3.js",
+  "_DemoMenu-D8VcPO58.js": {
+    "file": "assets/DemoMenu-D8VcPO58.js",
     "name": "DemoMenu",
     "imports": [
       "index.html",
-      "_TemplateThumb-CjXu7cJb.js",
-      "_TextSlots-D4cYbTQQ.js"
+      "_TemplateThumb-DK2s-CAG.js",
+      "_TextSlots-SjaBU4JJ.js"
     ],
     "css": [
-      "assets/DemoMenu-DRORsK5g.css"
+      "assets/DemoMenu-empKzttQ.css"
     ]
   },
-  "_DemoMenu-DRORsK5g.css": {
-    "file": "assets/DemoMenu-DRORsK5g.css",
-    "src": "_DemoMenu-DRORsK5g.css"
+  "_DemoMenu-empKzttQ.css": {
+    "file": "assets/DemoMenu-empKzttQ.css",
+    "src": "_DemoMenu-empKzttQ.css"
   },
-  "_SheetPages-CZg1IDTL.js": {
-    "file": "assets/SheetPages-CZg1IDTL.js",
+  "_SheetPages-C0Hy93qE.js": {
+    "file": "assets/SheetPages-C0Hy93qE.js",
     "name": "SheetPages",
     "imports": [
       "index.html",
-      "_TemplateThumb-CjXu7cJb.js"
+      "_TemplateThumb-DK2s-CAG.js"
     ],
     "css": [
-      "assets/SheetPages-roKEdSPA.css"
+      "assets/SheetPages-sIKz8KoK.css"
     ]
   },
-  "_SheetPages-roKEdSPA.css": {
-    "file": "assets/SheetPages-roKEdSPA.css",
-    "src": "_SheetPages-roKEdSPA.css"
+  "_SheetPages-sIKz8KoK.css": {
+    "file": "assets/SheetPages-sIKz8KoK.css",
+    "src": "_SheetPages-sIKz8KoK.css"
   },
-  "_TemplateThumb-CRHJxTCA.css": {
-    "file": "assets/TemplateThumb-CRHJxTCA.css",
-    "src": "_TemplateThumb-CRHJxTCA.css"
+  "_TemplateThumb-D6Ri0PBw.css": {
+    "file": "assets/TemplateThumb-D6Ri0PBw.css",
+    "src": "_TemplateThumb-D6Ri0PBw.css"
   },
-  "_TemplateThumb-CjXu7cJb.js": {
-    "file": "assets/TemplateThumb-CjXu7cJb.js",
+  "_TemplateThumb-DK2s-CAG.js": {
+    "file": "assets/TemplateThumb-DK2s-CAG.js",
     "name": "TemplateThumb",
     "imports": [
       "index.html"
     ],
     "css": [
-      "assets/TemplateThumb-CRHJxTCA.css"
+      "assets/TemplateThumb-D6Ri0PBw.css"
     ]
   },
-  "_TextSlots-D4cYbTQQ.js": {
-    "file": "assets/TextSlots-D4cYbTQQ.js",
+  "_TextSlots-SjaBU4JJ.js": {
+    "file": "assets/TextSlots-SjaBU4JJ.js",
     "name": "TextSlots",
     "imports": [
       "index.html"
     ]
   },
   "index.html": {
-    "file": "assets/index-Fkbhm-kG.js",
+    "file": "assets/index-hmyxtWr9.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -64,7 +64,7 @@
       "src/components/ConfigScreen.vue"
     ],
     "css": [
-      "assets/index-CyhLrvtZ.css"
+      "assets/index-BUqGRrWa.css"
     ],
     "assets": [
       "assets/Inter-ui-D4uV83Rx.ttf"
@@ -75,7 +75,7 @@
     "src": "src/assets/fonts/Inter-ui.ttf"
   },
   "src/components/ConfigScreen.vue": {
-    "file": "assets/ConfigScreen-t4KhFeXN.js",
+    "file": "assets/ConfigScreen-Bo48cKSc.js",
     "name": "ConfigScreen",
     "src": "src/components/ConfigScreen.vue",
     "isDynamicEntry": true,
@@ -83,65 +83,65 @@
       "index.html"
     ],
     "css": [
-      "assets/ConfigScreen-AM4SY96_.css"
+      "assets/ConfigScreen-C0T5tvAb.css"
     ]
   },
   "src/components/EditorScreen.vue": {
-    "file": "assets/EditorScreen-DzysvOv6.js",
+    "file": "assets/EditorScreen-BsuU2c3x.js",
     "name": "EditorScreen",
     "src": "src/components/EditorScreen.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_TemplateThumb-CjXu7cJb.js",
-      "_DemoMenu-CrdtD3d3.js",
-      "_TextSlots-D4cYbTQQ.js"
+      "_TemplateThumb-DK2s-CAG.js",
+      "_DemoMenu-D8VcPO58.js",
+      "_TextSlots-SjaBU4JJ.js"
     ],
     "css": [
-      "assets/EditorScreen-aq24DnXK.css"
+      "assets/EditorScreen-DXuDmV6C.css"
     ]
   },
   "src/components/InstallScreen.vue": {
-    "file": "assets/InstallScreen-Czv3gUDI.js",
+    "file": "assets/InstallScreen-DXmgJ4zg.js",
     "name": "InstallScreen",
     "src": "src/components/InstallScreen.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_TextSlots-D4cYbTQQ.js"
+      "_TextSlots-SjaBU4JJ.js"
     ],
     "css": [
-      "assets/InstallScreen-Na0N1reO.css"
+      "assets/InstallScreen-C1PN_mOw.css"
     ]
   },
   "src/components/PrintScreen.vue": {
-    "file": "assets/PrintScreen-D0wiHk0-.js",
+    "file": "assets/PrintScreen-9CyJ_gcX.js",
     "name": "PrintScreen",
     "src": "src/components/PrintScreen.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_TemplateThumb-CjXu7cJb.js",
-      "_SheetPages-CZg1IDTL.js",
-      "_DemoMenu-CrdtD3d3.js",
-      "_TextSlots-D4cYbTQQ.js"
+      "_TemplateThumb-DK2s-CAG.js",
+      "_SheetPages-C0Hy93qE.js",
+      "_DemoMenu-D8VcPO58.js",
+      "_TextSlots-SjaBU4JJ.js"
     ],
     "css": [
-      "assets/PrintScreen-DrmXgh1M.css"
+      "assets/PrintScreen-CC7rqaPM.css"
     ]
   },
   "src/components/TabletScreen.vue": {
-    "file": "assets/TabletScreen-qJ-RCnmU.js",
+    "file": "assets/TabletScreen-CruXdvVd.js",
     "name": "TabletScreen",
     "src": "src/components/TabletScreen.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_TemplateThumb-CjXu7cJb.js",
-      "_SheetPages-CZg1IDTL.js"
+      "_TemplateThumb-DK2s-CAG.js",
+      "_SheetPages-C0Hy93qE.js"
     ],
     "css": [
-      "assets/TabletScreen-CvRhgsiB.css"
+      "assets/TabletScreen-DUWYc5d2.css"
     ]
   }
 }

@@ -1,5 +1,4 @@
-// French dictionary: English source string -> French text. Split by area of the interface; the parts are
-// merged here. The same source string must have the same translation in every part.
+// A source string present in several parts must have the same translation in each
 import editor from './editor.js'
 import screens from './screens.js'
 import core from './core.js'

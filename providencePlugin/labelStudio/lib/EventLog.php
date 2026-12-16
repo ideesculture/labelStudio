@@ -1,29 +1,15 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
 /**
- * Writing to ca_eventlog (CONTRAT.md § h).
- *
- * SYS codes (usage, installations, configuration) and ERR codes (errors)
- * only; source "labelstudio"; message
- * "[<event>] <sentence> <JSON>", 2,000 characters at most.
- *
- * Providence 2.0.12: caLogEvent() writes to the application log (file), not
- * to ca_eventlog. The plugin therefore goes through the core Eventlog class,
- * which writes to ca_eventlog; caLogEvent() is only used as a last resort.
+ * Writes to ca_eventlog: "[<event>] <sentence> <JSON>".
+ * In Providence 2.0.12 caLogEvent() only writes to a log file, hence the direct use of Eventlog.
  */
 final class EventLog
 {
@@ -34,7 +20,6 @@ final class EventLog
 	/** @var array{user_id: int|null, user: string|null} */
 	private static array $actor = ['user_id' => null, 'user' => null];
 
-	/** Current user, repeated in every entry. */
 	public static function setActor(?int $userId, ?string $userName): void
 	{
 		self::$actor = ['user_id' => $userId, 'user' => $userName];
@@ -59,8 +44,7 @@ final class EventLog
 			['user_id' => self::$actor['user_id'], 'user' => self::$actor['user'], 'request_id' => Plugin::requestId()],
 			$data
 		);
-		// HTMLPurifier (Eventlog::add) would remove everything that follows a
-		// <script> tag in the sentence, JSON included: angle brackets neutralised (batch L2)
+		// HTMLPurifier in Eventlog::add() would drop everything after a <script> tag, JSON included
 		$sentence = strtr($sentence, ['<' => '‹', '>' => '›']);
 		$head = '[' . $event . '] ' . trim(preg_replace('/\s+/u', ' ', $sentence) ?? $sentence) . ' ';
 		$json = json_encode($data, self::JSON_FLAGS | JSON_PARTIAL_OUTPUT_ON_ERROR);
@@ -69,7 +53,7 @@ final class EventLog
 		}
 		$room = self::MAX_LENGTH - mb_strlen($head);
 		if (mb_strlen($json) > $room) {
-			// clean truncation: long strings are shortened, then keys are removed
+			// shorten the long strings, then drop keys
 			foreach ($data as $k => $v) {
 				if (is_string($v) && mb_strlen($v) > 200) {
 					$data[$k] = mb_substr($v, -200);
@@ -99,7 +83,7 @@ final class EventLog
 			}
 			if (class_exists('\Eventlog')) {
 				$entry = ['CODE' => $code, 'SOURCE' => Plugin::LOG_SOURCE, 'MESSAGE' => $message];
-				// Eventlog::add() (static) only exists in recent Providence versions; before that, instance log()
+				// older Providence versions have no static add()
 				return method_exists('\Eventlog', 'add') ? (bool)\Eventlog::add($entry) : (bool)(new \Eventlog())->log($entry);
 			}
 			if (function_exists('caLogEvent')) {

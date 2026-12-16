@@ -1,5 +1,4 @@
-// Example templates of the demo, seeded into the library on first use (fictitious fields, in French). The plugin
-// build replaces this module by examples.greffon.js (vite.config.js): the plugin library is on the server.
+// Demo examples, seeded into the library on first use, in French on purpose; the plugin build uses examples.greffon.js
 import { normalizeTemplate, elementFromField, baseElement, textEl, DEFAULT_LABEL, DEFAULT_SHEET } from '../lib/template.js'
 
 const sheet = (o) => ({ ...JSON.parse(JSON.stringify(DEFAULT_SHEET)), ...o })
@@ -13,7 +12,7 @@ function free(text, x, y, w, h, style = {}) {
   return textEl('free', x, y, w, h, style, { text })
 }
 
-// Container label of the demonstration, 70 × 37 mm (fictional archaeology fields)
+// 70 × 37 mm
 function containerTemplate() {
   const bar = elementFromField('barcode')
   Object.assign(bar, { x: 2, y: 25.5, w: 46, h: 9.5 })
@@ -111,14 +110,13 @@ function palletTemplate() {
   })
 }
 
-// Library scopes of the examples, in order; then a user (personal) example
 const SEED_SCOPES = ['global', 'global', 'group', 'group']
 
-/** Templates of a new demo library: [{ template, scope }]. */
+/** [{ template, scope }] */
 export function demoLibrarySeed() {
   const ex = [containerTemplate(), bagTemplate(), shelfTemplate(), palletTemplate()]
   const seed = ex.map((template, i) => ({ template, scope: SEED_SCOPES[i] || 'global' }))
-  // one personal example, adapted from the shared container label
+  // one user example, adapted from the shared container label
   const mine = JSON.parse(JSON.stringify(ex[0]))
   mine.name = 'Contenant 70 × 37 — sans QR code'
   mine.elements = mine.elements.filter((e) => e.type !== 'qr')
@@ -129,8 +127,8 @@ export function demoLibrarySeed() {
 }
 
 /**
- * Example template of a demo library entry replaced since it was seeded (same id), or null.
- * 09/12/2026: « Emplacement de tablette » becomes « Emplacement de palette » (MED vocabulary).
+ * Replaced example of a stored demo library entry (same id), or null: « Emplacement de tablette » became
+ * « Emplacement de palette ».
  */
 export function migrateDemoTemplate(entry) {
   if (!String(entry.name || '').startsWith('MED · Emplacement de tablette')) return null

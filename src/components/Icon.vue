@@ -7,7 +7,7 @@ const props = defineProps({
   stroke: { type: [Number, String], default: 1.75 },
 })
 
-// 24 × 24 stroke icons; each entry is a list of path definitions
+// 24 x 24 stroke icons: lists of path definitions
 const ICONS = {
   close: ['M6 6l12 12', 'M18 6 6 18'],
   refresh: ['M20 11a8 8 0 0 0-14.9-3.9L4 8', 'M4 4v4h4', 'M4 13a8 8 0 0 0 14.9 3.9L20 16', 'M20 20v-4h-4'],

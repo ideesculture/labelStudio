@@ -1,8 +1,5 @@
-// Template library with three origins: shared (global / group scopes), the user's own (user scope), file.
-// Two adapters: the plugin API (Templates, Template, TemplateSave, TemplateDelete, TemplateDuplicate;
-// CONTRAT.md § c and e) when the host page provides LABELSTUDIO_BOOT, otherwise the local storage of the
-// demo. The interface uses the scopes of the API (global, group, user) plus 'file' (lib/template.js); its tabs are
-// Shared (global and group scopes), My templates (user scope), Load a file.
+// Template library, held by the plugin API or, in the demo, by the local storage.
+// Tabs: Shared (global and group scopes), My templates (user scope), Load a file.
 import { reactive, computed } from 'vue'
 import { normalizeTemplate, uid, toSchemaV2, apiScope, readScope } from './template.js'
 import { demoLibrarySeed, migrateDemoTemplate } from '../data/examples.js'
@@ -14,15 +11,12 @@ import { demoSession, DEMO_GROUP, DEMO_WORDING } from '../data/demo.js'
 
 const LS_LIB = 'labelstudio.library.v1'
 
-// Group spaces of the user, derived from the start-up state (lib/api.js), which the installation screen
-// refreshes. A user may belong to several groups: the group is then chosen when saving.
+// From the start-up state, which the installation screen refreshes
 const myGroups = computed(() => (apiMode ? ((boot.user && boot.user.groups) || []).filter((g) => g.member !== false) : []))
-// The user's only group (plugin) or the group of the demo; null without a group or with several
+// null without a group or with several
 const myGroup = computed(() => (apiMode ? (myGroups.value.length === 1 ? myGroups.value[0] : null) : DEMO_GROUP))
 
-// Vocabulary of the two shared scopes. Plugin: “My group” and “Whole database”, which
-// conf/labelstudio.conf can replace (scope_group_*, scope_global_*, passed by the host page in
-// LABELSTUDIO_BOOT.scopeLabels). Demo: vocabulary of data/demo.js.
+// The plugin wording can be replaced in conf/labelstudio.conf (scope_group_*, scope_global_*)
 const WORDING_GENERIC = {
   group: t('My group'), groupBadge: t('Group'), groupHint: t('all members of the group'),
   all: t('Whole database'), allBadge: t('Whole database'), allHint: t('All users'),
@@ -35,21 +29,18 @@ function configuredWording() {
   }
   return out
 }
-// Without the plugin API and without demo vocabulary (plugin build opened without LABELSTUDIO_BOOT): generic wording
+// Generic wording when the plugin build is opened without LABELSTUDIO_BOOT
 const wording = computed(() => (apiMode ? { ...WORDING_GENERIC, ...configuredWording() } : DEMO_WORDING || WORDING_GENERIC))
 
 export const spaces = reactive({
-  /** Groups of the user for the templates shared by group. */
   myGroups,
-  /** False when the user is a member of no group (or the database has none): the group space is then hidden. */
+  /** False when the user has no group: the group space is hidden */
   hasGroup: computed(() => !apiMode || myGroups.value.length > 0),
-  /** Code of the user's group, empty without a single group. */
+  /** Empty without a group or with several */
   groupCode: computed(() => myGroup.value?.code || ''),
-  /** Vocabulary of the shared scopes: group, groupBadge, groupHint, all, allBadge, allHint. */
   wording,
-  /** Title of the group section: “My group · <name>”, or the label alone without a single group (with several, the group name is shown on each template). */
+  /** “My group · <name>”; with several groups, the name is shown on each template */
   groupTitle: computed(() => (myGroup.value?.name ? `${wording.value.group} · ${myGroup.value.name}` : wording.value.group)),
-  /** Detail under the group destination: “<name> (<code>) — all members of the group”. */
   groupDetail: computed(() => {
     const w = wording.value
     const g = myGroup.value
@@ -57,7 +48,7 @@ export const spaces = reactive({
       ? `${g.name}${g.code ? ` (${g.code})` : ''} — ${w.groupHint}`
       : w.groupHint.charAt(0).toUpperCase() + w.groupHint.slice(1)
   }),
-  /** The two shared scopes, in lower case, for help sentences. */
+  /** In lower case, for help sentences */
   sharedNames: computed(() => {
     const w = wording.value
     return myGroups.value.length > 0 || !apiMode ? `${w.groupBadge.toLowerCase()}, ${w.allBadge.toLowerCase()}` : w.allBadge.toLowerCase()
@@ -71,7 +62,7 @@ export const SCOPES = reactive({
   file: { label: t('File'), badge: t('File'), icon: 'file', shared: false },
 })
 
-// Adapter contract: list() -> entries | null (never initialised), writeAll(entries)
+// Adapter: list() -> entries, or null when never initialised; writeAll(entries)
 export const localStorageAdapter = {
   async list() {
     try {
@@ -95,7 +86,7 @@ export const canWrite = (scope) => (scope === 'user' ? !!rights().editTemplates
   : scope === 'group' ? !!rights().manageShared && spaces.hasGroup
   : scope === 'global' ? !!rights().manageShared : false)
 
-// Library entry built from a TemplateRecord of the API
+// From a TemplateRecord of the API
 function entryFromRecord(rec) {
   const id = 's' + rec.id
   const scope = apiScope(rec.scope)
@@ -112,10 +103,9 @@ function replaceEntry(entry, oldId = entry.id) {
   else library.items.push(entry)
 }
 
-// Table of the last reading of the library (plugin)
+// Table of the last reading
 let loadedTable = null
 
-/** Reloads the library from the API (table of the current selection, if known). */
 async function loadFromApi(table) {
   loadedTable = table
   const items = []
@@ -134,9 +124,8 @@ async function loadFromApi(table) {
 }
 
 /**
- * Change of the library on the server (plugin). When it got no answer in time, it may have been carried out all
- * the same (ApiError details.maybeDone): the library is read again before the error is reported, so that what
- * the user sees, and tries again, is the state of the server (a template saved twice, a revision gone by).
+ * A change without an answer in time may have been carried out (details.maybeDone): the library is read again
+ * before the error is reported, so that a retry starts from the state of the server.
  */
 async function change(action, body) {
   try {
@@ -158,11 +147,7 @@ function entryOf(tpl, scope) {
   return { id: tpl.id, name: tpl.name, scope, updatedAt: Date.now(), template: copy }
 }
 
-/**
- * Demo library entry as stored up to 1.0.0-rc.18 (scopes national, region, personal) brought to the scopes of the
- * API, on the entry and on its template; null when the entry is not a usable object. An entry without a known
- * scope is a user template, as before.
- */
+/** Converts a demo entry stored up to 1.0.0-rc.18 (scopes national, region, personal); null when unusable. */
 export function upgradeEntry(e) {
   if (!e || typeof e !== 'object') return null
   const scope = readScope(e.scope) || 'user'
@@ -173,10 +158,10 @@ export function upgradeEntry(e) {
 export async function loadLibrary(table = null) {
   if (apiMode) return loadFromApi(table)
   let items = await adapter.list()
-  // read with the current scope names (old names converted); written back only on the next change
+  // old scope names converted, written back on the next change only
   if (Array.isArray(items)) items = items.map(upgradeEntry).filter(Boolean)
   if (items === null) {
-    // first use: example templates of the demo (data/examples.js)
+    // first use: example templates
     items = demoLibrarySeed().map(({ template, scope }) => {
       template.id = 'm' + uid()
       return entryOf(template, scope)
@@ -203,15 +188,14 @@ export async function loadLibrary(table = null) {
   return library.items
 }
 
-// Local storage is the demo's library only: with the plugin, the server holds the templates
+// With the plugin, the server holds the templates
 const persist = () => (apiMode ? Promise.resolve() : adapter.writeAll(library.items))
 
 export const getEntry = (id) => library.items.find((e) => e.id === id) || null
 export const byScope = (scope) => library.items.filter((e) => e.scope === scope)
 
-// Saves a template in the given scope; a new id is assigned when the template has
-// none or moves to another scope. Returns the stored entry. baseRevision (plugin, update in place):
-// revision the editor started from, sent so that the server refuses (CONFLICT) a template changed since.
+// New id when the template has none or moves to another scope.
+// baseRevision: the server refuses (CONFLICT) a template changed since that revision
 export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = null) {
   if (!canWrite(scope)) throw new Error(t('Saving is not allowed in this space'))
   if (apiMode) {
@@ -219,7 +203,7 @@ export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = n
     const same = cur && cur.scope === scope
     const body = { id: same ? cur.serverId : null, scope: apiScope(scope), template: toSchemaV2({ ...tpl, scope }) }
     if (same) body.revision = baseRevision ?? cur.revision
-    // group: the chosen one, otherwise that of the already saved template, otherwise the user's only group
+    // the chosen group, else that of the saved template, else the user's first group
     if (scope === 'group') body.groupId = groupId ?? (same ? cur.group?.id : null) ?? spaces.myGroups[0]?.id ?? null
     const { data } = await change('TemplateSave', body)
     const entry = entryFromRecord(data)
@@ -238,7 +222,7 @@ export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = n
   return entry
 }
 
-// baseRevision: see saveToLibrary (the open template renamed from the editor)
+// baseRevision: see saveToLibrary
 export async function renameEntry(id, name, baseRevision = null) {
   const e = getEntry(id)
   if (!e || !canWrite(e.scope)) return
@@ -277,12 +261,12 @@ export async function removeFromLibrary(id) {
   await persist()
 }
 
-/** Name not used by any template of the library: “name”, otherwise “name (2)”, “name (3)”… */
+/** “name”, else “name (2)”, “name (3)”… */
 export function uniqueName(base) {
   return firstFreeName(base, new Set(library.items.map((e) => e.name)))
 }
 
-/** Saves a copy of a template read from a file into My templates, under a free name. Returns the entry. */
+/** Saved under a free name. */
 export function saveFileToMine(fileTpl) {
   const copy = JSON.parse(JSON.stringify(fileTpl))
   copy.id = null
@@ -290,7 +274,7 @@ export function saveFileToMine(fileTpl) {
   return saveToLibrary(copy, 'user')
 }
 
-// Parses and validates a template file; throws an Error with a user-facing message
+// Throws an Error with a message for the user
 export async function readTemplateFile(file) {
   if (!file) throw new Error(t('No file.'))
   if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {

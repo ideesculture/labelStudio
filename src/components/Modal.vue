@@ -8,14 +8,14 @@ const emit = defineEmits(['close'])
 
 const titleId = useId()
 const dialog = ref(null)
-// Entry in the list of open modals; focusInside is used by the modal above it when it closes
+// focusInside: used by the modal above when it closes
 const me = { focusInside }
-// Element that had the focus before the modal opened: given back the focus when it closes
+// gets the focus back on close
 const previous = typeof document !== 'undefined' ? document.activeElement : null
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), '
   + 'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-// Elements of the modal reachable with Tab, in order (hidden ones left out)
+// Hidden elements left out
 function focusables() {
   if (!dialog.value) return []
   return [...dialog.value.querySelectorAll(FOCUSABLE)].filter((el) => el.getAttribute('tabindex') !== '-1'
@@ -24,8 +24,7 @@ function focusables() {
 
 const isTop = () => openModals[openModals.length - 1] === me
 
-// Focus given to the first element of the content, otherwise to the first element (Close button), otherwise to
-// the modal itself
+// First element of the content, else the Close button, else the modal itself
 function focusInside() {
   if (!dialog.value) return
   const all = focusables()
@@ -39,7 +38,7 @@ function onKey(e) {
     e.stopPropagation()
     emit('close')
   } else if (e.key === 'Tab') {
-    // focus trap: Tab after the last element goes back to the first one, Shift+Tab before the first to the last
+    // focus trap
     const list = focusables()
     if (!list.length) { e.preventDefault(); dialog.value?.focus(); return }
     const first = list[0]
@@ -54,13 +53,12 @@ function onKey(e) {
     }
   }
 }
-// Focus moved outside the modal on top (click on the page behind is not possible: the backdrop covers it)
+// The focus stays in the modal on top
 function onFocusIn(e) {
   if (isTop() && dialog.value && !dialog.value.contains(e.target)) dialog.value.focus()
 }
 
-// Focused element removed from the modal (a template card deleted in the picker…): the focus would fall on the
-// page behind; it is brought back into the modal
+// Removing the focused element would drop the focus on the page behind
 let observer = null
 function onContentChange() {
   if (isTop() && dialog.value && !dialog.value.contains(document.activeElement)) focusInside()
@@ -72,7 +70,6 @@ onMounted(() => {
   document.addEventListener('focusin', onFocusIn)
   observer = new MutationObserver(onContentChange)
   observer.observe(dialog.value, { childList: true, subtree: true })
-  // Initial focus: the field marked autofocus, otherwise as focusInside
   const autofocus = dialog.value.querySelector('[autofocus]')
   if (autofocus) autofocus.focus()
   else focusInside()
@@ -82,8 +79,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey, true)
   document.removeEventListener('focusin', onFocusIn)
   observer?.disconnect()
-  // Focus given back to the element that had it before; when that element is gone, to the modal below if any
-  // (otherwise it stays on the page)
+  // back to the previous element or, if it is gone, to the modal below
   if (previous && previous !== document.body && previous.isConnected && typeof previous.focus === 'function') previous.focus()
   else openModals[openModals.length - 1]?.focusInside()
 })

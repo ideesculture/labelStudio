@@ -1,19 +1,14 @@
-// Installation screen of the plugin (views/installation_html.php) and fallback page of the host page
-// (LsHostController::fallbackPage): buttons that call the plugin API (Migrate, EngineCheck). Served by
-// LsAssetsController; its settings come from the JSON element #labelstudio-install-conf, so that no inline script is
-// needed. ES5, without jQuery.
+// Buttons of the installation screen and of the fallback page. External file: no inline script. ES5, no jQuery.
 (function () {
   function safePath(u) { return typeof u === 'string' && u.charAt(0) === '/' && u.charAt(1) !== '/' && u.charAt(1) !== '\\'; }
-  // Address of this site: a local path (safePath, no control character or backslash) that resolves, over http(s),
-  // to the origin of the page. The CSRF token is only ever sent to such an address.
+  // Address of this site: local path whose resolved origin is the page origin. The CSRF token never goes elsewhere.
   function sameOrigin(u) {
     if (!safePath(u) || /[\x00-\x1F\x7F\\]/.test(u)) { return false; }
     var a;
     try { a = new URL(u, location.href); } catch (e) { return false; }
     return (a.protocol === 'http:' || a.protocol === 'https:') && a.origin === location.origin;
   }
-  // Settings of the page: a single JSON data element, looked for through the methods of Document.prototype (a
-  // named element cannot replace them); null when missing, repeated, of another kind or not a JSON object
+  // Settings from the only matching JSON element, else null. Document.prototype methods: a named element cannot shadow them.
   function readConf(id) {
     var found = Document.prototype.querySelectorAll.call(document, '[id="' + id + '"]');
     if (found.length !== 1) { return null; }
@@ -24,7 +19,7 @@
     return Object.prototype.toString.call(data) === '[object Object]' ? data : null;
   }
 
-  // settings missing or an API of another site: the buttons do nothing (the token never leaves this site)
+  // Without valid settings the buttons do nothing.
   var B = readConf('labelstudio-install-conf');
   if (!B || !sameOrigin(B.apiBase)) { return; }
   var token = typeof B.csrfToken === 'string' ? B.csrfToken : '';
@@ -41,7 +36,7 @@
     try { return JSON.parse(x.responseText); } catch (e) { return null; }
   }
 
-  // Recent Providence versions accept a CSRF token only once: every answer to a POST carries a new one
+  // Recent Providence versions accept a CSRF token once: each POST answer carries a new one.
   function takeToken(x, data) {
     var t = x.getResponseHeader('X-CSRF-Token') || (data && data.meta && data.meta.csrfToken) || '';
     if (typeof t === 'string' && t !== '') { token = t; }
@@ -70,8 +65,7 @@
     show((data && data.error && data.error.message) ? data.error.message : ('HTTP ' + x.status));
   }
 
-  // POST to the plugin API; calls done() on success, shows the server message otherwise. A token refused
-  // (CSRF_INVALID: nothing was done) is replaced once by the one of GET Status, and the request sent again.
+  // On CSRF_INVALID (nothing was done), takes a new token from Status and retries once.
   function post(action, body, done, retried) {
     request('POST', action, body, function (x, data) {
       if (x.status >= 200 && x.status < 300 && data && data.ok !== false) { done(); return; }
@@ -105,6 +99,6 @@
   }
 
   bind('labelstudio-migrate', function () { post('Migrate', { target: B.target }, reload); });
-  // the path of wkhtmltopdf is read from the configuration files only (security plan 1.2): nothing to send
+  // The wkhtmltopdf path is never sent: it comes from the configuration files only.
   bind('labelstudio-recheck', function () { post('EngineCheck', {}, reload); });
 }());

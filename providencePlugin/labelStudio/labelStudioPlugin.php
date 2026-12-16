@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 
 require_once __DIR__ . '/lib/Autoload.php';
@@ -21,17 +14,9 @@ use LabelStudio\Plugin;
 use LabelStudio\WidgetWrapper;
 use LabelStudio\Print\Engine;
 
-/**
- * Class of the labelstudio plugin (CONTRAT.md § b, f, g).
- *
- * The constructor runs no SQL query: it only purges, when needed, the cache
- * of role actions (§ f.2). The inspector, results and menu hooks do nothing
- * as long as wkhtmltopdf is not usable (§ i.2, D12), except for the
- * installation menu entry.
- */
+/** Plugin entry point. The constructor runs on every page: no SQL query there. */
 class labelStudioPlugin extends BaseApplicationPlugin
 {
-	/** Plugin version (SemVer). */
 	public const VERSION = Plugin::VERSION;
 
 	public function __construct($plugin_path = null)
@@ -41,10 +26,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		Access::purgeStaleRoleActionCache();
 	}
 
-	/**
-	 * Available if Providence >= 2.0, PHP >= 8.1 and no enabled = 0.
-	 * Missing tables or a missing wkhtmltopdf do not disable the plugin.
-	 */
+	/** Missing tables or wkhtmltopdf do not disable the plugin: it must still offer its installation. */
 	public function checkStatus()
 	{
 		$enabled = Plugin::isEnabled();
@@ -56,13 +38,13 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		];
 	}
 
-	/** Role actions (§ f.1), read by ApplicationPluginManager::getPluginRoleActions(). */
+	/** Called by ApplicationPluginManager::getPluginRoleActions(). */
 	public static function getRoleActionList()
 	{
 		return Access::roleActionList();
 	}
 
-	/** Same list (Providence 2.0 does not call this hook for application plugins). */
+	/** Same list; Providence 2.0 does not call this hook for application plugins. */
 	public function hookGetRoleActionList($role_list)
 	{
 		if (!is_array($role_list)) {
@@ -74,11 +56,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		return $role_list;
 	}
 
-	/**
-	 * Providence periodic tasks (if a cron runs them): purges and recovery
-	 * of stuck PDF jobs (§ c, i.8). No effect if the plugin is disabled or
-	 * its tables are missing.
-	 */
+	/** Purges and recovers stuck PDF jobs, if a cron runs the Providence periodic tasks. */
 	public function hookPeriodicTask($params = null)
 	{
 		try {
@@ -92,11 +70,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		return $params;
 	}
 
-	/**
-	 * Button below the inspector (editor and summary display, § g.2):
-	 * saved record of an active table (ctx=record), or readable set whose
-	 * table is active (ctx=set).
-	 */
+	/** Print button below the inspector of a record or a set. */
 	public function hookAppendToEditorInspector($params)
 	{
 		try {
@@ -132,11 +106,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		return $params;
 	}
 
-	/**
-	 * Left column of the results pages (§ g.2): the widget of the page is
-	 * wrapped by LsWidget/Block, which renders the original widget and then
-	 * the "Labels" block. Configuration left unchanged if the engine is missing.
-	 */
+	/** Wraps the left column widget of the results pages (see WidgetWrapper). */
 	public function hookRenderWidgets($config)
 	{
 		try {
@@ -159,11 +129,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 		return $config;
 	}
 
-	/**
-	 * Manage menu (§ g.2, i.2): "Label templates" (edit or shared),
-	 * "Label configuration" (configure). Engine unavailable: only the
-	 * "Install labelStudio" entry, for configure (engine missing or tables not installed).
-	 */
+	/** Manage menu: templates and configuration, or only the installation when the plugin is not ready. */
 	public function hookRenderMenuBar($menu_bar)
 	{
 		try {
@@ -197,10 +163,8 @@ class labelStudioPlugin extends BaseApplicationPlugin
 					$entries['labelstudio_configuration'] = $item(I18n::t('menu.configuration'), 'configuration', $cfg);
 				}
 			}
-			// Providence keeps the menu in the session for ten minutes (do_menu_bar_caching) and
-			// then ignores this hook: when the list of entries changes (installation done,
-			// tables or engine lost), that cache is cleared so that "Install labelStudio"
-			// and "Label configuration" never show up at the same time.
+			// Providence caches the menu in the session for ten minutes and then skips this hook:
+			// clear that cache when our entries change.
 			Launcher::syncMenuCache(implode(',', array_keys($entries)));
 			if (!$entries) {
 				return $menu_bar;
@@ -211,7 +175,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 			foreach ($entries as $k => $v) {
 				$menu_bar['manage']['navigation'][$k] = $v;
 			}
-			// the Manage menu must stay visible for users who only have these rights
+			// Keep the Manage menu visible for users who only have these rights.
 			if (!isset($menu_bar['manage']['requires']) || !is_array($menu_bar['manage']['requires'])) {
 				$menu_bar['manage']['requires'] = [];
 			}

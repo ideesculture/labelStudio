@@ -1,4 +1,4 @@
-// TemplateThumb in plugin mode: a late answer for the previous template is not shown on the thumbnail.
+// TemplateThumb in plugin mode: a late answer for the previous template is not shown
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp, h, ref, nextTick } from 'vue'
 
@@ -37,7 +37,7 @@ describe('TemplateThumb', () => {
     app.mount('#app')
     template.value = tpl(2)
     await nextTick()
-    // POST requests leave one at a time (lib/api.js): the second one waits for the answer to the first
+    // POST requests leave one at a time (lib/api.js)
     expect(requests.map((r) => r.key)).toEqual(['t_f1'])
     requests[0].resolve(answer('First'))
     await flush()

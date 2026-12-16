@@ -1,46 +1,31 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * Import of labelMaker layouts as shared templates (lot L7, CONTRAT.md § j).
- * Run as the web server user, from the Providence root:
+ * Import of labelMaker layouts as shared templates.
+ * Run from the Providence root, as the web server user:
  *
  *   php app/plugins/labelStudio/bin/convert-labelmaker.php --utilisateur=<account> [options]
  *
- *   --utilisateur=<account> CollectiveAccess account that will own the templates
- *                           ("manage shared templates" right, in practice an administrator)
+ *   --utilisateur=<account> owner of the templates (needs the "manage shared templates" right)
  *   --source=<directory>    labelMaker layouts (default: app/plugins/labelMaker/layouts)
- *   --rapport=<file.csv>    report, one line per layout (default: rapport-labelmaker-<date>.csv
- *                           in the labelstudio temporary directory)
+ *   --rapport=<file.csv>    report (default: rapport-labelmaker-<date>.csv in the plugin temporary directory)
  *   --format=<name>         a single layout (file name)
- *   --simuler               dry run: conversion and checks, nothing is written
+ *   --simuler               dry run, nothing is written
  *   --retirer               removes the imported templates still at revision 1
- *                           (with --format: only the one of that layout)
  *   --retirer-tout          also removes the imported templates edited since
  *   --aide                  shows this help
  *
- * Run again, the import creates no duplicate: an imported template carries its origin
- * (labelmaker, file name). The list of created templates is in the report
- * (template_id column) and in the database (origin_kind = 'labelmaker', origin_key = file
- * name followed by a fingerprint).
+ * Running it again creates no duplicate.
  */
 declare(strict_types=1);
 
 if (PHP_SAPI !== 'cli') {
 	exit(1);
 }
-// Options parsed without getopt(): getopt silently ignores a misspelt
-// option or an empty value (--format=), and --retirer would then apply to
-// every layout. Any doubtful option stops the command.
+// No getopt(): it ignores misspelt or empty options, and --retirer would then apply to every layout.
 $opts = [];
 $withValue = ['utilisateur', 'source', 'rapport', 'format'];
 $flags = ['simuler', 'retirer', 'retirer-tout', 'aide'];

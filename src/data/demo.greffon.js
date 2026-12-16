@@ -1,5 +1,4 @@
-// Plugin build: replaces data/demo.js (vite.config.js). Same exports, without the demonstration data: in the
-// plugin, the fields, records, rights and states come from the API.
+// Plugin build: replaces data/demo.js (vite.config.js), with the same exports and no data
 import { reactive } from 'vue'
 
 export const DEMO_GROUPS = []

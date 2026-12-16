@@ -1,5 +1,4 @@
-// Plugin build (lot L5): replaces data/context.js, whose demo records must not
-// be shipped. In the plugin, the context always comes from the real selection (lib/selection.js).
+// Plugin build: replaces data/context.js, whose demo records must not be shipped
 import { t } from '../lib/i18n.js'
 
 export const CONTEXTS = {

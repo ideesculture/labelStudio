@@ -1,5 +1,5 @@
 {
-  "description": "Cas de grille communs à lib/Print/SheetGrid.php et LabelStudioPrint.layout/paginate (CONTRAT.md § i.5). Unités : mm.",
+  "description": "Grid cases shared by lib/Print/SheetGrid.php and LabelStudioPrint.layout/paginate. Units: mm.",
   "cases": [
     {"name": "A4 portrait 70x37, grille calculée", "sheet": {"paper": "A4", "orientation": "portrait", "margins": {"top": 0.5, "right": 0, "bottom": 0.5, "left": 0}, "gap": {"h": 0, "v": 0}, "force": false, "cols": 3, "rows": 8, "copies": 1, "fill": "successive", "start": 0}, "label": {"width": 70, "height": 37}, "records": 30, "expect": {"cols": 3, "rows": 8, "perPage": 24, "pages": 2, "labels": 30}},
     {"name": "A4 grille imposée 2x7, 2 exemplaires", "sheet": {"paper": "A4", "orientation": "portrait", "margins": {"top": 15, "right": 4, "bottom": 15, "left": 4}, "gap": {"h": 2, "v": 0}, "force": true, "cols": 2, "rows": 7, "copies": 2, "fill": "successive", "start": 0}, "label": {"width": 99, "height": 38}, "records": 10, "expect": {"cols": 2, "rows": 7, "perPage": 14, "pages": 2, "labels": 20}},

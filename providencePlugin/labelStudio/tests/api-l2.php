@@ -1,33 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * API tests of lot L2 (rights, data, templates, selections, limits,
- * event log), over HTTP, on a staging instance holding the EXEMPLE records
- * of the preparation script (ls_* roles, groups ls_region_a and ls_region_b).
- *
+ * API tests over HTTP, on a STAGING instance prepared by tests/prepare-l2.php.
  *   php tests/api-l2.php <base address> <password file> [JSON file of identifiers]
- *
- * Optional environment variable LS_ADMIN_PASSWORD_FILE: password
- * specific to the admin account (otherwise the shared password).
- *
- * The password (shared by the staging accounts) is never displayed.
- * The default identifiers are those of the preparation of 09/12/2026.
- * The script modifies the instance: EXEMPLE templates, field configuration
- * (restored at the end), settings (restored), selections and PDF jobs.
- *
- * Security plan (lot A): CSRF token renewed by every answer to a POST (the
- * client takes it, as the interface does), consecutive POST requests,
- * replayed token, security headers by type of answer.
+ * LS_ADMIN_PASSWORD_FILE: password file of the admin account, if different.
+ * Modifies the instance: EXEMPLE templates, selections, PDF jobs; field configuration and settings are restored.
  */
 declare(strict_types=1);
 
@@ -69,7 +49,7 @@ final class Client
 	public ?string $token = null;
 	public int $status = 0;
 	public string $raw = '';
-	/** @var array<string, list<string>> headers of the last answer, names in lower case, every value kept */
+	/** @var array<string, list<string>> last answer, lower-case names, every value kept */
 	public array $headers = [];
 
 	public function __construct(private string $base, public string $user, string $password)
@@ -97,7 +77,7 @@ final class Client
 			CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 120,
 			CURLOPT_HEADERFUNCTION => function ($ch, string $line): int {
 				if (str_starts_with($line, 'HTTP/')) {
-					// status line: headers of an interim answer (100 Continue) forgotten
+					// drops the headers of an interim answer (100 Continue)
 					$this->headers = [];
 				}
 				$parts = explode(':', $line, 2);
@@ -132,17 +112,14 @@ final class Client
 			$h[] = 'X-CSRF-Token: ' . $token;
 		}
 		$this->http('POST', '/index.php/labelStudio/LsApi/' . $action, is_string($body) ? $body : json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $h);
-		// new token of the answer (plan 1.1), as the interface does
+		// single-use token: keep the new one, as the interface does
 		if (($t = $this->header('X-CSRF-Token')) !== null && $t !== '') {
 			$this->token = $t;
 		}
 		return (array)json_decode($this->raw, true);
 	}
 
-	/**
-	 * Header of the last answer: null when missing, its value when sent once,
-	 * a value that matches no expectation when sent several times.
-	 */
+	/** Null when missing; a value that matches nothing when sent several times. */
 	public function header(string $name): ?string
 	{
 		$values = $this->headers[strtolower($name)] ?? [];
@@ -152,7 +129,7 @@ final class Client
 		return $values[0] ?? null;
 	}
 
-	/** Any request; returns the body of the answer. @param list<string> $headers */
+	/** @param list<string> $headers */
 	public function request(string $method, string $path, ?string $body = null, array $headers = []): string
 	{
 		return $this->http($method, $path, $body, $headers);
@@ -175,7 +152,7 @@ foreach (['admin', 'lsutilisateur', 'lsimprimeur', 'lsediteur', 'lsgestionnaire'
 }
 $code = static fn (array $r): ?string => $r['error']['code'] ?? null;
 
-// ------------------------------------------------------------------ CSRF token renewed (security plan 1.1)
+// CSRF token renewed
 $cl = $c['lsimprimeur'];
 $t0 = (string)$cl->token;
 $r = $cl->post('Selection', ['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]);
@@ -199,7 +176,7 @@ check('CSRF: unreadable body (400) carries a new token', $cl->status === 400 && 
 $cl->get('Tables');
 check('CSRF: no token on a GET other than Status', $cl->status === 200 && $cl->header('X-CSRF-Token') === null);
 
-// ------------------------------------------------------------------ security headers by type of answer (security plan 1.4)
+// security headers by type of answer
 $common = static function (Client $cl, bool $isolate = true): bool {
 	return $cl->header('X-Content-Type-Options') === 'nosniff' && $cl->header('Referrer-Policy') === 'same-origin'
 		&& $cl->header('X-XSS-Protection') === '0' && $cl->header('Cross-Origin-Resource-Policy') === 'same-origin'
@@ -223,13 +200,13 @@ $cl->page('/index.php/labelStudio/LsAssets/Get/host/inconnu.js');
 check('static file outside the list: 404', $cl->status === 404 && $common($cl));
 $cl->page('/index.php/labelStudio/LsWidget/Block');
 check('headers: widget called through a URL (404)', $cl->status === 404 && $common($cl));
-// 304 of a static file: same headers
+// 304: same headers
 $cl->page('/index.php/labelStudio/LsAssets/Get/print/render.js');
 $etag = (string)$cl->header('ETag');
 $cl->request('GET', '/index.php/labelStudio/LsAssets/Get/print/render.js', null, ['If-None-Match: ' . $etag]);
 check('headers: 304 of a static file', $etag !== '' && $cl->status === 304 && $common($cl) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_DATA
 	&& $cl->header('Expires') === null && $cl->header('Pragma') === null, json_encode($cl->headers));
-// parameters of the wrong type: answer of the plugin, never the die() of the core (no answer without policy or nosniff)
+// wrong parameter types: answered by the plugin, never by the die() of the core (no security headers)
 foreach ([
 	'/index.php/labelStudio/LsHost/Index?embed=abc' => 400,
 	'/index.php/labelStudio/LsHost/Index?id=x' => 400,
@@ -245,7 +222,7 @@ foreach ([
 	check('parameter of the wrong type ' . $path . ': ' . $status . ' with policy and nosniff', $cl->status === $status && $common($cl, str_contains($path, '/LsHost/') ? false : true)
 		&& $cl->header('Content-Security-Policy') !== null && !str_contains($body, 'Invalid parameter type'), $cl->status . ' ' . substr($body, 0, 200));
 }
-// LsHost/Open: form of the results block (token of the page, spent once)
+// LsHost/Open: spends the token of the page
 $tok = (string)($cl->get('Status')['data']['csrfToken'] ?? '');
 $form = http_build_query(['csrfToken' => $tok, 'table' => 'ca_objects', 'ids' => (string)$ids['o001'], 'embed' => '0', 'return' => '/index.php']);
 $cl->request('POST', '/index.php/labelStudio/LsHost/Open', $form, ['Content-Type: application/x-www-form-urlencoded']);
@@ -257,19 +234,19 @@ if ($cl->status === 303) {
 } else {
 	check('Open with a replayed token: 403 message page', $cl->status === 403 && $common($cl, false) && $cl->header('Content-Security-Policy') === LabelStudio\Http::CSP_PAGE);
 }
-// installation screen: page of Providence, policy of the core completed
+// installation screen: core policy completed
 $c['admin']->page('/index.php/labelStudio/LsHost/Index/route/installation');
 $csp = (string)$c['admin']->header('Content-Security-Policy');
 check('headers: installation screen (policy of the core completed, no opener policy)', $c['admin']->status === 200 && $common($c['admin'], false)
 	&& str_contains($csp, "script-src 'self'") && str_ends_with($csp, "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"), $csp);
 
-// ------------------------------------------------------------------ rights announced
+// rights
 $r = $c['lsutilisateur']->get('Status');
 check('Status without a role: print only', ($r['data']['rights'] ?? []) == ['print' => true, 'editTemplates' => false, 'manageShared' => false, 'configure' => false, 'administrator' => false]);
 $r = $c['lsgestionnaire']->get('Status');
 check('Status manager: edit + shared', ($r['data']['rights']['manageShared'] ?? false) && ($r['data']['rights']['editTemplates'] ?? false) && !($r['data']['rights']['configure'] ?? true));
 
-// ------------------------------------------------------------------ tables and types
+// tables and types
 $types = static function (array $r, string $table): array {
 	foreach ((array)($r['data'] ?? []) as $t) {
 		if ($t['table'] === $table) {
@@ -283,7 +260,7 @@ check('Tables printer: painting type removed (type restriction)', !in_array('pai
 $r = $c['admin']->get('Tables');
 check('Tables admin: painting present', in_array('painting', $types($r, 'ca_objects'), true));
 
-// ------------------------------------------------------------------ catalogue
+// catalogue
 $r = $c['lsutilisateur']->get('Fields?table=ca_objects&type=drawing');
 $keys = array_column((array)($r['data']['fields'] ?? []), 'key');
 check('Fields (editor) without a role: default catalogue', in_array('ca_objects.idno', $keys, true) && in_array('t_ca_collections_preferred_labels', $keys, true) && in_array('t_emplacement', $keys, true) && in_array('t_parent_idno', $keys, true));
@@ -296,7 +273,7 @@ check('Fields unknown type: 400', $c['lsutilisateur']->status === 400);
 $r = $c['lsconfigurateur']->get('Fields?table=ca_objects&mode=config');
 check('Fields mode=config configurator: 200', $c['lsconfigurateur']->status === 200 && count($r['data']['fields'] ?? []) > 10);
 
-// ------------------------------------------------------------------ Records: denied records
+// denied records
 $fields = [['key' => 'ca_objects.idno'], ['key' => 'ca_objects.preferred_labels'], ['key' => 't_ca_collections_preferred_labels'], ['key' => 't_parent_idno'], ['key' => 't_emplacement']];
 $ask = [$ids['o001'], $ids['o002'], $ids['o008acl'], $ids['o009acl'], $ids['o005p'], $ids['o011'], $ids['o020'], $ids['supprime'], 999999];
 $recIds = static fn (array $r): array => array_column((array)($r['data']['records'] ?? []), 'id');
@@ -337,7 +314,7 @@ check('Records without CSRF token -> 403 CSRF_INVALID', $c['lsimprimeur']->statu
 $c['lsimprimeur']->get('Records');
 check('Records with GET -> 405', $c['lsimprimeur']->status === 405);
 
-// ------------------------------------------------------------------ selections
+// selections
 $r = $c['lsimprimeur']->post('Selection', ['kind' => 'set', 'table' => 'ca_objects', 'setId' => $ids['set']]);
 check('Selection set (printer): 6 readable, 4 removed', ($r['data']['count'] ?? 0) === 6 && ($r['data']['denied'] ?? 0) === 4 && !in_array($ids['o009acl'], $r['data']['ids'] ?? [], true));
 $sel = $r['data']['sel'] ?? '';
@@ -355,19 +332,19 @@ $r = $c['lsimprimeur']->post('Selection', ['kind' => 'record', 'table' => 'ca_ob
 check('Selection unreadable record: 0 records, empty title', ($r['data']['count'] ?? 1) === 0 && ($r['data']['denied'] ?? 0) === 1 && ($r['data']['title'] ?? 'x') === '');
 $r = $c['lsimprimeur']->post('Selection', ['kind' => 'ids', 'table' => 'ca_objects', 'ids' => [$ids['o001'], $ids['o005p'], $ids['o001'], $ids['supprime']]]);
 check('Selection ids: duplicate removed, painting and deleted record removed', ($r['data']['ids'] ?? []) === [$ids['o001']] && ($r['data']['denied'] ?? 0) === 2);
-// search: a search is run in Providence, then kind=find
+// a search run in Providence, then kind=find
 $c['lsimprimeur']->page('/index.php/find/SearchObjects/Index?search=EXEMPLE');
 $r = $c['lsimprimeur']->post('Selection', ['kind' => 'find', 'table' => 'ca_objects']);
 $found = $r['data']['ids'] ?? [];
 check('Selection search: readable results only', $c['lsimprimeur']->status === 200 && count($found) > 5 && !in_array($ids['o009acl'], $found, true) && !in_array($ids['o005p'], $found, true), substr($c['lsimprimeur']->raw, 0, 300));
-// maxSelection limit
+// maxSelection
 $old = $c['admin']->get('Settings')['data']['maxSelection'] ?? 20000;
 $c['admin']->post('SettingsSave', ['maxSelection' => 3]);
 $c['lsimprimeur']->post('Selection', ['kind' => 'ids', 'table' => 'ca_objects', 'ids' => [$ids['o001'], $ids['o002'], $ids['o008acl'], $ids['o011']]]);
 check('Selection beyond maxSelection (3): 413', $c['lsimprimeur']->status === 413 && str_contains($c['lsimprimeur']->raw, '"limit":3'));
 $c['admin']->post('SettingsSave', ['maxSelection' => $old]);
 
-// ------------------------------------------------------------------ templates
+// templates
 $tpl = json_decode((string)file_get_contents(__DIR__ . '/fixtures/l2-template.json'), true);
 $save = static function (Client $cl, array $tpl, string $scope, ?int $group = null, ?int $id = null, ?int $rev = null): array {
 	$body = ['scope' => $scope, 'template' => $tpl];
@@ -456,13 +433,13 @@ check('Groups manager: own groups only', array_column((array)($r['data'] ?? []),
 $c['lsediteur']->get('Groups');
 check('Groups without the shared right: 403', $c['lsediteur']->status === 403);
 
-// ------------------------------------------------------------------ Records by template
+// records by template
 $r = $c['lsimprimeur']->post('Records', ['table' => 'ca_objects', 'ids' => [$ids['o001'], $ids['o009acl']], 'templateId' => $tGlobal]);
 check('Records by visible templateId: 1 record, 1 denied', $recIds($r) === [$ids['o001']] && ($r['data']['denied'] ?? []) === [$ids['o009acl']]);
 $c['lsimprimeur']->post('Records', ['table' => 'ca_objects', 'ids' => [$ids['o001']], 'templateId' => $tUser]);
 check('Records by invisible templateId: 404', $c['lsimprimeur']->status === 404);
 
-// ------------------------------------------------------------------ field configuration
+// field configuration
 $cfg = [
 	['key' => 'ca_objects.idno', 'enabled' => true, 'rank' => 0, 'label' => 'N° inventaire'],
 	['key' => 'ca_objects.description', 'enabled' => false, 'rank' => 1],
@@ -490,7 +467,7 @@ check('FieldPreview without configure: 403', $c['lsediteur']->status === 403);
 $c['lsconfigurateur']->post('FieldsSave', ['table' => 'ca_objects', 'type' => 'drawing', 'fields' => []]);
 check('FieldsSave empty: back to the default catalogue', $c['lsconfigurateur']->status === 200);
 
-// ------------------------------------------------------------------ PDF jobs
+// PDF jobs
 $r = $c['lsimprimeur']->post('Jobs', ['templateId' => $tGlobal, 'table' => 'ca_objects', 'ids' => [$ids['o001'], $ids['o002'], $ids['o009acl'], $ids['o005p']], 'context' => 'ids', 'device' => 'desktop']);
 $job = $r['data']['id'] ?? '';
 check('Jobs printer: PDF produced, 2 labels (2 records denied)', ($r['data']['status'] ?? '') === 'done' && ($r['data']['labelsDone'] ?? 0) === 2, $c['lsimprimeur']->raw);
@@ -518,7 +495,7 @@ $c['admin']->post('SettingsSave', ['maxLabelsServer' => $old['maxLabelsServer']]
 $r = $c['lsimprimeur']->post('Jobs', ['template' => $tpl, 'table' => 'ca_objects', 'ids' => [$ids['o001']], 'purpose' => 'preview', 'context' => 'editor']);
 check('Jobs unsaved template (preview): done', ($r['data']['status'] ?? '') === 'done' && ($r['data']['purpose'] ?? '') === 'preview');
 
-// ------------------------------------------------------------------ browser log
+// browser log
 $c['lsimprimeur']->post('Log', ['event' => 'client.error', 'data' => ['where' => 'essai L2', 'message' => 'Erreur EXEMPLE <script>']]);
 check('Log client.error: 200', $c['lsimprimeur']->status === 200);
 $c['lsimprimeur']->post('Log', ['event' => 'print.browser', 'data' => ['labels' => 1]]);
@@ -530,7 +507,7 @@ for ($i = 0; $i < 61 && $st !== 429; $i++) {
 }
 check('Log: more than 60 calls per minute -> 429', $st === 429);
 
-// ------------------------------------------------------------------ Q-L2-1: custom display templates limited to the table of the template
+// custom display templates: table of the template only
 $cross = ['key' => 't_croise', 'definition' => ['label' => 'Croisé', 'kind' => 'template', 'template' => '<unit relativeTo="ca_entities" delimiter=" / ">^ca_entities.preferred_labels</unit>']];
 $crossCaret = ['key' => 't_croise2', 'definition' => ['label' => 'Croisé 2', 'kind' => 'template', 'template' => '^ca_collections.idno']];
 $own = ['key' => 't_propre', 'definition' => ['label' => 'Propre', 'kind' => 'template', 'template' => '<unit relativeTo="ca_objects.parent">^ca_objects.idno</unit> ^ca_objects.idno']];
@@ -570,13 +547,12 @@ foreach ((array)($c['admin']->get('Templates?table=ca_objects')['data'] ?? []) a
 	}
 }
 
-// ------------------------------------------------------------------ security plan, lot B (1.2, 1.5, 1.6)
-// 1.2: the path of wkhtmltopdf is no longer a setting of the API
+// the wkhtmltopdf path is not a setting of the API
 $c['admin']->post('SettingsSave', ['wkhtmltopdfPath' => '/usr/local/bin/wkhtmltopdf']);
 check('lot B: SettingsSave wkhtmltopdfPath refused (422)', $c['admin']->status === 422 && str_contains($c['admin']->raw, '/wkhtmltopdfPath'), substr($c['admin']->raw, 0, 300));
 $r = $c['admin']->get('Settings');
 check('lot B: Settings without wkhtmltopdfPath', $c['admin']->status === 200 && !array_key_exists('wkhtmltopdfPath', (array)($r['data'] ?? [])));
-// 1.5: exposure of the files, checked by EngineCheck, shown to the configure right only
+// file exposure: configure right only
 $r = $c['admin']->post('EngineCheck', []);
 $expo = $r['data']['exposure']['state'] ?? null;
 check('lot B: EngineCheck gives the exposure of the files (' . var_export($expo, true) . ')', in_array($expo, ['protected', 'exposed', 'unverified'], true), substr($c['admin']->raw, 0, 300));
@@ -587,7 +563,7 @@ foreach (['/app/plugins/labelStudio/fonts/fonts.json', '/app/plugins/labelStudio
 	$c['lsutilisateur']->request('GET', $path);
 	check('lot B: direct access to ' . $path . ': 403 or 404', in_array($c['lsutilisateur']->status, [403, 404], true), (string)$c['lsutilisateur']->status);
 }
-// 1.6: reads limited per user and per minute (default 120 per action), 429 with Retry-After and a new token
+// read quota (120 per minute and per action)
 $cl = $c['lsutilisateur'];
 $st = 200;
 for ($i = 0; $i < 130 && $st !== 429; $i++) {
@@ -600,7 +576,7 @@ check('lot B: 429 with Retry-After equal to details.retryAfter', (string)$cl->he
 check('lot B: 429 carries a new CSRF token', $cl->token !== $before && ($r['meta']['csrfToken'] ?? null) === $cl->token);
 $c['lsimprimeur']->post('Records', ['table' => 'ca_objects', 'ids' => [$ids['o001']], 'fields' => [['key' => 'ca_objects.idno']]]);
 check('lot B: another user is not limited', $c['lsimprimeur']->status === 200);
-// 1.6: quota of PDF jobs queued or running (default 3): the fourth creation in a row of large jobs is refused
+// job quota (3 active): the fourth large job is refused
 $codes = [];
 for ($i = 0; $i < 6; $i++) {
 	$c['lsimprimeur']->post('Jobs', ['templateId' => $tGlobal, 'table' => 'ca_objects', 'ids' => array_values(array_slice($ids, 0, 8)), 'sheet' => ['copies' => 200]]);
@@ -611,8 +587,7 @@ for ($i = 0; $i < 6; $i++) {
 }
 check('lot B: Jobs beyond the quota of the user -> 429 (' . implode(',', $codes) . '); depends on the speed of the server', in_array(429, $codes, true) || !in_array(202, $codes, true));
 
-// ------------------------------------------------------------------ security plan, lot C (2.1, 2.3, 2.4, 2.5, 2.9)
-// 2.5: Content-Type application/json required, checked before the token (a 415 does not spend it)
+// Content-Type checked before the token: a 415 does not spend it
 $cl = $c['lsimprimeur'];
 $tok = (string)$cl->token;
 foreach (['text/plain', 'application/x-www-form-urlencoded'] as $type) {
@@ -637,19 +612,19 @@ if (($t = $cl->header('X-CSRF-Token')) !== null && $t !== '') {
 $cl->request('POST', '/index.php/labelStudio/LsApi/Selection', json_encode(['kind' => 'record', 'table' => 'ca_objects', 'id' => $ids['o001']]),
 	['X-Requested-With: XMLHttpRequest', 'Content-Type: application/json', 'X-CSRF-Token: ' . (string)$cl->token, 'X-Forwarded-Proto: https', 'Origin: https://evil.example']);
 check('lot C 2.5: Origin of another site, even with X-Forwarded-Proto: 403', $cl->status === 403, (string)$cl->status);
-// 2.1: Status without the configure right: state only
+// Status without the configure right: state only
 $r = $c['lsutilisateur']->get('Status');
 check('lot C 2.1: Status without configure: no providence, no plugin version, schema state only', !isset($r['data']['providence']) && ($r['data']['pluginVersion'] ?? null) === null
 	&& array_keys((array)($r['data']['schema'] ?? [])) === ['state'] && ($r['data']['engine']['version'] ?? null) === null, substr($c['lsutilisateur']->raw, 0, 400));
 check('lot C 2.1: Status without configure: no PHP version in the answer', !preg_match('/"php"\s*:/', $c['lsutilisateur']->raw));
 $r = $c['lsconfigurateur']->get('Status');
 check('lot C 2.1: Status with configure: Providence and PHP versions, migrations applied', isset($r['data']['providence']['php'], $r['data']['schema']['applied']) && is_string($r['data']['pluginVersion'] ?? null));
-// 2.3: bounds of the settings
+// bounds of the settings
 $c['admin']->post('SettingsSave', ['jobMemoryLimit' => '4G']);
 check('lot C 2.3: jobMemoryLimit 4G refused (422)', $c['admin']->status === 422 && str_contains($c['admin']->raw, '/jobMemoryLimit'));
 $c['admin']->post('SettingsSave', ['dateFormat' => '<b>dd</b>/MM']);
 check('lot C 2.3: dateFormat with HTML refused (422)', $c['admin']->status === 422 && str_contains($c['admin']->raw, '/dateFormat'));
-// 2.9: display template reading another table through an unquoted attribute
+// display template reading another table through an unquoted attribute
 $c['lsconfigurateur']->post('FieldPreview', ['table' => 'ca_objects', 'definition' => ['label' => 'x', 'kind' => 'template', 'template' => '<unit relativeTo=ca_entities>^preferred_labels</unit>']]);
 check('lot C 2.9: unquoted relativeTo to another table refused (422)', $c['lsconfigurateur']->status === 422, substr($c['lsconfigurateur']->raw, 0, 300));
 $c['lsconfigurateur']->post('FieldPreview', ['table' => 'ca_objects', 'definition' => ['label' => 'x', 'kind' => 'template', 'template' => '<ifdef code="ca_objects.idno ca_entities.idno">x</ifdef>']]);
@@ -661,7 +636,7 @@ foreach (['<unit relativeTo="ca_objects">&#94;ca_entities.preferred_labels</unit
 	check('lot C 2.9: display template with an HTML entity refused (422): ' . $tpl, $c['lsconfigurateur']->status === 422, substr($c['lsconfigurateur']->raw, 0, 300));
 }
 
-// ------------------------------------------------------------------ clean-up of the EXEMPLE templates
+// clean-up
 foreach ([$tUser => 'lsediteur', $tGroupA => 'lsgestionnaire', $tGlobal => 'lsgestionnaire'] as $id => $u) {
 	$r = $c['admin']->get('Template?id=' . $id);
 	if (isset($r['data']['revision'])) {

@@ -1,22 +1,11 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * Tests of the ACL safeguard (lot L7, CONTRAT.md § e.6): reading of other
- * tables refused when item-level access control is enabled. Reads the database
- * (catalogue, one record) and writes to the event log; changes neither template nor
- * setting. Access control is simulated (Access::$itemCheckingOverride),
- * app.conf is not touched.
- *
+ * Item-level access control: fields reading other tables are refused. Access control is simulated.
+ * Reads the database and writes to the event log only.
  *   sudo -u www-data php app/plugins/labelStudio/tests/acl-l7.php --utilisateur=<administrator> --table=ca_objects --id=<record>
  */
 declare(strict_types=1);
@@ -58,7 +47,7 @@ if (!$user->load(['user_name' => (string)($opts['utilisateur'] ?? '')]) || $id <
 	exit(2);
 }
 
-// a default field that reads another table without filtering, and a filtered field
+// default fields that read another table: one unfiltered, one filtered
 $cross = null;
 $filtered = null;
 $local = null;
@@ -86,7 +75,7 @@ if ($cross === null || $filtered === null) {
 [$fk, $fd] = $filtered;
 $free = ['label' => 'Test', 'kind' => 'template', 'template' => $cd['template'] . ' '];
 
-// item-level checking off: behaviour of labelMaker (and of Q-L2-1)
+// item-level checking off
 Access::$itemCheckingOverride = false;
 check('ACL off: default field of another table allowed', FieldCatalog::freeTemplateRefusal($table, $cd, $ck) === null);
 check('ACL off: custom display template of another table refused (Q-L2-1)', FieldCatalog::freeTemplateRefusal($table, $free, 't_essai') !== null);
@@ -105,7 +94,7 @@ if ($local !== null) {
 $keys = array_column(FieldCatalog::forEditor($user, $table, null), 'key');
 check("ACL on: $ck absent from the palette of the editor", !in_array($ck, $keys, true));
 
-// explicit refusal (authorize) and empty value at render time, with a log entry
+// refused by authorize, empty at render time, logged
 [$ok, $errors] = RecordData::authorize($user, $table, [$ck => $cd, $table . '.idno' => ['label' => 'N', 'kind' => 'bundle', 'bundle' => $table . '.idno']]);
 check('ACL on: authorize refuses the field, with the message', isset($errors[$ck]) && str_starts_with($errors[$ck], FieldCatalog::aclRefusalPrefix()) && !isset($ok[$ck]));
 check('ACL on: authorize keeps the other fields', isset($ok[$table . '.idno']));
@@ -118,7 +107,7 @@ $after = Schema::db()->query("SELECT COUNT(*) AS n FROM ca_eventlog WHERE source
 $n1 = ($after && $after->nextRow()) ? (int)$after->get('n') : -1;
 check("ACL on: acl.cross_table_refused log entry ($n0 -> $n1)", $n1 > $n0);
 
-// back to the real state
+// item-level checking off again
 Access::$itemCheckingOverride = false;
 $res = RecordData::fetch($user, $table, [$id], [$ck => $cd]);
 check('ACL off: the same field is evaluated', isset($res['records'][0]['values'][$ck]));

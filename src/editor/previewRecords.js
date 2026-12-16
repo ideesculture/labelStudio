@@ -1,6 +1,4 @@
-// Preview records of the editor: simulated contexts (demo); with the plugin, the first records of the selection
-// or, without a selection, the first readable records of the template's table, read with the fields of the
-// current template. Test sheet printed with these records.
+// Preview records: simulated (demo), the first ones of the selection, or the first readable ones of the table
 import { reactive, watch } from 'vue'
 import { state } from './state.js'
 import { checkpoint } from './history.js'
@@ -13,18 +11,18 @@ import { selection } from '../lib/selection.js'
 import { toast } from '../toast.js'
 import { t } from '../lib/i18n.js'
 
-// First records of the selection; without a selection, records of the table
+// From the selection, and from the table without a selection
 const EDITOR_RECORDS = 20
 const EDITOR_SAMPLE = 10
 
 export const records = reactive(apiMode ? [{}] : [...CONTEXTS.set.records, ...CONTEXTS.search.records])
 
-/** Plugin: reads the preview records again whenever the selection, the table or the template fields change. */
+/** Plugin: read again when the selection, the table or the template fields change. */
 export function initPreviewRecords() {
   if (!apiMode) return
   let seq = 0
   watch(() => JSON.stringify([selection.ready, state.template.fields, state.template.table, selection.table, selection.ids.slice(0, EDITOR_RECORDS)]), async () => {
-    // the host page's selection must be known first: otherwise the table sample would be read for nothing
+    // the selection of the host page must be known first, else the table sample would be read for nothing
     if (!selection.ready) return
     const n = ++seq
     const ids = selection.ids.slice(0, EDITOR_RECORDS)
@@ -32,7 +30,7 @@ export function initPreviewRecords() {
       .map(([key, definition]) => ({ key, definition }))
     const table = ids.length ? selection.table : (state.template.table || selection.table || 'ca_objects')
     try {
-      // preview: after the actions of the user waiting with it (lib/api.js PRIORITIES)
+      // low priority: after the actions the user waits for
       const { data } = await api.post('Records', { table, ...(ids.length ? { ids } : { sample: EDITOR_SAMPLE }), fields }, { priority: 'background' })
       if (n !== seq) return
       const list = data.records.map((r) => ({ ...r.values, _id: r.id, _type: r.type, _title: r.title }))
@@ -45,9 +43,7 @@ export function initPreviewRecords() {
   }, { immediate: true })
 }
 
-// Test sheet of the editor: current template (not saved), preview records.
-// PDF made by the server (Q13); printed by the browser in the demo, or with singlePageEngine = browser for a single
-// sheet, unless the browser is too old for it (browserTooOld): the PDF of the server then (SheetProps tells it).
+// Test sheet: current template (not saved), preview records. The server prints it when the browser is too old
 export async function printSheet() {
   if (state.ui.printing) return
   checkpoint()

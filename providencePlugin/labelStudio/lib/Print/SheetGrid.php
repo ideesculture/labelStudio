@@ -1,30 +1,18 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio\Print;
 
-/**
- * Labels per page and number of pages, for quotas only
- * (CONTRAT.md § i.4, i.5). Transcription of computeLayout and paginate
- * (lib/sheet.js), same cases as LabelStudioPrint.layout
- * (tests/fixtures/grid-cases.json). No text layout.
- */
+/** Page and label counts for the quotas. Keep in sync with src/lib/engine.js (tests/fixtures/grid-cases.json). */
 final class SheetGrid
 {
 	private const EPS = 0.01;
 
-	/** Known papers (data/presets.js), in mm, portrait. */
+	/** In mm, portrait. */
 	public const PAPERS = ['A5' => [148.0, 210.0], 'A4' => [210.0, 297.0], 'A3' => [297.0, 420.0]];
 
 	/** @param array<string, mixed> $sheet @return array{w: float, h: float} */
@@ -49,7 +37,7 @@ final class SheetGrid
 		return max(0, (int)floor(($avail + $gap + self::EPS) / ($size + $gap)));
 	}
 
-	/** JavaScript Math.round (half towards +infinity). */
+	/** JavaScript Math.round: halves go up. */
 	private static function jsRound(float $v): int
 	{
 		return (int)floor($v + 0.5);
@@ -79,7 +67,6 @@ final class SheetGrid
 	}
 
 	/**
-	 * Number of pages and of labels printed.
 	 * @param array<string, mixed> $sheet @param array<string, mixed> $label
 	 * @return array{pages: int, labels: int, perPage: int}
 	 */

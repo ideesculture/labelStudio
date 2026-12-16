@@ -1,5 +1,4 @@
-// Template open in the editor as a library document: open, new, save, save as, rename, delete, import and
-// export a file; changes not saved (dirty). Plugin: field catalogue of the template's table for the palette.
+// The open template as a library document, its unsaved changes (dirty), and the field catalogue of its table (plugin)
 import { shallowRef, computed, watch } from 'vue'
 import { state } from './state.js'
 import { origin, setOrigin, detach, writeDraft } from './draft.js'
@@ -13,14 +12,10 @@ import { loadLibrary, getEntry, saveToLibrary, renameEntry, removeFromLibrary, c
 import { toast } from '../toast.js'
 import { t } from '../lib/i18n.js'
 
-// Delay before the address of an exported file is released (the download has started by then)
+// The download has started by then
 const REVOKE_DELAY_MS = 1000
 
-/**
- * Default template. Demo: fictitious fields. Plugin: fields from the table's catalogue, found in
- * nearly every instance (number, label, related people, location); a field missing from the
- * catalogue is simply left out, so that no unknown field appears in a new template.
- */
+/** Plugin: built from the catalogue of the table; a field missing from it is left out. */
 export async function defaultTemplate(table) {
   if (!apiMode) return createDefaultTemplate()
   const tbl = table || 'ca_objects'
@@ -40,11 +35,8 @@ export async function defaultTemplate(table) {
 }
 
 /**
- * Plugin: field catalogue of the palette, read once the selection of the host page is known. App.vue only
- * reads the selection when the plugin is usable, so nothing is asked before the installation, and the
- * catalogue is read as soon as the installation is done, without reloading the page (loadCatalog keeps a
- * catalogue already read). pristine: the editor started without a draft; as soon as the catalogue is known,
- * the default template gets its fields, unless the user has already edited or opened something else.
+ * Plugin: reads the catalogue once the host selection is known, hence never before the installation.
+ * pristine (started without a draft): the default template then gets its fields, unless the user changed it meanwhile.
  */
 export function initDocument({ pristine }) {
   if (!apiMode) return
@@ -62,15 +54,14 @@ export function initDocument({ pristine }) {
   }
 }
 
-// Saved version of the open template (null: never saved): canonical JSON without the images, and the images
-// apart, so that the test below, run at every change, does not serialize the images (editor/snapshot.js)
+// Last saved version (null: never saved): canonical JSON, with the images apart since dirty is tested at every change
 const saved = shallowRef(null)
 function markSaved(tpl) {
   saved.value = tpl ? { doc: canonWithoutImages(tpl), images: copyImages(tpl.images) } : null
 }
 export const dirty = computed(() => !saved.value || canonWithoutImages(state.template) !== saved.value.doc
   || !sameImages(state.template.images, saved.value.images))
-// In-place save: template of the library, writable, and opened from it in this editor (known origin)
+// Opened from the library in this editor (known origin), and writable
 export const canSaveInPlace = computed(() => !!state.template.id && origin.id === state.template.id
   && !!getEntry(state.template.id) && canWrite(state.template.scope))
 
@@ -86,7 +77,6 @@ export async function initLibrary(table = null) {
   }
 }
 
-// Loads a template into the editor (new undo history)
 export function openTemplate(tpl, { asNew = false } = {}) {
   state.template = normalizeTemplate(JSON.parse(JSON.stringify(tpl)))
   state.ui.selected = []
@@ -102,7 +92,7 @@ export async function newTemplate(table = null) {
 
 export async function saveCurrent() {
   if (!canSaveInPlace.value) return false
-  // revision of the version the editor started from, not the latest one read in the library
+  // the revision the editor started from, not the latest one read in the library
   const e = await saveToLibrary(state.template, state.template.scope, null, origin.revision)
   markSaved(e.template)
   setOrigin(e)
@@ -112,7 +102,7 @@ export async function saveCurrent() {
 }
 
 export async function saveAs(name, scope, groupId = null) {
-  // Saved from a copy: if the request fails, the open template keeps its name and its library link
+  // From a copy: if the request fails, the open template keeps its name and its library link
   const draft = { ...state.template, name, id: null }
   const e = await saveToLibrary(draft, scope, groupId)
   state.template.name = name
@@ -125,8 +115,8 @@ export async function saveAs(name, scope, groupId = null) {
 }
 
 /**
- * Renames the open template. Saved in the library: only the stored name changes (the content being edited
- * is not saved); otherwise the new name applies on the next save. Throws if the library refuses.
+ * In the library, only the stored name changes, not the content being edited; otherwise the name applies on the next
+ * save. Throws if the library refuses.
  */
 export async function renameCurrent(name) {
   if (canSaveInPlace.value) {
@@ -142,9 +132,8 @@ export async function renameCurrent(name) {
 }
 
 /**
- * Renames a library entry from the library window. When it is the template open in the editor, and the
- * editor holds the same revision as the library, the open template follows: new name and new revision.
- * Otherwise (editor behind the library) its origin is left as it is: its next save will meet the conflict.
+ * The open template follows (name and revision) only if the editor holds the revision of the library; otherwise its
+ * next save must meet the conflict.
  */
 export async function renameInLibrary(id, name) {
   const before = getEntry(id)
@@ -157,7 +146,7 @@ export async function renameInLibrary(id, name) {
   setOrigin(e)
 }
 
-/** Deletes a library entry; the template open in the editor, if it is that one, stays open, unsaved. */
+/** If it is the open template, it stays in the editor, unsaved. */
 export async function removeInLibrary(id) {
   await removeFromLibrary(id)
   if (state.template.id !== id || getEntry(id)) return

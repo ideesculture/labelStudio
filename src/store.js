@@ -1,13 +1,4 @@
-// Editor store: single entry point of the editor modules (src/editor/) for the components ('../store').
-//   editor/state.js           template being edited, interface state, display preferences
-//   editor/draft.js           local draft and its origin (owner, library version)
-//   editor/history.js         undo history
-//   editor/snapshot.js        comparison and copies of the template that leave its images aside
-//   editor/selection.js       selected elements
-//   editor/elements.js        element actions (add, images, align, order…)
-//   editor/document.js        library documents (open, save, rename…), file import and export, field catalogue
-//   editor/previewRecords.js  preview records, test sheet
-// Messages (toast) are in toast.js, shared with the other screens.
+// Single entry point of the editor modules (src/editor/) for the components
 import { initUiPrefs } from './editor/state.js'
 import { loadDraft, clearDraft } from './editor/draft.js'
 import { dirty } from './editor/document.js'
@@ -33,13 +24,8 @@ export { records, printSheet } from './editor/previewRecords.js'
 export { library } from './lib/library.js'
 
 /**
- * Start-up of the editor (startup.js): display preferences, then the draft of the previous session, then the
- * undo history from that draft; plugin: preview records and field catalogue, both waiting for the selection
- * of the host page (read by App.vue once the plugin is usable), and removal of the draft when the user leaves the
- * application (closing, back to Providence) with a template without unsaved changes: such a draft is only a copy
- * of a template saved on the server. A draft with unsaved changes is kept, whatever the screen the user leaves
- * from (the confirmation of the editor only exists while it is shown); the owner check of loadDraft keeps it from
- * any other account.
+ * Plugin: on leaving with no unsaved change, the draft is a mere copy of a saved template and is removed. Otherwise it is
+ * kept, from any screen; loadDraft checks its owner.
  */
 export function initStore() {
   initUiPrefs()

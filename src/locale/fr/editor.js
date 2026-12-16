@@ -1,4 +1,4 @@
-// French translations (editor). Keys are the English source strings used in the code.
+// French translations; keys are the English source strings
 export default {
   // Editor screen
   'The template has unsaved changes. Close anyway?': 'Le modèle a des modifications non enregistrées. Fermer quand même ?',
@@ -313,7 +313,7 @@ export default {
   'Select none': 'Aucun',
   'Print the sheet': 'Imprimer la planche',
   'In the print dialog: 100% scale, no margins or headers.': "Dans la boîte d'impression : échelle 100 %, sans marges ni en-têtes.",
-  // Error messages (safety net, start-up, actions)
+  // Error messages
   'The template could not be renamed.': 'Le modèle n\'a pas pu être renommé.',
   'The template could not be deleted.': 'Le modèle n\'a pas pu être supprimé.',
   'The template could not be duplicated.': 'Le modèle n\'a pas pu être dupliqué.',

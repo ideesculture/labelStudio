@@ -1,8 +1,5 @@
 <script setup>
-// Screen #/configuration[/<table>] (configure right, CONTRAT.md § b.3 and e.6): fields offered in the editor,
-// per table and per type (checkboxes, label, renamable groups, drag-and-drop order), and main settings.
-// Groups of fields: composables/useFieldGroups.js; reading and saving: composables/useFieldConfig.js.
-// Without the plugin (demo) and as long as batch L2 has not delivered the catalogue, the data is simulated.
+// Screen #/configuration[/<table>]; the data is simulated in the demo
 import { ref, onMounted, nextTick } from 'vue'
 import { apiMode } from '../lib/api'
 import { route, go } from '../router'
@@ -28,8 +25,6 @@ function addGroup() {
   const g = fg.addGroup()
   nextTick(() => { const el = document.querySelector(`[data-group="${g.id}"] .gname`); if (el) { el.focus(); el.select() } })
 }
-
-/* ---------- fields: drag and drop by the handle, or keyboard arrows on the handle ---------- */
 
 const drag = ref(null) // field being moved
 const over = ref(null) // target: { key, pos: 'before' | 'after' } or { group: id }
@@ -69,7 +64,7 @@ function onGroupDrop(e, g) {
   place(drag.value, g)
   onDragEnd()
 }
-// Keyboard: up or down arrow on the handle; at the end of a group, the field moves to the neighbouring group
+// Arrows on the handle; at the end of a group, the field moves to the neighbouring group
 function step(f, d) {
   if (!fg.step(f, d)) return
   nextTick(() => { const el = document.querySelector(`[data-field="${CSS.escape(f.key)}"] .grip`); if (el) el.focus() })

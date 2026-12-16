@@ -1,5 +1,5 @@
 <script setup>
-// Tablet mode (Galaxy Tab Active5): generate labels only, never edit templates.
+// Tablet mode: generates labels, never edits templates
 import { ref, computed, watch, onMounted, useId } from 'vue'
 import { route } from '../router'
 import { library, byScope, getEntry, SCOPES, spaces, readTemplateFile, saveFileToMine } from '../lib/library'
@@ -31,14 +31,13 @@ const tabId = (id) => `${uid}-tab-${id}`
 const panelId = `${uid}-panel`
 const selectTab = (id) => { tab.value = id }
 
-/* ---------- Template choice ---------- */
 const selectedId = ref(null)
-const fileTpl = ref(null) // template loaded from a file, kept in memory
+const fileTpl = ref(null) // from a file, kept in memory
 const useFile = ref(false)
 const tpl = computed(() => (useFile.value ? fileTpl.value : getEntry(selectedId.value)?.template) || null)
 const scope = computed(() => (useFile.value ? 'file' : getEntry(selectedId.value)?.scope))
 
-// Settings, totals and PDF; the number of copies is kept when another template is chosen
+// The number of copies is kept when another template is chosen
 const {
   ctx, recs, shownCount, unavailable, unreadableFields,
   copies, started, start, paper, blockedUrl, sheet, layout, totalPages, total,
@@ -47,7 +46,7 @@ const {
 } = usePrintSession({
   template: tpl, entry: computed(() => (useFile.value ? null : getEntry(selectedId.value))), fromFile: useFile,
   device: 'tablet', resetCopies: false, failMessage: t('PDF generation failed'), where: 'TabletScreen.makePdf',
-  // single button: a browser too old to print by itself gets the PDF made by the server
+  // single button: a browser too old to print gets the PDF of the server
   serverWhenBlocked: true,
 })
 
@@ -77,7 +76,6 @@ watch(() => library.ready, (r) => { if (r && !selectedId.value) initialChoice() 
 
 const info = (tp) => t('{w} × {h} mm · {n} per {paper} sheet', { w: fmt(tp.label.width, 1), h: fmt(tp.label.height, 1), n: computeLayout(tp.sheet, tp.label).perPage, paper: tp.sheet.paper })
 
-/* ---------- File ---------- */
 const fileInput = ref(null)
 const fileError = ref('')
 async function onFile(e) {
@@ -107,14 +105,11 @@ async function saveFile() {
   choose(e.id)
 }
 
-/* ---------- Settings ---------- */
 const paperOpts = computed(() => (tpl.value?.sheet.allowPaperChange
   ? PAPERS.filter((p) => computeLayout({ ...tpl.value.sheet, paper: p.id }, tpl.value.label).perPage > 0)
   : []))
 const clampStart = (v) => Math.min(Math.max(0, v), Math.max(0, (layout.value?.perPage || 1) - 1))
 
-/* ---------- PDF ---------- */
-// PDF produced by wkhtmltopdf on the server (Q13), opened in a new tab
 const makePdf = () => run(false)
 </script>
 
@@ -329,7 +324,7 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
 .generate:active { background: var(--accent-hover); }
 .generate:disabled { opacity: .5; }
 
-/* Portrait: everything stacked, choice list on top, preview below */
+/* Portrait: choice list on top, preview below */
 @media (orientation: portrait) {
   .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow-y: auto; }
   .choose { overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); }

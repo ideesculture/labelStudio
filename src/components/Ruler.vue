@@ -5,10 +5,9 @@ const props = defineProps({
   orient: { type: String, default: 'h' }, // h | v
   origin: { type: Number, default: 0 }, // px position of 0 mm, from the ruler start
   scale: { type: Number, default: 1 }, // px per mm
-  length: { type: Number, default: 0 }, // label length in mm (highlighted)
+  length: { type: Number, default: 0 }, // label length in mm
   sel: { type: Array, default: null }, // [from, to] mm of the selection
-  // pointer position (mm, or null): a function, called by the ruler itself, so that a pointer move only
-  // redraws the ruler and not the component that shows it
+  // pointer position (mm, or null): a function, so that a pointer move redraws the ruler, not its parent
   cursor: { type: Function, default: null },
 })
 
@@ -25,7 +24,7 @@ onMounted(() => {
 onBeforeUnmount(() => ro?.disconnect())
 
 const MAJORS = [1, 2, 5, 10, 20, 50, 100, 200, 500]
-// Smallest spacing (px) between two numbered ticks, and between two small ticks
+// Smallest spacing between two numbered ticks, and between two small ticks
 const MAJOR_MIN_PX = 46
 const MINOR_MIN_PX = 4
 
@@ -46,13 +45,11 @@ watchEffect(() => {
 
   ctx.fillStyle = '#f7f8fa'
   ctx.fillRect(0, 0, w, h)
-  // label extent
   const a = o
   const b = o + props.length * k
   ctx.fillStyle = '#ffffff'
   if (horiz) ctx.fillRect(a, 0, b - a, h)
   else ctx.fillRect(0, a, w, b - a)
-  // selection extent
   if (props.sel) {
     ctx.fillStyle = 'rgba(36, 86, 214, 0.14)'
     const s1 = o + props.sel[0] * k
@@ -94,12 +91,10 @@ watchEffect(() => {
     }
   }
   ctx.stroke()
-  // bottom/right border
   ctx.strokeStyle = '#d5d9df'
   ctx.beginPath()
   if (horiz) { ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5) } else { ctx.moveTo(w - 0.5, 0); ctx.lineTo(w - 0.5, h) }
   ctx.stroke()
-  // cursor
   const cursor = props.cursor?.() ?? null
   if (cursor != null) {
     const p = Math.round(o + cursor * k) + 0.5

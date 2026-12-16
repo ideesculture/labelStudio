@@ -1,13 +1,10 @@
 <script setup>
-// Translated sentence with parts given by the template: each {name} of the text is replaced by the slot of the same
-// name (markup, components), the rest is plain text. Replaces v-html: the dictionaries never hold HTML, and a value
-// put in the text can never become markup.
+// Replaces each {name} of a translated sentence by the slot of that name (as is without a slot). Safer than v-html:
+// a value put in the text can never become markup.
 //   <TextSlots :text="t('{key} selects everything.')"><template #key><span class="kbd">Ctrl A</span></template></TextSlots>
-// A {name} without a slot is shown as written.
 import { computed } from 'vue'
 
 const props = defineProps({
-  /** Text with {name} placeholders (already translated). */
   text: { type: String, required: true },
 })
 

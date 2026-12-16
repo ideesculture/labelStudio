@@ -1,5 +1,4 @@
 <script setup>
-// Content of a text, barcode or QR code element: data source, free text, prefix, rendering.
 import { computed, useId } from 'vue'
 import { state, selectedEl as el, setElementType } from '../../../store'
 import { apiMode } from '../../../lib/api'
@@ -9,8 +8,7 @@ import Segmented from '../../Segmented.vue'
 import Section from '../../Section.vue'
 import { t } from '../../../lib/i18n'
 
-// Sources offered: the catalogue fields (those of the plugin configuration, like the palette),
-// then the fields the template already carries and that the catalogue no longer offers
+// Catalogue fields, then the fields of the template that the catalogue does not offer
 const SOURCES = computed(() => {
   const groups = paletteGroups.value.map((g) => ({
     label: g.label,
@@ -23,7 +21,7 @@ const SOURCES = computed(() => {
   if (own.length) groups.unshift({ label: t('In this template'), fields: own })
   return groups
 })
-// Catalogue field chosen as source: its definition is copied into the template (D4), as when adding a field
+// The definition of the catalogue field is copied into the template
 function onSource() {
   const key = el.value?.source
   if (!apiMode || !isFieldKey(key) || state.template.fields[key]) return

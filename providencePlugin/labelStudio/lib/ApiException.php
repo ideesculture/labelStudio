@@ -1,23 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Business exception of the API: error code of the contract (§ e.8),
- * message, details.
- */
+/** Error returned to the client, with its API code. */
 final class ApiException extends \RuntimeException
 {
 	/** @param array<string, mixed>|null $details */

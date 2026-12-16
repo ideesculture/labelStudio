@@ -5,7 +5,6 @@ import LabelRender from './LabelRender.vue'
 import { apiMode } from '../lib/api'
 import { sampleKey, readSample } from '../lib/selection'
 
-// Scaled real preview of a template filled with one record
 const props = defineProps({
   template: { type: Object, required: true },
   record: { type: Object, default: null },
@@ -13,8 +12,7 @@ const props = defineProps({
   maxH: { type: Number, default: 130 },
 })
 const label = computed(() => props.template.label)
-// With the plugin, each template has its own fields: the thumbnail reads the first record for that template
-// (lib/selection.js keeps the answers), whenever the key of that reading changes
+// With the plugin, the first record is read with the fields of each template (cached by lib/selection.js)
 const sample = ref(null)
 watch(() => sampleKey(props.template), (key) => {
   if (!key) {

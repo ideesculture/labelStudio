@@ -33,7 +33,7 @@ describe('lib/template normalizeTemplate', () => {
     const tpl = normalizeTemplate(v1())
     expect(tpl.schemaVersion).toBe(2)
     expect(tpl.id).toBe('m1')
-    // version 1 files of the first release carry the old scope names: read under the API names
+    // old scope names of version 1 files
     expect(tpl.scope).toBe('global')
     expect(tpl.label).toEqual({ ...DEFAULT_LABEL, width: 50, height: 30 })
     expect(tpl.sheet.margins).toEqual({ top: 3, right: 0, bottom: 0.5, left: 0 })

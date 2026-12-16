@@ -1,5 +1,4 @@
 <script setup>
-// Box of an element other than a line or a rectangle: background, padding, corners, border.
 import { useId } from 'vue'
 import { selectedEl as el } from '../../../store'
 import NumField from '../../NumField.vue'

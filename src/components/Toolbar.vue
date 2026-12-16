@@ -13,14 +13,10 @@ import Segmented from './Segmented.vue'
 import { t } from '../lib/i18n'
 
 const menu = ref(null)
-// Back to Providence (plugin): same label as the print screen when the editor was opened from a record,
-// a set or a search; "Back" from the Manage menu
 const recHint = computed(() => (!apiMode ? t('Sample record used for the preview')
   : selection.ids.length ? t('Record from the selection used for the preview (the first 20)') : t('Record from the database used for the preview (the first 10)')))
 const backLabel = computed(() => (selection.ready && selection.back && selection.back !== t('Close') ? selection.back : t('Back')))
-// Back to Providence: closeApp asks first when the template has unsaved changes (guard of EditorScreen). A template
-// with unsaved changes stays in the browser (draft) and is reopened when returning to the editor; a draft without
-// changes, a mere copy of a saved template, is removed (plugin, see initStore)
+// closeApp asks first when the template has unsaved changes; these stay in the draft of the browser
 function goBack() { closeApp() }
 defineExpose({ onKey: (e) => menu.value?.onKey(e) })
 const VIEWS = [
@@ -37,7 +33,7 @@ function setView(v) {
   if (v === 'sheet') state.ui.panelTab = 'sheet'
   else state.ui.panelTab = state.ui.selected.length ? 'element' : 'label'
 }
-// Entry of the record list: sample records (demo), records of the selection or of the database (plugin)
+// Sample records (demo), records of the selection or of the database (plugin)
 function recordOption(r, i) {
   const vars = { i: i + 1, n: records.length, title: recordTitle(r) }
   return apiMode ? t('Record {i}/{n} · {title}', vars) : t('Sample {i}/{n} · {title}', vars)

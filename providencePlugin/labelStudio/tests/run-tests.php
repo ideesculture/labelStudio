@@ -1,21 +1,11 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * Unit tests of lot L1, on the command line, without Providence:
+ * Unit tests, without Providence:
  *   php tests/run-tests.php [path of wkhtmltopdf]
- * Grid (grid-cases.json), splitting of migrations, event log, settings,
- * return paths, wkhtmltopdf candidates, call options, real rendering
- * with the rendering engine (render.js or stub).
  */
 declare(strict_types=1);
 
@@ -93,17 +83,17 @@ check('options: never --enable-local-file-access, --page-size, --orientation', !
 check('options: --disable-local-file-access, proxy closed, dpi 300', str_contains($flat, '--disable-local-file-access') && str_contains($flat, '--proxy http://127.0.0.1:1') && str_contains($flat, '--dpi 300'));
 check('options: dimensions in mm', str_contains($flat, '--page-width 70mm --page-height 37mm'));
 
-// open files limit: prlimit prefix without a shell, original arguments kept as they are
+// open files limit: prlimit prefix, no shell
 $limited = Wkhtmltopdf::withFileLimit($args);
 check('file limit: arguments kept at the end', array_slice($limited, -count($args)) === $args);
 check('file limit: no prefix, or prlimit --nofile=N: --', $limited === $args
 	|| (count($limited) === count($args) + 3 && str_ends_with($limited[0], '/prlimit') && preg_match('/^--nofile=\d+:$/', $limited[1]) && $limited[2] === '--'));
 check('signal: SIGSEGV named', Wkhtmltopdf::signalName(11) === 'SIGSEGV' && Wkhtmltopdf::signalName(31) === 'signal 31');
-// a process killed by a signal is reported as such (the shell here is only the test victim)
+// process killed by a signal
 if (is_executable('/bin/sh')) {
 	$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5);
 	check('signal: SIGSEGV read from the process status (' . $r['signal'] . ')', $r['signal'] === 11);
-	// the first ended status is kept: the call that reaps the child is the only one that reads its signal (PHP 8.3+)
+	// PHP 8.3+: only the call that reaps the child reads its signal, so the first ended status is kept
 	$status = new ReflectionMethod(Wkhtmltopdf::class, 'status');
 	$proc = proc_open(['/bin/sh', '-c', 'kill -SEGV $$'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
 	usleep(300000);
@@ -128,7 +118,7 @@ $doc['records'][0]['values']['ca_objects.idno'] = '</script><script>alert(1)</sc
 $html = Document::html($doc, 'x');
 check('document: a value does not close <script>', substr_count(strtolower($html), '</script>') === 3);
 
-// security headers (plan 1.4)
+// security headers
 $h = Http::securityHeaders(Http::CSP_PAGE, false);
 check('headers: policy of the plugin pages, exact', $h['Content-Security-Policy'] === "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'");
 check('headers: no opener policy on the pages opened by the launcher', !isset($h['Cross-Origin-Opener-Policy']));
@@ -138,7 +128,7 @@ check('headers: common set', $h['X-Content-Type-Options'] === 'nosniff' && $h['R
 	&& str_contains($h['Permissions-Policy'], 'camera=()') && !str_contains($h['Permissions-Policy'], '*'));
 check('headers: policy of JSON and files', $h['Content-Security-Policy'] === "default-src 'none'; frame-ancestors 'self'");
 check('headers: policy of PDF files', Http::CSP_PDF === "default-src 'none'; object-src 'self'; frame-ancestors 'self'");
-// response of the core (index.php of Providence), then the headers of the plugin
+// core headers, then those of the plugin
 $resp = new class {
 	public array $h = [];
 	public function addHeader($name, $value, $replace = false): void
@@ -167,7 +157,7 @@ check('core policy: kept and completed', str_starts_with($ext, "script-src 'self
 check('core policy: directives already present left as they are', Http::extendCorePolicy("frame-ancestors 'none'; OBJECT-SRC 'self'") === "frame-ancestors 'none'; OBJECT-SRC 'self'; base-uri 'self'");
 check('core policy: none in the core', Http::extendCorePolicy(null) === "object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
 
-// JSON data element (start-up data of the host page, settings of the launcher)
+// JSON data element
 $data = ['a' => "</script><script>alert(1)</script><!-- ' \" &", 'u' => "é\u{2028}", 'bad' => "x\xC3"];
 $el = Http::jsonScript('labelstudio-boot', $data);
 $inner = (string)preg_replace('#^<script type="application/json" id="labelstudio-boot">(.*)</script>$#s', '$1', $el);
@@ -176,13 +166,13 @@ check('JSON element: no < > & \' in the content (quotes of the values escaped to
 $back = json_decode($inner, true);
 check('JSON element: content read back (invalid UTF-8 replaced)', is_array($back) && $back['a'] === $data['a'] && $back['u'] === $data['u'] && $back['bad'] === "x\u{FFFD}");
 
-// renewed CSRF token (plan 1.1)
+// CSRF token renewed
 $p = Http::withCsrfToken(Http::ok(['x' => 1], ['total' => 3]), 'abc');
 check('CSRF: token in meta, meta kept', $p['meta'] === ['total' => 3, 'csrfToken' => 'abc'] && $p['ok'] === true);
 $p = Http::withCsrfToken(['ok' => false, 'error' => ['code' => 'BAD_REQUEST']], 'abc');
 check('CSRF: token in meta of an error', $p['meta'] === ['csrfToken' => 'abc'] && $p['error']['code'] === 'BAD_REQUEST');
 
-// request parameters read without the getParameter() of the core (die() on a wrong type)
+// parameters read without getParameter() of the core (die() on a wrong type)
 $req = new class {
 	public array $sets = ['GET' => ['a' => '%2Fx', 'arr' => ['1'], 'n' => '12', 'bad' => '1e3'], 'POST' => ['a' => 'post', 'f' => '/x%20y'], 'PATH' => ['a' => 'path', 'p' => 'b%2Ec']];
 	public function getParameters($methods = null): array
@@ -201,22 +191,21 @@ check('param: missing, array, too long', Http::param($req, 'none') === '' && Htt
 check('intParam: digits only', Http::intParam($req, 'n') === 12 && Http::intParam($req, 'bad') === false && Http::intParam($req, 'none') === null && Http::intParam($req, 'arr') === false);
 check('array parameter detected', Http::hasArrayParam($req) && !Http::hasArrayParam($req, ['POST', 'PATH']));
 
-// files of the host directory (served by LsAssets, versioned addresses)
+// host files
 foreach (['launcher.js', 'launcher.css', 'install.js', 'page.css'] as $f) {
 	check('host/' . $f . ': present, version of 12 characters', is_file(Plugin::path('host/' . $f)) && preg_match('/^[0-9a-f]{12}$/', Plugin::fileVersion(Plugin::path('host/' . $f))) === 1);
 }
 check('host: versioned address', (bool)preg_match('#/LsAssets/Get/host/launcher\.js\?v=[0-9a-f]{12}$#', Plugin::hostAsset('launcher.js')));
 check('host: no version for a missing file', Plugin::fileVersion(Plugin::path('host/absent.js')) === '');
 
-// ------------------------------------------------------------------ security plan, lot B (1.2, 1.3, 1.5)
-// event log of the tests: without the Eventlog class of Providence, EventLog falls back to caLogEvent()
+// without the Eventlog class, EventLog falls back to caLogEvent()
 $LOGGED = [];
 function caLogEvent($code, $message, $source)
 {
 	$GLOBALS['LOGGED'][] = $code . ' ' . $message;
 	return true;
 }
-// external_applications.conf of Providence, as caGetExternalApplicationPath() reads it (value given by the test)
+// as caGetExternalApplicationPath() reads external_applications.conf
 $EXT_APP = null;
 function caGetExternalApplicationPath($name, $options = null)
 {
@@ -234,13 +223,13 @@ $program = static function (string $file, int $mode = 0755): string {
 	return $file;
 };
 $asRoot = function_exists('posix_geteuid') && posix_geteuid() === 0;
-// configuration file whose rights are checked before wkhtmltopdf_path and sandbox_command are read (its values: confOverride)
+// its rights are checked before its values (confOverride) are read
 mkdir($scratch . '/conf', 0755);
 file_put_contents($scratch . '/conf/labelstudio.conf', "# test\n");
 chmod($scratch . '/conf/labelstudio.conf', 0644);
 Plugin::$confFileOverride = $scratch . '/conf/labelstudio.conf';
 Engine::$systemDirsOverride = [$sys];
-// default path of the tests, in the accepted directory (absent until a test creates it)
+// absent until a test creates it
 Engine::$defaultPathOverride = $sys . '/wkhtmltopdf-default';
 try {
 	$good = $program($sys . '/wkhtmltopdf');
@@ -269,17 +258,16 @@ try {
 	check('candidate: default directories, program of the system accepted only if named wkhtmltopdf', Engine::refusal('/bin/sh') !== null && Engine::refusal('/usr/bin/cat') === 'unexpected program name');
 	Engine::$systemDirsOverride = [$sys];
 
-	// lookup: configuration file, then system directories; never the table, never the PATH
+	// lookup: configuration file, then system directories; never the table or the PATH
 	if ($asRoot) {
 		Plugin::$confOverride = [];
 		$loc = Engine::locate();
 		check('lookup: program of the accepted directory found (source path)', $loc['state'] === null && $loc['source'] === 'path' && $loc['path'] === $sys . '/wkhtmltopdf', json_encode($loc));
-		// default path (wkhtmltox package): after the configuration files, before the system directories, same rules
+		// default path: after the configuration files, before the system directories
 		$default = $program($sys . '/wkhtmltopdf-default');
 		$loc = Engine::locate();
 		check('lookup: default path taken without any configuration (source default)', $loc['state'] === null && $loc['source'] === 'default' && $loc['path'] === $default, json_encode($loc));
-		// wkhtmltopdf_app shipped with Providence (a list of two paths, read whole): ignored without any log, even when
-		// both programs exist, so that the default path comes first (a test with the real paths is at the end)
+		// wkhtmltopdf_app as shipped with Providence: ignored without a log, even when both programs exist
 		Engine::$providenceShippedOverride = [$sys . '/wkhtmltopdf', $sys . '/wkhtmltopdf-default'];
 		$EXT_APP = [$sys . '/wkhtmltopdf', $sys . '/wkhtmltopdf-default'];
 		$GLOBALS['LOGGED'] = [];
@@ -314,7 +302,7 @@ try {
 		check('lookup: default path writable by everyone refused, detection takes over', Engine::locate()['source'] === 'path');
 		chmod($default, 0755);
 		$loc = Engine::locate();
-		// removed between two jobs: found again by the check made at creation and before rendering, without a process
+		// removed between two jobs: detected without a process
 		$state = ['state' => 'ok', 'path' => $loc['path'], 'source' => $loc['source'], 'version' => '0.12.6.1'];
 		check('missing: program still there: null', $loc['source'] === 'default' && Engine::missing($state, 'create') === null);
 		unlink($default);
@@ -343,12 +331,12 @@ try {
 		check('lookup: refusal written to the event log (engine.path_refused)', $loggedHas('[engine.path_refused]') && $loggedHas('outside the accepted directories'));
 		Plugin::$confOverride = ['wkhtmltopdf_path' => [$good]];
 		check('lookup: wkhtmltopdf_path as a list refused', Engine::locate()['state'] === 'misconfigured');
-		// the resolved path is run, never the link (a link changed after the check is not followed)
+		// the resolved path is run: a link changed after the check is not followed
 		symlink($sys . '/wkhtmltopdf', $sys . '/wkhtmltopdf-current');
 		Plugin::$confOverride = ['wkhtmltopdf_path' => $sys . '/wkhtmltopdf-current'];
 		$loc = Engine::locate();
 		check('lookup: the resolved path is kept, not the link', $loc['state'] === null && $loc['path'] === realpath($sys . '/wkhtmltopdf'), json_encode($loc));
-		// the configuration file that names programs must be safe
+		// the configuration file must be safe
 		$confFile = $scratch . '/conf/labelstudio.conf';
 		foreach (['file writable by everyone' => [$confFile, 0666, 0644], 'directory writable by everyone' => [$scratch . '/conf', 0777, 0755]] as $label => [$p, $bad, $ok]) {
 			chmod($p, $bad);
@@ -361,7 +349,7 @@ try {
 		Plugin::$confOverride = ['sandbox_command' => [$sys . '/bwrap-none']];
 		check('configuration file not owned by root: sandbox_command refused', str_contains((string)Engine::sandbox()['error'], 'owned by the user of the web server'));
 		chown($confFile, 0);
-		// external_applications.conf of Providence: the same rule, for itself and its overrides (local configuration)
+		// same rule for external_applications.conf and its overrides
 		define('__CA_CONF_DIR__', $scratch . '/caconf');
 		define('__CA_LOCAL_CONFIG_DIRECTORY__', $scratch . '/caconf/local');
 		mkdir($scratch . '/caconf/local', 0755, true);
@@ -389,7 +377,7 @@ try {
 		$EXT_APP = null;
 		Plugin::$confOverride = [];
 	}
-	// a path left in the table by an earlier version is ignored, never run
+	// path left in the settings table: ignored
 	$settingsCache = new ReflectionProperty(Settings::class, 'cache');
 	$settingsLegacy = new ReflectionProperty(Settings::class, 'legacyEnginePath');
 	$settingsCache->setValue(null, Settings::defaults());
@@ -405,7 +393,7 @@ try {
 	Settings::reset();
 	Engine::$systemDirsOverride = [$sys];
 
-	// sandbox prefix (plan 1.3): list from the configuration file, program checked like the engine
+	// sandbox: program checked like the engine
 	$bwrap = $sys . '/bwrap';
 	file_put_contents($bwrap, "#!/bin/sh\nexec \"$@\"\n");
 	chmod($bwrap, 0755);
@@ -414,7 +402,7 @@ try {
 	Plugin::$confOverride = ['sandbox_command' => [$bwrap, '--unshare-net', '--die-with-parent']];
 	if ($asRoot) {
 		check('sandbox: list with an accepted program', Engine::sandbox() === ['command' => [$bwrap, '--unshare-net', '--die-with-parent'], 'error' => null]);
-		// the resolved program is run: a link of another accepted directory gives the path of its target
+		// link from another accepted directory: path of its target
 		mkdir($scratch . '/sys2', 0755);
 		symlink($bwrap, $scratch . '/sys2/bwrap');
 		Engine::$systemDirsOverride = [$sys, $scratch . '/sys2'];
@@ -438,7 +426,7 @@ try {
 	$r = Wkhtmltopdf::render($good, $dir, 30, 20, 'x', 5);
 	check('sandbox refused: render() starts no process (ENGINE_FAILED)', !$r['ok'] && $r['errorCode'] === 'ENGINE_FAILED' && $r['pid'] === 0 && $r['exitCode'] === -1);
 
-	// command line: prlimit (open files, address space, processor time), then the sandbox, then wkhtmltopdf
+	// order: prlimit, sandbox, wkhtmltopdf
 	$args = Wkhtmltopdf::arguments('/usr/local/bin/wkhtmltopdf', 70, 37, 'Titre', '/tmp/x');
 	Plugin::$confOverride = [];
 	$limits = Wkhtmltopdf::limits('1024M', 300);
@@ -460,7 +448,7 @@ try {
 	check('limits: engine_limits = 0 turns them off', Wkhtmltopdf::limits('1024M', 300) === ['as' => null, 'cpuSoft' => null, 'cpuHard' => null]);
 	Plugin::$confOverride = [];
 	if (is_executable('/usr/bin/prlimit') && is_executable('/bin/sh')) {
-		// the limits really reach the child process (ulimit -v in KiB, -t in seconds)
+		// the limits reach the child (ulimit -v in KiB, -t in seconds)
 		$r = Wkhtmltopdf::run(Wkhtmltopdf::command(['/bin/sh', '-c', 'ulimit -v; ulimit -t'], [], $limits), sys_get_temp_dir(), 10);
 		check('limits applied to the process: ' . trim(str_replace("\n", ' ', $r['stdout'])), $r['exitCode'] === 0 && preg_split('/\s+/', trim($r['stdout'])) === ['4194304', '630']);
 	}
@@ -482,8 +470,7 @@ try {
 		}
 	}
 
-	// full check of the engine with a stand-in of wkhtmltopdf and of bwrap: version read under prlimit, rendering in the
-	// sandbox, network seen from the sandbox; a sandbox that leaves the network open makes the engine misconfigured
+	// full engine check with stand-ins; a sandbox that leaves the network open is misconfigured
 	if ($asRoot && is_executable('/usr/bin/prlimit')) {
 		$fake = $sys . '/wkhtmltopdf';
 		file_put_contents($fake, <<<'SH'
@@ -515,7 +502,7 @@ SH);
 		Engine::reset();
 	}
 
-	// temporary directory: refusal .htaccess (Apache 2.4 and 2.2) and empty index.html written at creation (plan 1.5)
+	// temporary directory: .htaccess and empty index.html
 	Plugin::$tempOverride = $scratch . '/app/tmp/labelstudio';
 	$tmp = Plugin::tempDir();
 	$ht = (string)@file_get_contents($tmp . '/.htaccess');
@@ -550,7 +537,7 @@ if (Engine::isValidCandidate($bin)) {
 	file_put_contents($dir . '/document.html', Document::html(Document::selftestDocument(), 'essai'));
 	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'essai', 10);
 	check('rendering: test 30 × 20 mm, 1 page, 1 label (' . $r['durationMs'] . ' ms)', $r['ok'] && $r['pages'] === 1 && $r['labels'] === 1);
-	// pages 210 mm high (A4 landscape, A5 portrait): one page per sheet (lot L7)
+	// pages 210 mm high: one page per sheet
 	foreach ([['A4', 'landscape', 297, 210], ['A5', 'portrait', 148, 210]] as [$paper, $orient, $pw, $ph]) {
 		$doc = Document::selftestDocument();
 		$doc['template']['sheet'] = array_merge($doc['template']['sheet'], ['paper' => $paper, 'orientation' => $orient, 'cols' => 1, 'rows' => 1]);
@@ -573,7 +560,7 @@ if (Engine::isValidCandidate($bin)) {
 	file_put_contents($dir . '/document.html', '<html><body><script>var a=1;</script></body></html>');
 	$r = Wkhtmltopdf::render($bin, $dir, 30, 20, 'x', 2);
 	check('timeout: without window.status, ENGINE_TIMEOUT (' . $r['durationMs'] . ' ms)', $r['errorCode'] === 'ENGINE_TIMEOUT');
-	// error of the rendering engine
+	// rendering engine error
 	$big = Document::selftestDocument();
 	$big['limits']['maxPages'] = 1;
 	$big['records'][] = $big['records'][0];
@@ -585,14 +572,13 @@ if (Engine::isValidCandidate($bin)) {
 	echo "(wkhtmltopdf missing: rendering tests skipped)\n";
 }
 
-// ------------------------------------------------------------------ security plan, lot C (2.1 to 2.9, P3)
 use LabelStudio\Access;
 use LabelStudio\FieldCatalog;
 use LabelStudio\Jobs;
 use LabelStudio\Launcher;
 use LabelStudio\TemplateStore;
 
-// 2.1: the engine seen by a user without the configure right: its state only
+// without the configure right: state only
 $full = ['state' => 'ok', 'name' => 'wkhtmltopdf', 'version' => '0.12.6.1', 'patchedQt' => true, 'path' => '/usr/local/bin/wkhtmltopdf', 'source' => 'path',
 	'reason' => null, 'checkedAt' => '2026-12-14T10:00:00+01:00', 'asyncWorker' => true, 'sandbox' => null, 'renderVersion' => Plugin::VERSION];
 $view = Engine::publicView($full, false);
@@ -600,7 +586,7 @@ check('2.1 engine without configure: state kept, no version of wkhtmltopdf or of
 	&& $view['path'] === null && !str_contains(json_encode($view), Plugin::VERSION) && !str_contains(json_encode($view), '0.12.6'), json_encode($view));
 check('2.1 engine with configure: version and path kept', Engine::publicView($full, true)['version'] === '0.12.6.1' && Engine::publicView($full, true)['path'] === '/usr/local/bin/wkhtmltopdf');
 
-// 2.3: bounds of jobMemoryLimit, closed pattern of dateFormat
+// bounds of jobMemoryLimit, pattern of dateFormat
 foreach (['128M' => true, '512M' => true, '1024M' => true, '2G' => true, '2048M' => true, '127M' => false, '64M' => false, '3G' => false, '2049M' => false,
 	'4096M' => false, '1G ' => false, '1g' => false, '1024' => false, '99999999M' => false] as $value => $ok) {
 	check('2.3 jobMemoryLimit ' . var_export($value, true) . ($ok ? ' accepted' : ' refused'), (Settings::validate('jobMemoryLimit', $value) === []) === $ok);
@@ -611,13 +597,13 @@ foreach (['dd/MM/yyyy' => true, 'yyyy-MM-dd' => true, 'dd.MM.yy' => true, 'dd MM
 	check('2.3 dateFormat ' . json_encode($value) . ($ok ? ' accepted' : ' refused'), (Settings::validate('dateFormat', $value) === []) === $ok);
 }
 check('2.3 dateFormat: formatToday of the controller and formatDate of the interface replace the same tokens', (function (): bool {
-	// same rule as src/lib/fields.js formatDate: yyyy before yy, at each position
+	// same rule as formatDate in src/lib/fields.js: yyyy before yy
 	$format = 'yyyy-yy-MM-dd';
 	$js = preg_replace_callback('/yyyy|yy|MM|dd/', static fn (array $m): string => ['yyyy' => date('Y'), 'yy' => date('y'), 'MM' => date('m'), 'dd' => date('d')][$m[0]], $format);
 	return strtr($format, ['yyyy' => date('Y'), 'yy' => date('y'), 'MM' => date('m'), 'dd' => date('d')]) === $js;
 })());
 
-// 2.7: thumbnail of a template, strict base64 and signature of the declared type
+// thumbnail: strict base64, signature of the declared type
 $png = "\x89PNG\r\n\x1A\n" . str_repeat("\0", 30);
 $jpeg = "\xFF\xD8\xFF\xE0" . str_repeat("\0", 30);
 foreach ([
@@ -637,7 +623,7 @@ foreach ([
 	check('2.7 thumbnail: ' . $label . ($ok ? ' accepted' : ' refused'), TemplateStore::isValidPreview($value) === $ok);
 }
 
-// 2.8: error stream of wkhtmltopdf kept for the event log, without the values of the records
+// wkhtmltopdf errors logged without record values
 $secret = 'SECRET-VALEUR-FICHE';
 $stderr = "Loading pages (1/6)\n[==>                    ] 10%\r[======>   ] 50%\n"
 	. "Warning: file:///var/tmp/labelstudio/jobs/abc/document.html:812 $secret\n"
@@ -657,9 +643,8 @@ check('2.8 log: messages of wkhtmltopdf kept, cut; progress bars left out', str_
 check('2.8 log: script messages counted', str_contains($log, '[3 message(s) of the page script left out]'), $log);
 check('2.8 log: at most STDERR_TAIL characters', mb_strlen(Wkhtmltopdf::logExcerpt(str_repeat("Loading pages (1/6)\n", 500))) <= Wkhtmltopdf::STDERR_TAIL);
 
-// 2.9: display templates reading another table, ways around the detection (case, spaces, quotes, lists, tags)
+// display templates reading another table: ways around the detection
 if (!class_exists('Datamodel')) {
-	// tables of Providence, as Datamodel::tableExists() answers for them
 	eval('final class Datamodel { public static function tableExists($t): bool { return in_array($t, ["ca_objects", "ca_entities", "ca_places", "ca_storage_locations", "ca_objects_x_entities", "ca_list_items"], true); } }');
 }
 foreach ([
@@ -704,8 +689,7 @@ foreach ([
 	check('2.9 other records of the same table: ' . $label, FieldCatalog::sameTablePaths('ca_objects', $template) === [$path], json_encode(FieldCatalog::sameTablePaths('ca_objects', $template)));
 }
 check('2.9 same table, plain fields: no path', FieldCatalog::sameTablePaths('ca_objects', '^ca_objects.idno ^ca_objects.preferred_labels') === []);
-// HTML entities: the core decodes the content of a <unit> (ganon getInnerText, html_entity_decode) and evaluates
-// it again as a template; any entity is refused, with or without item-level access control
+// HTML entities refused: the core decodes the content of a <unit> and evaluates it again as a template
 foreach ([false, true] as $acl) {
 	Access::$itemCheckingOverride = $acl;
 	foreach ([
@@ -736,7 +720,7 @@ check('2.9 ACL enabled: unquoted relativeTo refused', is_string($refusal) && str
 check('2.9 ACL enabled: plain field of the table accepted', FieldCatalog::freeTemplateRefusal('ca_objects', ['kind' => 'template', 'template' => '^ca_objects.idno']) === null);
 Access::$itemCheckingOverride = null;
 
-// 2.5: X-Forwarded-Proto trusted behind a declared proxy only; ranges of trusted_proxies
+// X-Forwarded-Proto and trusted_proxies ranges
 foreach ([['10.1.2.3', '10.1.2.3', true], ['10.1.2.3', '10.0.0.0/8', true], ['10.1.2.3', '10.1.2.0/24', true], ['10.1.3.3', '10.1.2.0/24', false],
 	['10.1.2.3', '10.1.2.0/33', false], ['10.1.2.3', '10.1.2.0/x', false], ['::1', '::1', true], ['2001:db8::5', '2001:db8::/32', true], ['2001:db9::5', '2001:db8::/32', false],
 	['10.1.2.3', '::/0', false], ['192.168.1.9', '192.168.1.8/31', true], ['192.168.1.10', '192.168.1.8/31', false], ['10.1.2.3', 'evil', false]] as [$ip, $range, $in]) {
@@ -768,7 +752,7 @@ foreach (['application/json' => true, 'application/json; charset=utf-8' => true,
 unset($_SERVER['CONTENT_TYPE']);
 check('2.5 no Content-Type: refused', !Http::isJsonContentType());
 
-// P3: role actions already loaded, reset only when the property of the core is there
+// role actions: reset only when the core has the property
 if (!class_exists('LsRolesWithList')) {
 	eval('class LsRolesWithList { static $s_action_list = ["raw" => []]; } class LsRolesWithout { public static $other = 1; } class LsRolesTyped { public static array $s_action_list = ["raw" => []]; }');
 }
@@ -778,7 +762,7 @@ check('P3 role actions: typed property refusing null: left untouched', Access::r
 check('P3 role actions: class missing: false', Access::resetLoadedRoleActions('LsRolesAbsent') === false);
 Access::purgeStaleRoleActionCache();
 check('P3 purge of the cache without CompositeCache: no error', true);
-// P3: menu cache of the session
+// menu cache of the session
 if (!class_exists('LsSession')) {
 	eval('class LsSession { public static array $vars = ["ca_nav_menubar_cache" => "<menu>", "ca_nav_menubar_cache_lasttime" => 5]; public static function getVar($k) { return self::$vars[$k] ?? null; } public static function setVar($k, $v, $o = null) { self::$vars[$k] = $v; return true; } } class LsSessionNoSet { public static function getVar($k) { return null; } }');
 }
@@ -793,7 +777,7 @@ Launcher::$sessionClass = 'LsSessionAbsent';
 check('P3 menu cache: no Session class: nothing done', Launcher::syncMenuCache('x') === false);
 Launcher::$sessionClass = null;
 
-// P3: claim of a job, under a named lock (GET_LOCK), or a single conditional update when there is none
+// job claim: GET_LOCK, or one conditional update without it
 if (!class_exists('Db')) {
 	eval('final class Db {
 		public static array $log = [];
@@ -846,8 +830,7 @@ check('P3 claim without named locks: one conditional update holding the count of
 [$ok, $kinds] = $claim(['SELECT GET_LOCK' => [['l' => null]]]);
 check('P3 claim: GET_LOCK error (NULL): conditional update', in_array('UPDATE labelstudio_jobs SET', $kinds, true) && !in_array('SELECT COUNT(*)', $kinds, true), json_encode($kinds));
 
-// rendering: wkhtmltopdf removed since the state was established (cache, earlier job of the process). The job fails with
-// ENGINE_MISSING before any process; its message has no path, the path and the reason go to the event log
+// wkhtmltopdf removed before the job: ENGINE_MISSING, path and reason in the log only
 $renderScratch = sys_get_temp_dir() . '/labelstudio-gone-' . bin2hex(random_bytes(4));
 mkdir($renderScratch, 0700, true);
 Plugin::$tempOverride = $renderScratch . '/tmp';
@@ -874,10 +857,10 @@ check('rendering: message of the job for its owner, without path or reason', $fa
 check('rendering: path, reason and stage in the event log (engine.missing)', $loggedHas('[engine.missing]') && $loggedHas(basename($renderScratch)) && $loggedHas('render'), json_encode($GLOBALS['LOGGED']));
 check('rendering: state of the engine forgotten after the finding', $engineMemo->getValue() === null);
 $engineMemo->setValue(null, null);
-// program present and accepted when the job starts, removed during the data phase (large job): ENGINE_MISSING
+// removed during the data phase
 if ($asRoot) {
 	mkdir($renderScratch . '/bin', 0755, true);
-	// another name than the program of the test above: [engine.missing] is written once per path and reason
+	// another name: [engine.missing] is logged once per path and reason
 	$present = $renderScratch . '/bin/wkhtmltopdf-large';
 	file_put_contents($present, "#!/bin/sh\nexit 0\n");
 	chmod($present, 0755);
@@ -906,8 +889,7 @@ if ($asRoot) {
 }
 exec('rm -rf ' . escapeshellarg($renderScratch));
 
-// real list of external_applications.conf of Providence (wkhtmltopdf_app = [/usr/bin/wkhtmltopdf, /usr/local/bin/wkhtmltopdf])
-// with the real paths: only in a disposable container (LABELSTUDIO_SYSTEM_TESTS=1, root, neither program installed)
+// real shipped list and paths: disposable container only (LABELSTUDIO_SYSTEM_TESTS=1, root)
 if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/bin/wkhtmltopdf') && !file_exists('/usr/local/bin/wkhtmltopdf')
 	&& is_dir('/usr/local/bin') && fileowner('/usr/local/bin') === 0 && (fileperms('/usr/local/bin') & 0022) === 0) {
 	$patched = "#!/bin/sh\necho 'wkhtmltopdf 0.12.6.1 (with patched qt)'\n";
@@ -919,7 +901,7 @@ if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/
 	$EXT_APP = ['/usr/bin/wkhtmltopdf', '/usr/local/bin/wkhtmltopdf'];
 	Plugin::$confOverride = [];
 	if (defined('__CA_CONF_DIR__')) {
-		// external_applications.conf whose rights allow a list changed by the administrator to be read
+		// rights that allow it to be read
 		@mkdir(__CA_CONF_DIR__, 0755, true);
 		file_put_contents(__CA_CONF_DIR__ . '/external_applications.conf', "wkhtmltopdf_app = [/usr/bin/wkhtmltopdf, /usr/local/bin/wkhtmltopdf]\n");
 		chmod(__CA_CONF_DIR__ . '/external_applications.conf', 0644);
@@ -951,7 +933,7 @@ if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/
 	echo "(real paths of the Providence list not tested: set LABELSTUDIO_SYSTEM_TESTS=1 in a disposable container)\n";
 }
 
-// P3: SIGKILL of housekeeping only to a wkhtmltopdf process of the same user
+// SIGKILL only to a wkhtmltopdf process of the same user
 $proc = sys_get_temp_dir() . '/labelstudio-proc-' . bin2hex(random_bytes(4));
 $me = function_exists('posix_geteuid') ? posix_geteuid() : -1;
 foreach ([101 => ["wkhtmltopdf\0--dpi\0", "Name:\twkhtmltopdf\nUid:\t$me\t$me\t$me\t$me\n"], 102 => ["wkhtmltopdf\0", "Uid:\t65534\t65534\t65534\t65534\n"],

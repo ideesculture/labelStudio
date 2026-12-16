@@ -1,4 +1,4 @@
-// Elements selected in the editor (ids in state.ui.selected).
+// ids in state.ui.selected
 import { computed } from 'vue'
 import { state } from './state.js'
 
@@ -6,7 +6,7 @@ export const selectedEls = computed(() =>
   state.template.elements.filter((e) => state.ui.selected.includes(e.id)),
 )
 
-/** The selected element when exactly one is selected, null otherwise. */
+/** null unless exactly one element is selected. */
 export const selectedEl = computed(() => (selectedEls.value.length === 1 ? selectedEls.value[0] : null))
 
 export function select(ids) {

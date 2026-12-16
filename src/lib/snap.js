@@ -1,10 +1,6 @@
-// Snapping helpers of the label editor: smart guides (edges and centres of the label and of the other
-// elements) and grid. All positions in mm.
+// Smart guides and grid; all positions in mm
 
-/**
- * Closest snap between reference positions and target positions, within a threshold (all in mm).
- * Returns { d, t }: the offset to apply and the target reached, or null when nothing is close enough.
- */
+/** Returns { d, t }: offset to apply and target reached, or null beyond the threshold thr. */
 export function bestSnap(refs, targets, thr) {
   let best = null
   for (const r of refs) {
@@ -16,14 +12,9 @@ export function bestSnap(refs, targets, thr) {
   return best
 }
 
-/** Position on the grid closest to v. */
 export const gridSnap = (v, step) => Math.round(v / step) * step
 
-/**
- * Positions the elements snap to: edges and centre of the label, safety margin, edges and centre of every
- * visible element whose id is not in exclude (the elements being moved or resized).
- * Returns { xs, ys }.
- */
+/** Edges and centres of the label and of the visible elements not in exclude, and the safety margin. */
 export function snapTargets(label, elements, exclude) {
   const W = label.width
   const H = label.height
@@ -40,15 +31,13 @@ export function snapTargets(label, elements, exclude) {
 }
 
 /**
- * Snapping options. threshold: distance (mm) under which a guide attracts; guides: smart guides on;
- * grid: grid step (mm) when snapping to the grid, 0 otherwise.
+ * threshold: attraction distance of a guide (mm); guides: smart guides on; grid: step (mm), 0 when off.
  * @typedef {{ threshold: number, guides: boolean, grid: number }} SnapOptions
  */
 
 /**
- * Snapping of a box moved by (dx, dy) from its start position: on each axis, its edges or its centre on the
- * closest smart guide, otherwise its top-left corner on the grid.
- * Returns the offset to apply and the guides to show: { dx, dy, guides: [{ axis, pos }] }.
+ * On each axis: edges or centre on the closest guide, otherwise the top-left corner on the grid.
+ * Returns { dx, dy, guides: [{ axis, pos }] }.
  * @param {{ x: number, y: number, w: number, h: number }} box
  * @param {number} dx
  * @param {number} dy
@@ -67,9 +56,7 @@ export function snapMove(box, dx, dy, targets, o) {
 }
 
 /**
- * Snapping of one edge (resizing) at position v: on the closest smart guide among targets (positions on the
- * same axis), otherwise on the grid. Returns { v, guide }: the snapped position, and the position of the guide
- * to show (null when the edge did not snap to a guide).
+ * Edge on the closest guide, otherwise on the grid. Returns { v, guide }: guide is null when no guide attracted it.
  * @param {number} v
  * @param {number[]} targets
  * @param {SnapOptions} o

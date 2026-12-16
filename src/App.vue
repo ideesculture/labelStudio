@@ -11,7 +11,6 @@ import { t } from './lib/i18n'
 import Icon from './components/Icon.vue'
 import { screen, loadScreen } from './screens'
 
-// Screens loaded on demand (screens.js)
 const TabletScreen = screen(() => import('./components/TabletScreen.vue'))
 const EditorScreen = screen(() => import('./components/EditorScreen.vue'))
 const PrintScreen = screen(() => import('./components/PrintScreen.vue'))
@@ -21,8 +20,7 @@ const ConfigScreen = screen(() => import('./components/ConfigScreen.vue'))
 const ready = computed(() => !apiMode || selection.ready)
 const usable = computed(() => ['ok', 'newer'].includes(status.schema) && status.engine === 'ok')
 
-// Start-up: selection of the host page, then template library. Runs at mount when the plugin is usable,
-// otherwise as soon as it becomes usable (installation or migration done in #/installation).
+// Runs once the plugin is usable: at mount, or after the installation done in #/installation
 const started = ref(false)
 const libraryError = ref(null)
 async function start() {
@@ -38,13 +36,13 @@ async function start() {
     await initLibrary(apiMode ? selection.table : null)
   } catch (e) {
     console.error(e)
-    // always an object, so that a rejection without a value still shows the error state
+    // a rejection without a value still shows the error state
     const message = e instanceof Error ? e.message : e ? String(e) : ''
     libraryError.value = { message: message || t('unknown error') }
   }
 }
 
-// Screen shown, or null while one of the start-up states (preparing, errors) is shown instead
+// null while a start-up state (preparing, error) is shown instead
 const view = computed(() => {
   if (route.name === 'install') return InstallScreen
   if (route.name === 'config') return ConfigScreen
@@ -53,8 +51,7 @@ const view = computed(() => {
   return route.name === 'print' ? PrintScreen : EditorScreen
 })
 
-// Waits until the screen chosen at start-up is shown: its file loaded (or its loading failed, the error screen
-// is then shown), and Vue has rendered it
+// Waits until the start-up screen, or its error screen, is rendered
 async function viewShown() {
   await nextTick()
   try {
@@ -62,22 +59,19 @@ async function viewShown() {
   } catch {
     // shown by ScreenFallback, reported by the error safety net
   }
-  // the rendering of the loaded screen (or of its error screen) is done in the microtasks that follow
+  // the loaded screen renders in the microtasks that follow
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 onMounted(async () => {
-  // Not usable: the router shows the installation (or configuration) screen, which needs no selection;
-  // selection.ready stays false so that nothing is read from the plugin tables before the installation
+  // Not usable: nothing may be read from the plugin tables before the installation
   if (!apiMode || usable.value) await start()
-  // The host page removes its own "Close" button on "ready": only once a screen is really there
+  // The host page removes its own "Close" button on "ready"
   await viewShown()
   postToParent('ready', { route: route.name })
 })
 watch(usable, (now, before) => { if (apiMode && now && !before && !started.value) start() })
-// Title of the parent document (optional, § g.5)
-// Toast announced by screen readers: errors at once (assertive), other messages when idle (polite). Both live
-// regions stay in the page, so that the message inserted into them is announced
+// Both live regions stay in the page: a region inserted together with its message is not announced
 const LIVE = ['polite', 'assertive']
 const liveOf = (toast) => (toast.kind === 'error' ? 'assertive' : 'polite')
 const TITLES = { print: t('Print labels'), editor: t('Label editor'), config: t('labelStudio configuration'), install: t('labelStudio installation') }

@@ -1,40 +1,16 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
 /**
- * Direct exposure of the files of the plugin and of its temporary directory
- * (security plan 1.5). The .htaccess files only protect them under Apache
- * with AllowOverride; under nginx, or with AllowOverride None, the web server
- * may serve them as they are. The check asks the web server itself, as a
- * visitor without a session would, for a file of the plugin (fonts/fonts.json)
- * and for a witness file written in the temporary directory, then reads the
- * status: 401, 403, 404 or 410 is "protected", a 2xx answer is "exposed",
- * anything else (redirection, server error, no answer, check impossible) is
- * "unverified", never a false assurance.
- *
- * No request forgery is possible: the address is built by the server only.
- * The connection goes to the address on which the web server took the
- * current request (SERVER_ADDR, set by the server, not by the client), on the
- * standard port of the scheme; the Host header (setup.php, or the Host of the
- * request once checked) only chooses the virtual host on that same server.
- * Redirections are not followed, the delay is short, no cookie is sent. A
- * page of Providence asked on the same host must answer (positive witness),
- * otherwise a refusal proves nothing and the result is "unverified". The
- * check asks the web server directly: a proxy in front of it is not seen, the
- * check from outside is the curl command shown on the installation screen.
+ * Asks the web server, without a session, whether it serves plugin and temporary files directly.
+ * .htaccess has no effect under nginx or with AllowOverride None. Anything unclear is "unverified".
+ * No SSRF: the request goes to SERVER_ADDR only, the Host header just selects the virtual host.
  */
 final class Exposure
 {
@@ -43,21 +19,16 @@ final class Exposure
 	public const CACHE_TTL = 3600;
 	public const TIMEOUT = 3.0;
 
-	/** File of the plugin asked for (shipped, harmless, of an extension that the .htaccess of Providence lets through). */
+	/** Harmless file, with an extension that the .htaccess of Providence lets through. */
 	public const PLUGIN_WITNESS = 'fonts/fonts.json';
 
 	/**
-	 * HTTP client: fn(string $url, string $hostHeader, float $timeout): ?int
-	 * (status, or null without an answer). Tests only; null: stream wrapper of PHP.
+	 * Tests only: fn(url, host header, timeout) returning the status, or null without an answer.
 	 * @var (callable(string, string, float): ?int)|null
 	 */
 	public static $client = null;
 
-	/**
-	 * Last known result (cache), or, when $allowCheck is true and there is
-	 * none, a new check. Without either: unverified.
-	 * @return array<string, mixed>
-	 */
+	/** @return array<string, mixed> */
 	public static function state(bool $allowCheck = false): array
 	{
 		$cached = self::cacheFetch();
@@ -67,7 +38,7 @@ final class Exposure
 		return $allowCheck ? self::check() : self::result('unverified', [], I18n::t('exposure.reason.not_checked'));
 	}
 
-	/** Forced check (EngineCheck, installation screen without a result). @return array<string, mixed> */
+	/** @return array<string, mixed> */
 	public static function check(): array
 	{
 		$tmp = Plugin::tempDir();
@@ -76,14 +47,14 @@ final class Exposure
 		if (is_string($base['error'] ?? null)) {
 			return self::remember(self::result('unverified', [], $base['error'], $paths));
 		}
-		// positive witness: a page of Providence on the same virtual host must answer, or a refusal proves nothing
+		// control request: if Providence itself does not answer, a refusal proves nothing
 		$positive = self::probe('positive', Plugin::urlRoot() . '/index.php', $base);
 		$positive['state'] = ($positive['status'] !== null && $positive['status'] >= 200 && $positive['status'] < 400) ? 'reachable' : 'unverified';
 		$items = [$positive];
 		$items[] = self::probe('plugin', $paths['plugin'], $base);
 		$witness = $tmp . '/exposure-' . bin2hex(random_bytes(8)) . '.pdf';
 		if ($paths['temp'] === null) {
-			// outside the directory of Providence, even before links are resolved: no address of the site leads to it
+			// outside the web root, unresolved path included
 			$items[] = ['target' => 'temp', 'path' => null, 'status' => null, 'state' => 'protected', 'note' => 'outside the web root'];
 		} elseif (@file_put_contents($witness, "%PDF-1.4\n% labelstudio exposure witness\n") === false) {
 			$items[] = ['target' => 'temp', 'path' => null, 'status' => null, 'state' => 'unverified', 'note' => 'witness file not written'];
@@ -99,7 +70,6 @@ final class Exposure
 			$state = 'exposed';
 			$reason = I18n::t('exposure.reason.exposed');
 		} elseif ($positive['state'] !== 'reachable') {
-			// the server did not answer the page of Providence: its refusals say nothing
 			$state = 'unverified';
 			$reason = I18n::t('exposure.reason.no_positive');
 		} elseif (in_array('unverified', $states, true)) {
@@ -116,7 +86,6 @@ final class Exposure
 		return self::remember($result);
 	}
 
-	/** protected, exposed or unverified, from an HTTP status (null: no answer). */
 	public static function classify(?int $status): string
 	{
 		if ($status === null) {
@@ -129,12 +98,7 @@ final class Exposure
 	}
 
 	/**
-	 * Address of the web server for the check: scheme (HTTPS set by the
-	 * server), own address (SERVER_ADDR) and the standard port of the scheme,
-	 * 80 or 443. SERVER_PORT may come from the Host header of the request
-	 * (Apache, UseCanonicalName Off): it is never used as a port; when it
-	 * names another port, the check is not made. Host header: setup.php, or
-	 * the checked Host of the request (it only chooses the virtual host).
+	 * SERVER_PORT may come from the Host header (UseCanonicalName Off), so it is never used as a port.
 	 * @return array{url?: string, host?: string, error?: string}
 	 */
 	public static function baseUrl(): array
@@ -158,11 +122,8 @@ final class Exposure
 	}
 
 	/**
-	 * Address path (URL root of Providence included) of a file under the
-	 * Providence directory, or null when it is outside. The path as given is
-	 * compared first, before links are resolved: a temporary directory that is
-	 * a link out of the web root is still reached through its address (Apache
-	 * FollowSymLinks, nginx). The resolved paths are compared next.
+	 * URL path of a file under the Providence directory, or null.
+	 * The unresolved path is tried first: a link leading out of the web root is still served through its URL.
 	 */
 	public static function urlPathOf(string $file): ?string
 	{
@@ -203,10 +164,8 @@ final class Exposure
 	}
 
 	/**
-	 * Status of a GET without following redirections, within $timeout
-	 * seconds, or null (no answer, URL wrapper disabled by allow_url_fopen).
-	 * Certificates are not checked: the connection goes to the server itself,
-	 * nothing secret is sent, only the status is read.
+	 * HTTP status without following redirections, or null.
+	 * Certificates are not checked: the server calls itself and sends nothing secret.
 	 */
 	public static function httpStatus(string $url, string $host, float $timeout): ?int
 	{
@@ -237,7 +196,7 @@ final class Exposure
 
 	/**
 	 * @param list<array<string, mixed>> $items
-	 * @param array<string, ?string> $paths addresses to check by hand from outside (curl)
+	 * @param array<string, ?string> $paths
 	 * @return array<string, mixed>
 	 */
 	private static function result(string $state, array $items, ?string $reason, array $paths = []): array

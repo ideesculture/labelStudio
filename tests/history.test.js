@@ -1,5 +1,4 @@
-// Undo history of the editor (editor/history.js): steps, grouping of close changes, pause during a drag,
-// limit, draft written at every step.
+// Undo history: steps, grouping of close changes, pause during a drag, limit, draft written at every step
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
 

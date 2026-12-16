@@ -25,15 +25,13 @@ const tpl = computed(() => state.template)
 const scopeInfo = computed(() => (tpl.value.scope ? SCOPES[tpl.value.scope] : null))
 const writable = computed(() => canSaveInPlace.value)
 
-// Menu closed; the focus goes back to its button when it was in the menu (an item chosen, Escape), so that a
-// dialog opened by the item gives the focus back to the button when it closes
+// The focus goes back to the button if it was in the menu: a dialog opened by the item returns it there on closing
 function close() {
   const inMenu = !!menu.value && menu.value.contains(document.activeElement)
   open.value = false
   if (inMenu) button.value?.focus()
 }
 
-/* ---------- Keyboard of the menu (WAI-ARIA menu button pattern) ---------- */
 const menuItems = () => (menu.value ? [...menu.value.querySelectorAll('[role="menuitem"]:not(:disabled)')] : [])
 async function openMenu(at = 'first') {
   open.value = true
@@ -52,12 +50,11 @@ function onButtonKey(e) {
   e.stopPropagation()
   openMenu(e.key === 'ArrowUp' ? 'last' : 'first')
 }
-// In the menu: arrows (wrapping), Home and End move between the items; Escape closes. These keys do not reach
-// the shortcuts of the editor (arrows move the selected elements, Escape clears the selection)
+// WAI-ARIA menu keys; they must not reach the shortcuts of the editor
 function onMenuKey(e) {
   const items = menuItems()
   const i = items.indexOf(document.activeElement)
-  // focus on no item (menu container): down goes to the first one, up to the last one
+  // focus on no item: down goes to the first one, up to the last one
   const to = { ArrowDown: i + 1, ArrowUp: i === -1 ? items.length - 1 : i - 1, Home: 0, End: items.length - 1 }[e.key]
   if (to !== undefined && items.length) {
     e.preventDefault()
@@ -74,7 +71,7 @@ function confirmDiscard() {
   return !dirty.value || confirm(t('The current template has unsaved changes. Continue anyway?'))
 }
 
-// The library template was changed by someone else since it was opened (server answer CONFLICT)
+// Changed by someone else since it was opened
 const isConflict = (err) => err?.code === 'CONFLICT'
 
 async function save() {
@@ -83,7 +80,7 @@ async function save() {
     if (!(await saveCurrent())) dialog.value = 'save'
   } catch (err) {
     if (isConflict(err)) {
-      // your version is kept: offered under another name
+      // the user's version is kept: offered under another name
       toast(t('This template was changed by someone else since you opened it. Save your version under another name.'), 'error')
       dialog.value = 'saveas'
       return
@@ -105,7 +102,7 @@ async function doRename() {
   const n = renameText.value.trim()
   if (!n) return
   try {
-    // Renames the stored template without saving the content being edited
+    // The content being edited is not saved
     await renameCurrent(n)
     dialog.value = null
   } catch (err) {
@@ -127,7 +124,7 @@ async function remove() {
   if (!tpl.value.id || !canWrite(tpl.value.scope)) return
   if (!confirm(t('Permanently delete the template “{name}”?', { name: tpl.value.name }))) return
   try {
-    // the open template is detached from the library by the store
+    // the store detaches the open template
     await removeInLibrary(tpl.value.id)
   } catch (err) {
     reportError(err, t('The template could not be deleted.'), 'TemplateMenu.remove')

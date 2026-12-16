@@ -1,5 +1,4 @@
 <script setup>
-// Stroke of a line or a rectangle; background and corners of a rectangle.
 import { useId } from 'vue'
 import { selectedEl as el } from '../../../store'
 import NumField from '../../NumField.vue'

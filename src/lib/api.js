@@ -1,30 +1,19 @@
-// Client of the plugin API (CONTRAT.md § e, openapi.yaml). Active only when the plugin host page provides its
-// start-up data (lib/hostBoot.js); without it, the application runs as a demo (simulated data).
+// Client of the plugin API; without the start-up data of the host page (lib/hostBoot.js), the application is a demo
 import { reactive } from 'vue'
 import { postToParent } from './host'
 import { loadHostBoot } from './hostBoot'
 import { t } from './i18n'
 
-/* ---------- CSRF token ---------- */
-
-// Token sent with every POST. Recent Providence versions accept a token only once (caValidateCSRFToken records the
-// tokens used); older ones accept it again. The token is replaced by any answer that gives a new one (header
-// X-CSRF-Token, meta.csrfToken, data.csrfToken of Status). A POST refused with CSRF_INVALID was stopped before the
-// action ran: it is sent again once, with a token read from GET Status. Once a reused token has been refused
-// (singleUse), a token already sent is renewed before the next POST rather than refused first.
+// Recent Providence versions accept a token once (singleUse, set after a first refusal), older ones several times.
+// A POST refused with CSRF_INVALID did not run: it is sent again once, with a token read from Status
 const csrf = { token: '', uses: 0, singleUse: false }
 
 const { boot: hostBoot, error: hostBootError } = loadHostBoot()
 
-/** Why the start-up data of the host page was refused (the application does not start), or null. */
+/** Why the start-up data was refused (the application does not start), or null. */
 export const bootError = hostBootError
 
-/**
- * Start-up state of the plugin: copy of the start-up data of the host page (null without it), refreshed by the
- * answers of Status (applyStatus, installation screen). Single source of the schema and engine states, the
- * rights, the user and the settings; the object of the host page itself is never changed. The CSRF token is
- * not kept here: it lives in the state of this module only (csrf, above).
- */
+/** Start-up data of the host page (null without it), refreshed by Status. The CSRF token stays in csrf only. */
 export const boot = hostBoot ? reactive(withoutToken(hostBoot)) : null
 export const apiMode = !!(boot && boot.apiBase)
 
@@ -34,7 +23,7 @@ function withoutToken(data) {
   return rest
 }
 
-/** Applies an answer of Status, or a part of it ({ engine }), to the start-up state. */
+/** data: an answer of Status, or a part of it ({ engine }). */
 export function applyStatus(data) {
   if (boot && data) Object.assign(boot, withoutToken(data))
 }
@@ -48,33 +37,23 @@ export class ApiError extends Error {
   }
 }
 
-/* ---------- Delays ---------- */
-
-/**
- * Longest wait for an answer, per call (ms): the request is then abandoned (ApiError NETWORK, details.timeout).
- * Longer for the actions that can take a while on the server; a call may give its own (options.timeoutMs).
- */
+/** In ms; then ApiError NETWORK with details.timeout. A call may give its own (options.timeoutMs). */
 export const TIMEOUTS = {
   default: 60 * 1000,
   Records: 3 * 60 * 1000,
   EngineCheck: 3 * 60 * 1000,
   Migrate: 5 * 60 * 1000,
-  // a template may weigh up to 5 MB (images): sent, validated and stored
+  // up to 5 MB (images)
   TemplateSave: 3 * 60 * 1000,
   TemplateDuplicate: 2 * 60 * 1000,
-  // creation of a print job (synchronous mode: rendered in the request) and follow-up of a job (without FastCGI on
-  // the server, it renders the job of its owner left in the queue): see jobTimeout(); these values apply when the
-  // start-up data do not give pdfTimeoutSeconds
+  // both may render the job within the request; used when pdfTimeoutSeconds is unknown, see jobTimeout()
   Jobs: 7 * 60 * 1000,
   Job: 7 * 60 * 1000,
 }
 
-// POST requests that change nothing on the server: a delay passed on them says nothing more than "no answer"
+// Nothing changes on the server: no doubt about what was done after a timeout
 const READ_ONLY_POSTS = new Set(['Records', 'FieldPreview', 'Log'])
-/**
- * Wait for Jobs and Job: the longest rendering of the server (settings.pdfTimeoutSeconds) plus 60 s for the reading
- * of the records and 60 s of margin, never less than the default delay; TIMEOUTS.Jobs when the value is unknown.
- */
+/** Longest rendering of the server (pdfTimeoutSeconds), plus 60 s to read the records and 60 s of margin. */
 export function jobTimeout() {
   const seconds = Number(boot?.settings?.pdfTimeoutSeconds)
   if (!Number.isInteger(seconds) || seconds <= 0) return TIMEOUTS.Jobs
@@ -82,8 +61,6 @@ export function jobTimeout() {
 }
 const timeoutFor = (action, given) =>
   given > 0 ? given : action === 'Jobs' || action === 'Job' ? jobTimeout() : TIMEOUTS[action] || TIMEOUTS.default
-
-/* ---------- Session ---------- */
 
 let sessionExpired = false
 function expired() {
@@ -99,9 +76,8 @@ const contentType = (res) => (res.headers && typeof res.headers.get === 'functio
 const deniedWithoutJson = (res) => (res.status === 401 || res.status === 403) && !contentType(res).includes('application/json')
 
 /**
- * Too many requests (HTTP 429, code RATE_LIMITED): the server limits the calls per user and per minute. The wait comes
- * from details.retryAfter or from the Retry-After header (seconds); the message of the server is kept when there is
- * one, otherwise (an answer of a proxy in front of the server, without JSON) a message of the interface.
+ * HTTP 429: the wait comes from details.retryAfter or the Retry-After header (s). A proxy may answer without JSON:
+ * the message is then that of the interface.
  */
 function rateLimited(res, details, serverMessage) {
   const header = res.headers && typeof res.headers.get === 'function' ? res.headers.get('Retry-After') : null
@@ -116,13 +92,9 @@ function badResponse(status) {
   return new ApiError('BAD_RESPONSE', t('The server sent an unexpected answer (HTTP {status}). Try again in a moment.', { status: status || 0 }), status || 0)
 }
 
-// Longest wait for the answer of the session probe
 const PROBE_TIMEOUT_MS = 15 * 1000
 
-/**
- * Probe of the session: one GET Status, never followed by another. True when its answer is a redirection (to the
- * login page) or a 401/403 without JSON; false for an answer of the API, any other answer or no answer.
- */
+/** One GET Status, never followed by another. True for a redirection (login page) or a 401/403 without JSON. */
 async function sessionGone(signal) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS)
@@ -143,11 +115,8 @@ async function sessionGone(signal) {
 }
 
 /**
- * Answer that is not a JSON envelope of the API. The API never redirects: a redirection (to the Providence login
- * page, or to a single sign-on) means the session is no longer valid. A 401/403 without JSON may also come from a
- * filter in front of the server (application firewall): the session is only taken as expired when a probe of
- * Status confirms it. Any other answer (500 or 502 page of a proxy…) is an ordinary failure: the host page is not
- * told.
+ * The API never redirects: a redirection (login page, single sign-on) means an expired session. A 401/403 without JSON
+ * may come from a firewall in front of the server: a probe of Status must confirm the expiry.
  */
 async function notJson(res, signal) {
   if (isRedirect(res)) return expired()
@@ -156,15 +125,13 @@ async function notJson(res, signal) {
   return badResponse(res.status)
 }
 
-/* ---------- CSRF token (state: csrf, at the top) and POST queue ---------- */
-
 function takeToken(token) {
   if (typeof token !== 'string' || !token) return false
   if (token !== csrf.token) Object.assign(csrf, { token, uses: 0 })
   return true
 }
 
-// New token given by an answer, if any
+// null if none
 function tokenOf(res, json, action) {
   const header = res.headers && typeof res.headers.get === 'function' ? res.headers.get('X-CSRF-Token') : null
   return header || json?.meta?.csrfToken || (action === 'Status' ? json?.data?.csrfToken : null) || null
@@ -177,13 +144,8 @@ async function renewToken(signal) {
   }
 }
 
-// POST requests, one at a time: a token is never sent by two requests at once. With no POST in progress, a
-// request leaves at once (synchronously); otherwise it waits, and the waiting requests leave by priority, then in
-// order of arrival:
-// - cancel: cancellation of a print job, which must not wait behind a long reading;
-// - user (default): actions of the user (print job, saving, configuration…);
-// - background: readings and logs nobody waits for (thumbnails, preview records, browser log).
-// A request whose signal aborts while it waits leaves the queue at once.
+// POST requests leave one at a time, since a token must never be sent by two at once. Waiting ones leave by priority,
+// then in order of arrival. background: readings and logs nobody waits for
 export const PRIORITIES = { cancel: 0, user: 1, background: 2 }
 const waiting = [] // { rank, order, start, signal, onAbort }
 let postRunning = false
@@ -193,15 +155,14 @@ function abortedError() {
   return new ApiError('ABORTED', t('Request cancelled.'), 0)
 }
 
-// Runs a request at once; the next waiting one starts when it is settled, whatever happens to it (an exception
-// thrown at once included): the queue can never stay blocked
+// The next request starts whatever happens to this one: the queue can never stay blocked
 function runPost(task) {
   postRunning = true
   let run
   try {
     run = Promise.resolve(task())
   } catch (e) {
-    // an exception thrown at once becomes a rejected request: never thrown into the queue
+    // thrown at once: never into the queue
     run = Promise.reject(e)
   }
   run.then(nextPost, nextPost)
@@ -237,7 +198,7 @@ function inPostQueue(signal, priority, task) {
 
 async function sendPost(action, body, signal, timeoutMs) {
   if (csrf.singleUse && csrf.uses > 0) await renewToken(signal)
-  // reused: the token was already sent by an earlier POST that got no new one in return
+  // reused: already sent by an earlier POST that got no new token
   const reused = csrf.uses > 0
   csrf.uses++
   const answer = await exchange('POST', action, url(action), body, signal, timeoutMs, csrf.token)
@@ -254,8 +215,6 @@ async function post(action, body, signal, timeoutMs) {
   return answer
 }
 
-/* ---------- Exchange ---------- */
-
 function url(action, query = null) {
   let out = boot.apiBase.replace(/\/$/, '') + '/' + action
   if (query) {
@@ -268,9 +227,8 @@ function url(action, query = null) {
 }
 
 /**
- * One request and the reading of its answer, within timeoutMs; signal (optional) abandons it. Returns { res, json }
- * for a JSON answer, whose new CSRF token, if any, is taken at once (before the next POST of the queue leaves);
- * throws an ApiError otherwise (NETWORK, ABORTED, SESSION_EXPIRED, BAD_RESPONSE). Never retried.
+ * One request, never retried. Takes the new CSRF token before the next POST leaves. Returns { res, json }, or throws
+ * an ApiError (NETWORK, ABORTED, SESSION_EXPIRED, BAD_RESPONSE).
  */
 async function exchange(method, action, target, body, signal, timeoutMs, token = null) {
   if (signal && signal.aborted) throw abortedError()
@@ -290,7 +248,7 @@ async function exchange(method, action, target, body, signal, timeoutMs, token =
   try {
     let res
     try {
-      // the API never redirects: a redirection is not followed (see notJson)
+      // redirections: see notJson
       res = await fetch(target, { method, headers, credentials: 'same-origin', redirect: 'manual', body: body === null ? undefined : body, signal: ctrl.signal })
     } catch {
       throw failure(timedOut, signal)
@@ -317,7 +275,7 @@ function failure(timedOut, signal) {
   return new ApiError('NETWORK', t('The server is not responding.'), 0)
 }
 
-// A POST that changes something and got no answer in time may have been carried out all the same
+// Without an answer in time, a POST that changes something may have been carried out
 function maybeDone(err, action) {
   if (err?.code !== 'NETWORK' || !err.details?.timeout || READ_ONLY_POSTS.has(action)) return err
   return new ApiError('NETWORK', t('The server did not answer in time: the operation may have been carried out. Check before trying again.'), 0,
@@ -329,7 +287,7 @@ async function call(method, action, { query = null, body = null, signal = null, 
   const limit = timeoutFor(action, timeoutMs)
   let answer
   if (method === 'POST') {
-    // serialized before the queue: a body that cannot be sent fails at once, without holding any other request
+    // before the queue: a body that cannot be serialized holds no other request
     let text
     try {
       text = JSON.stringify(body)
@@ -351,22 +309,18 @@ async function call(method, action, { query = null, body = null, signal = null, 
     if (e.code === 'RATE_LIMITED' || res.status === 429) throw rateLimited(res, e.details || null, e.message || '')
     throw new ApiError(e.code || 'INTERNAL', e.message || t('Server error.'), res.status, e.details || null)
   }
-  // an answer of the API: the session is valid (again, after a new login)
+  // the session is valid (again, after a new login)
   sessionExpired = false
   return { data: json.data, meta: json.meta || null, status: res.status }
 }
 
-/**
- * Calls of the API. options: signal (AbortSignal: the call is abandoned, ApiError ABORTED), timeoutMs (longest
- * wait, see TIMEOUTS), priority of a POST (see PRIORITIES). POST requests are sent one at a time, with the current
- * CSRF token.
- */
+/** options: signal (AbortSignal), timeoutMs (see TIMEOUTS), priority of a POST (see PRIORITIES) */
 export const api = {
   get: (action, query = null, options = {}) => call('GET', action, { ...options, query }),
   post: (action, body = null, options = {}) => call('POST', action, { ...options, body: body || {} }),
 }
 
-/** Logs a browser error (without blocking). */
+/** Does not block. */
 export function logClientError(message, data = {}) {
   if (!apiMode) return
   api.post('Log', { event: 'client.error', data: { ...data, message: String(message).slice(0, 500) } }, { priority: 'background' }).catch(() => {})

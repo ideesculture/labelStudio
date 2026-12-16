@@ -1,7 +1,5 @@
-// Launcher of labelStudio in the Providence pages (CONTRAT.md § g.3, g.5): opens the application in a full-screen
-// iframe or in a tab, and speaks the postMessage v1 protocol on the Providence page side. Inserted once per page by
-// lib/Launcher.php, after its settings (JSON element #labelstudio-launcher-conf); served by LsAssetsController, so
-// that the Providence pages carry no inline script of the plugin. ES5, without jQuery.
+// Launcher in the Providence pages: opens the application in an iframe or a tab, postMessage v1 protocol.
+// External file: no inline script. ES5, no jQuery.
 (function () {
   if (window.LabelStudioLauncher) { return; }
   var NS = 'labelstudio', V = 1, FRAME = 'labelstudio-frame';
@@ -14,16 +12,14 @@
   }
   function here() { return location.pathname + location.search; }
   function safePath(u) { return typeof u === 'string' && u.charAt(0) === '/' && u.charAt(1) !== '/' && u.charAt(1) !== '\\'; }
-  // Address of this site: a local path (safePath, no control character or backslash) that resolves, over http(s),
-  // to the origin of the page. The CSRF token is only ever sent to such an address.
+  // Address of this site: local path whose resolved origin is the page origin. The CSRF token never goes elsewhere.
   function sameOrigin(u) {
     if (!safePath(u) || /[\x00-\x1F\x7F\\]/.test(u)) { return false; }
     var a;
     try { a = new URL(u, location.href); } catch (e) { return false; }
     return (a.protocol === 'http:' || a.protocol === 'https:') && a.origin === location.origin;
   }
-  // Settings of the page: a single JSON data element, looked for through the methods of Document.prototype (a
-  // named element cannot replace them); null when missing, repeated, of another kind or not a JSON object
+  // Settings from the only matching JSON element, else null. Document.prototype methods: a named element cannot shadow them.
   function readConf(id) {
     var found = Document.prototype.querySelectorAll.call(document, '[id="' + id + '"]');
     if (found.length !== 1) { return null; }
@@ -34,7 +30,7 @@
     return Object.prototype.toString.call(data) === '[object Object]' ? data : null;
   }
 
-  // settings missing or with an address of another site: the launcher does nothing
+  // Without valid settings the launcher does nothing.
   var C = readConf('labelstudio-launcher-conf');
   if (!C || !sameOrigin(C.hostUrl) || !sameOrigin(C.openUrl) || !sameOrigin(C.statusUrl)) { return; }
 
@@ -78,7 +74,7 @@
     btn.type = 'button';
     btn.className = 'labelstudio-close';
     btn.textContent = (C.texts && C.texts.close) || 'Close';
-    btn.onclick = function () { closeOverlay(false); }; // fallback, removed on "ready"
+    btn.onclick = function () { closeOverlay(false); }; // until "ready"
     frame = document.createElement('iframe');
     frame.name = FRAME;
     frame.title = 'labelstudio';
@@ -141,7 +137,7 @@
   }
 
   function checkedIds() {
-    // same selector as Providence ("Add to set"); the page may contain several #caFindResultsForm
+    // Same selector as Providence "Add to set"; the page may contain several #caFindResultsForm.
     var boxes = document.querySelectorAll('#caFindResultsForm input.addItemToSetControl:checked'), ids = [];
     for (var i = 0; i < boxes.length; i++) {
       var v = parseInt(boxes[i].value, 10);
@@ -163,8 +159,7 @@
     }
   }
 
-  // The token of the results block is spent by LsHost/Open (recent Providence versions accept a token only
-  // once): a new one is read from Status for the next submission.
+  // LsHost/Open spends the token (single use in recent Providence versions): get a new one for the next submission.
   function renewToken(link) {
     if (!C.statusUrl) { return; }
     var x = new XMLHttpRequest();
@@ -188,7 +183,7 @@
     var t = ev.target;
     while (t && t !== document && !(t.className && (/\blabelstudio-launch(-ids)?\b/).test(String(t.className)))) { t = t.parentNode; }
     if (!t || t === document) {
-      // Providence "check all": read the checkboxes again once it has run
+      // After the "check all" handler of Providence.
       setTimeout(refreshChecked, 0);
       return;
     }

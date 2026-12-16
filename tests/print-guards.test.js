@@ -1,6 +1,5 @@
-// Guards of the printing and of the start-up in the plugin: browser too old for printing by itself (no fallback
-// that a strict CSP would refuse), printing frame never waited for endlessly, engine not loaded in time, library
-// read again after a change that may have been carried out.
+// Guards of printing and start-up: browser too old, no endless wait for the frame or the engine, library read again
+// after a change that may have been carried out
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -13,7 +12,7 @@ const BOOT = {
   rights: { print: true, editTemplates: true, manageShared: false, configure: false },
   settings: { singlePageEngine: 'browser' }, schema: { state: 'ok' }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
 }
-// A window that has what the plugin needs to print by itself
+// With all that the plugin needs to print by itself
 const modernWindow = () => ({
   CSSStyleSheet: class { replaceSync() {} },
   Document: class { get adoptedStyleSheets() { return [] } },

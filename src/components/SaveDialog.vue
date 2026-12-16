@@ -11,12 +11,12 @@ const emit = defineEmits(['save', 'close'])
 const nm = ref(props.name)
 const uid = useId()
 const scope = ref('user')
-// Several groups: the recipient group is chosen here
+// Several groups: the recipient is chosen here
 const groupId = ref(spaces.myGroups[0]?.id ?? null)
 const DESTS = computed(() => [
   { id: 'user', icon: 'user', label: t('My templates'), hint: t('Visible only to you') },
   ...(canWrite('global') ? [
-    // when the user has no group, only "the whole database" is offered
+    // no group: only "the whole database" is offered
     ...(spaces.hasGroup ? [{ id: 'group', icon: 'pin', label: t('Shared · {scope}', { scope: spaces.wording.group }), hint: spaces.groupDetail }] : []),
     { id: 'global', icon: 'globe', label: t('Shared · {scope}', { scope: spaces.wording.all }), hint: spaces.wording.allHint },
   ] : []),
@@ -65,7 +65,7 @@ function submit() {
 .dests { display: flex; flex-direction: column; gap: 6px; }
 .dest { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer; }
 .dest:hover { border-color: #aeb6c0; }
-/* the radio button itself is invisible: the focus is shown on its card */
+/* the radio button is invisible: the focus is shown on its card */
 .dest:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dest.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .dest input { position: absolute; opacity: 0; }

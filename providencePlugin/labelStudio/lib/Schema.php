@@ -1,23 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Schema state and numbered migrations (CONTRAT.md § b.2, b.4).
- * No persistent cache: the state is computed once per request.
- */
+/** Schema state and numbered migrations. */
 final class Schema
 {
 	public const LOCK_NAME = 'labelstudio_migrate';
@@ -36,7 +26,6 @@ final class Schema
 		return self::$db;
 	}
 
-	/** Forgets the computed state (after a migration). */
 	public static function reset(): void
 	{
 		self::$tables = null;
@@ -44,7 +33,7 @@ final class Schema
 		Settings::reset();
 	}
 
-	/** @return list<string> existing labelstudio_% tables */
+	/** @return list<string> */
 	public static function existingTables(): array
 	{
 		if (self::$tables !== null) {
@@ -74,9 +63,7 @@ final class Schema
 		}
 	}
 
-	/**
-	 * Shipped migrations, sorted. @return list<array{version: int, name: string, file: string, kind: string}>
-	 */
+	/** @return list<array{version: int, name: string, file: string, kind: string}> */
 	public static function migrations(): array
 	{
 		$list = [];
@@ -96,7 +83,7 @@ final class Schema
 		return $list ? (int)end($list)['version'] : 0;
 	}
 
-	/** Tables created by the shipped SQL migrations. @return list<string> */
+	/** @return list<string> */
 	public static function expectedTables(): array
 	{
 		$tables = [];
@@ -116,10 +103,7 @@ final class Schema
 		return $tables;
 	}
 
-	/**
-	 * Schema state (SchemaState of openapi.yaml, plus applied and warnings).
-	 * @return array<string, mixed>
-	 */
+	/** @return array<string, mixed> */
 	public static function state(): array
 	{
 		if (self::$state !== null) {
@@ -180,17 +164,14 @@ final class Schema
 		];
 	}
 
-	/** SchemaState for the API (without useless empty keys). @return array<string, mixed> */
+	/** @return array<string, mixed> */
 	public static function publicState(): array
 	{
 		return self::state();
 	}
 
 	/**
-	 * Applies the migrations up to $target. Also recreates the missing
-	 * tables (error state) by replaying the SQL migrations already applied
-	 * (CREATE TABLE IF NOT EXISTS).
-	 *
+	 * In the error state, also replays the SQL migrations already applied (CREATE TABLE IF NOT EXISTS).
 	 * @return array{applied: list<array<string, mixed>>, schema: array<string, mixed>}
 	 * @throws MigrationException|LockException
 	 */
@@ -208,7 +189,7 @@ final class Schema
 			self::reset();
 			$before = self::state();
 			$from = (int)$before['version'];
-			// repair: missing tables of a version already applied
+			// recreate the missing tables
 			if ($before['state'] === 'error') {
 				foreach (self::migrations() as $m) {
 					if ($m['version'] <= $from && $m['kind'] === 'sql') {
@@ -270,11 +251,7 @@ final class Schema
 		return self::hasTable($table);
 	}
 
-	/**
-	 * Splits an SQL migration according to the rules of 001_initial.sql:
-	 * comment lines removed, one statement per block ended by a semicolon
-	 * at the end of a line. @return list<string>
-	 */
+	/** Comments on their own line; statements end with a semicolon at the end of a line. @return list<string> */
 	public static function splitSql(string $sql): array
 	{
 		$lines = [];
@@ -328,12 +305,10 @@ final class Schema
 	}
 }
 
-/** Failure of a migration. */
 final class MigrationException extends \RuntimeException
 {
 }
 
-/** Migration lock already taken. */
 final class LockException extends \RuntimeException
 {
 }

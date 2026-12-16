@@ -1,5 +1,4 @@
 <script setup>
-// Typography of a text, or of the value under a barcode: font, size, weight, spacing, alignment, colour, overflow.
 import { computed, useId } from 'vue'
 import { selectedEl as el } from '../../../store'
 import { FONTS, WEIGHTS } from '../../../data/fonts'

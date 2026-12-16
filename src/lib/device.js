@@ -1,8 +1,5 @@
-// Tablet detection, aligned with the Comodo tablet theme:
-// - ?appareil=tablette | ordinateur forces the mode (demo, development; not in the plugin build: the host page never
-//   sets it);
-// - cookie comodo_appareil=tablette | ordinateur, written by the Comodo theme of the Providence instance (contract);
-// - user agent of the Samsung Galaxy Tab Active5 (SM-X30x), or its client hint model.
+// Tablet detection, by the first that answers: ?appareil=tablette | ordinateur (not in the plugin build), the cookie
+// comodo_appareil of the Comodo theme of Providence, the user agent of the Galaxy Tab Active5 (SM-X30x)
 import { reactive } from 'vue'
 
 const TABLET_MODEL = /SM-X30\d/i
@@ -25,13 +22,12 @@ function detect() {
   return { tablet: false, source: null }
 }
 
-/** Device in use; computer until initDevice has run. */
+/** Computer until initDevice has run. */
 export const device = reactive({ tablet: false, source: null })
 
-/** Detects the device (startup.js, before the router, which sends tablets to the print screen). */
 export function initDevice() {
   Object.assign(device, detect())
-  // Client hint (Sec-CH-UA-Model) when the user agent string is reduced
+  // when the user agent string is reduced
   if (!device.source && navigator.userAgentData?.getHighEntropyValues) {
     navigator.userAgentData.getHighEntropyValues(['model'])
       .then((v) => { if (TABLET_MODEL.test(v.model || '')) Object.assign(device, { tablet: true, source: 'client hint' }) })

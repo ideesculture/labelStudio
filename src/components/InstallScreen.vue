@@ -1,6 +1,5 @@
 <script setup>
-// Screen #/installation (CONTRAT.md § b.3 and i.2): schema state and migrations, PDF engine.
-// In the demo (without the plugin), the data shown is simulated.
+// Screen #/installation; the data is simulated in the demo
 import { ref, computed } from 'vue'
 import { api, apiMode, boot, applyStatus } from '../lib/api'
 import { go } from '../router'
@@ -10,7 +9,6 @@ import { t, intlLocale } from '../lib/i18n'
 import Icon from './Icon.vue'
 import TextSlots from './TextSlots.vue'
 
-// Start-up state of the plugin (refreshed here by Status), or the simulated state of the demo
 const startState = computed(() => (apiMode ? boot : DEMO_STATUS))
 const schema = computed(() => startState.value.schema || {})
 const engine = computed(() => startState.value.engine || {})
@@ -37,7 +35,7 @@ async function recheck() {
   busy.value = 'engine'; error.value = ''; message.value = ''
   try {
     if (apiMode) {
-      // the path of wkhtmltopdf is read from the configuration files of the server only: nothing to send
+      // the wkhtmltopdf path is read from the server configuration only: nothing to send
       const { exposure: checked, ...data } = await api.post('EngineCheck', {}).then((r) => r.data)
       applyStatus(checked ? { engine: data, exposure: checked } : { engine: data })
       await refresh()
@@ -48,11 +46,11 @@ async function recheck() {
 const usable = computed(() => !needsInstall.value && engine.value.state === 'ok')
 const STATE = { ok: t('in service'), missing: t('not found'), misconfigured: t('misconfigured'), unsupported: t('unsupported version'), failing: t('failing its test run') }
 const SOURCE = { conf: t('conf/labelstudio.conf of the plugin'), providence: t('Providence external_applications.conf'), default: t('default path'), path: t('system directory') }
-// Direct access to the files of the plugin and of its temporary directory, checked by the server (EngineCheck)
+// Direct web access to the plugin and temporary files, checked by the server
 const exposure = computed(() => startState.value.exposure || null)
 const EXPOSURE = { protected: t('protected'), exposed: t('exposed'), unverified: t('not verified'), reachable: t('answers') }
 const TARGET = { positive: t('Providence page (control)'), plugin: t('Plugin files'), temp: t('Temporary files') }
-// commands to run from outside: the check of the server does not see a proxy in front of it
+// to run from outside: the server check does not see a proxy in front of it
 const curlCommands = computed(() => Object.values((exposure.value && exposure.value.paths) || {})
   .filter((p) => typeof p === 'string' && p.startsWith('/'))
   .map((p) => "curl -s -o /dev/null -w '%{http_code}\\n' --max-redirs 0 " + location.origin + p))
@@ -132,7 +130,7 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
                 <dd>{{ EXPOSURE[item.state] || EXPOSURE.unverified }}<span v-if="item.status"> (HTTP {{ item.status }})</span></dd></template>
             </dl>
             <p v-if="exposure.reason" class="msg">{{ exposure.reason }}</p>
-            <p v-if="exposure.state === 'exposed'" class="msg">{{ t('The web server serves these files without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride); under nginx, add the refusal blocks given in LISEZMOI.md. Then click “Check again”.') }}</p>
+            <p v-if="exposure.state === 'exposed'" class="msg">{{ t('The web server serves these files without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride); under nginx, add the refusal blocks given in SECURITY.md. Then click “Check again”.') }}</p>
             <p class="msg">{{ t('This check asks the web server directly, on its own address: a proxy or load balancer in front of it is not seen. From a machine outside, run (403 or 404 expected for each address):') }}</p>
             <pre v-if="curlCommands.length" class="curl">{{ curlCommands.join('\n') }}</pre>
           </template>

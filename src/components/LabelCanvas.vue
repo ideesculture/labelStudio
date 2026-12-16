@@ -17,14 +17,13 @@ import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
 
 const PAD = 56
-// Pointer travel (screen px) before a press on an element or on the background becomes a move or a selection frame
+// Pointer travel before a press becomes a move or a selection frame
 const DRAG_THRESHOLD_PX = 3
-// Distance (screen px) within which an alignment guide attracts
 const SNAP_DISTANCE_PX = 5
-// Smallest spacing (screen px) at which the 10 mm lines and the step lines of the grid are drawn
+// Smallest spacing at which the 10 mm lines and the step lines are drawn
 const GRID_MAJOR_MIN_PX = 8
 const GRID_STEP_MIN_PX = 6
-// Delay before the view is fitted again after a change of the label size
+// after a change of the label size
 const REFIT_DELAY_MS = 250
 
 const vp = ref(null)
@@ -51,7 +50,7 @@ const record = computed(() => records[state.ui.record] || records[0])
 const selBox = computed(() => bbox(selectedEls.value))
 const single = computed(() => (selectedEls.value.length === 1 ? selectedEls.value[0] : null))
 
-// Elements extending beyond the safety margin
+// Elements beyond the safety margin
 const outside = computed(() => {
   const s = label.value.safety
   const W = label.value.width
@@ -78,9 +77,7 @@ const gridStyle = computed(() => {
   return { backgroundImage: layers.join(','), backgroundSize: sizes.join(',') }
 })
 
-/* ---------- Viewport sizing, scrolling, zoom ---------- */
-
-// The view may be gone when a zoom ends after it (shortcut just before switching to the sheet view)
+// The view may be gone when a zoom ends (shortcut to the sheet view)
 function onScroll() {
   if (!vp.value) return
   scroll.value = { x: vp.value.scrollLeft, y: vp.value.scrollTop }
@@ -89,7 +86,7 @@ function onScroll() {
 const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZoomPan({
   viewport: vp,
   zoom: z,
-  // the point of the label under the pointer (in mm) stays under the pointer
+  // the point of the label (mm) under the pointer stays there
   anchor: (v, px, py) => {
     const mx = (px + v.scrollLeft - offX.value) / k.value
     const my = (py + v.scrollTop - offY.value) / k.value
@@ -107,7 +104,7 @@ const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZ
   onScroll,
   panWhen: (e) => state.ui.spaceDown || e.button === 1,
 })
-// Zoom shortcuts of the editor screen
+// for the shortcuts of EditorScreen
 defineExpose(zoomCommands)
 
 let ro
@@ -119,28 +116,24 @@ onMounted(() => {
 })
 let fitTimer
 watch(() => [label.value.width, label.value.height], () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, REFIT_DELAY_MS) })
-// a drag in progress at unmount (view switched by a shortcut…) is ended by usePointerDrag: history resumed
+// a drag in progress is ended by usePointerDrag
 onBeforeUnmount(() => {
   ro?.disconnect()
   clearTimeout(fitTimer)
 })
-
-/* ---------- Coordinates & snapping ---------- */
 
 function toMm(e) {
   const r = layer.value.getBoundingClientRect()
   return { x: (e.clientX - r.left) / k.value, y: (e.clientY - r.top) / k.value }
 }
 
-// Snapping at the current zoom (a guide attracts within SNAP_DISTANCE_PX screen px) and with the current settings
+// a guide attracts within the same screen distance at any zoom
 const snapOptions = () => ({ threshold: SNAP_DISTANCE_PX / k.value, guides: state.ui.smartGuides, grid: state.ui.grid.snap ? state.ui.grid.step : 0 })
-
-/* ---------- Pointer interactions: move, resize, selection frame (usePointerDrag) ---------- */
 
 const pointer = usePointerDrag({
   onMove,
   onRelease(drag) {
-    // click without moving on an element of a multiple selection: that element alone is selected
+    // click without moving in a multiple selection: only that element stays selected
     if (drag.kind === 'move' && !drag.moved && !drag.shift && state.ui.selected.length > 1) {
       state.ui.selected = [drag.el.id]
     }
@@ -151,11 +144,9 @@ const pointer = usePointerDrag({
   },
 })
 
-/* ---------- Keyboard: each element on the label is reachable with Tab; reaching it selects it (unless it is
-   already selected), Enter selects it alone (Shift or Ctrl: added to or taken out of the selection). The arrows,
-   Delete and the other shortcuts of the editor screen then apply to the selection. ---------- */
+/* Keyboard: focusing an element selects it, Enter selects it alone (Shift or Ctrl toggles it) */
 
-// true while the focus is given to an element by the pointer, which has already changed the selection
+// true while the pointer, which has already changed the selection, gives the focus
 let pointerFocus = false
 function onElFocus(el) {
   if (pointerFocus || state.ui.selected.includes(el.id)) return
@@ -171,11 +162,9 @@ function onElEnter(el, e) {
 function onElDown(el, e) {
   if (e.button !== 0) return
   e.stopPropagation()
-  // the element takes the focus (the default one is prevented on mousedown: no scrolling of the view to show
-  // the whole element), so that the keyboard shortcuts apply after a click as before
+  // focus by hand: the default one, prevented on mousedown, would scroll the view
   pointerFocus = true
-  // focusVisible false: no focus ring after a click, even when the last input came from the keyboard (where
-  // the browser supports the option)
+  // no focus ring after a click, even when the last input was the keyboard (where supported)
   e.currentTarget.focus({ preventScroll: true, focusVisible: false })
   pointerFocus = false
   pointer.end() // a drag whose release was never received is closed first
@@ -249,8 +238,6 @@ function onMove(drag, e) {
   }
 }
 
-/* ---------- Panning (space + drag, or middle button): useZoomPan ---------- */
-
 function onDownCapture(e) {
   if (startPan(e)) e.stopPropagation()
 }
@@ -259,8 +246,6 @@ function onHover(e) {
   if (!layer.value) return
   state.ui.cursor = toMm(e)
 }
-
-/* ---------- Drop from the field palette ---------- */
 
 function onDragOver(e) {
   if (!e.dataTransfer.types.includes('text/x-field') && !e.dataTransfer.types.includes('text/x-image')) return
@@ -280,11 +265,10 @@ function onDrop(e) {
   addField(key, p.x, p.y)
 }
 
-// Pointer position for the rulers: read by each ruler itself (a function, not a value), so that a pointer
-// move redraws the rulers without rendering the whole canvas again
+// A function, not a value: a pointer move redraws the rulers without rendering the whole canvas
 const cursorX = () => state.ui.cursor?.x ?? null
 const cursorY = () => state.ui.cursor?.y ?? null
-// Footer coordinates: shown in the slot of ViewFooter, which is the one rendered again
+// Shown in the slot of ViewFooter, the only part rendered again on a pointer move
 const cursorText = computed(() => {
   const c = state.ui.cursor
   return c ? `X ${fmt(c.x, 1)}  Y ${fmt(c.y, 1)} mm` : '—'
@@ -400,7 +384,7 @@ const STEP_OPTIONS = [0.5, 1, 2, 5]
 .hit.sel { outline: 1px solid var(--accent); background: rgba(36, 86, 214, .05); }
 .hit.warn:not(.sel) { outline: 1px dashed #e08a00; }
 .hit.locked { cursor: default; }
-/* focus reached with the keyboard: drawn over the selection outline */
+/* drawn over the selection outline */
 .hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .empty-hint {

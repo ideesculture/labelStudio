@@ -1,8 +1,7 @@
-// Shared data shapes of the interface, as JSDoc types for the type check (jsconfig.json, checkJs).
-// Import them in a comment: /** @param {import('./types.js').Template} tpl */
+// Shared JSDoc types (jsconfig.json, checkJs): /** @param {import('./types.js').Template} tpl */
 
 /**
- * Element of a label (text, barcode, qr, line, rect, image). Positions and sizes in millimetres.
+ * Element of a label. Positions and sizes in millimetres.
  * @typedef {object} Element
  * @property {string} id
  * @property {'text'|'barcode'|'qr'|'line'|'rect'|'image'} type
@@ -27,7 +26,7 @@
  */
 
 /**
- * Label template as the interface holds it (schema version 2, plus id and scope of the library).
+ * Label template in the interface: schema version 2, plus the id and scope of the library.
  * @typedef {object} Template
  * @property {2} schemaVersion
  * @property {string|null} id library id (null: not saved)
@@ -37,7 +36,7 @@
  * @property {string} description
  * @property {string} table
  * @property {string[]} types
- * @property {Record<string, object>} fields field definitions copied from the catalogue (D4)
+ * @property {Record<string, object>} fields field definitions copied from the catalogue
  * @property {Record<string, any>} label format of the label (width, height, radius, safety…)
  * @property {Element[]} elements
  * @property {{ id: string, name?: string, src: string, width?: number, height?: number }[]} images

@@ -1,5 +1,4 @@
-// lib/catalog.js in plugin mode: field catalogue of the palette, the API answered by a stubbed fetch whose
-// answers are given by each test, in the order it chooses.
+// lib/catalog.js in plugin mode; each test answers the stubbed fetch, in the order it chooses
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const BOOT = {
@@ -124,7 +123,7 @@ describe('store: field catalogue and installation', () => {
     const { selection } = await import('../src/lib/selection.js')
     const { catalog } = await import('../src/lib/catalog.js')
     await flush()
-    // not usable yet (installation): App.vue does not read the selection, so selection.ready stays false
+    // not usable yet (installation): the selection is not read
     expect(fieldRequests()).toHaveLength(0)
     // installed: App.vue reads the selection
     selection.ready = true

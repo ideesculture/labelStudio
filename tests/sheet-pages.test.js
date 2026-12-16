@@ -1,11 +1,10 @@
-// Preview of the filled sheets of the print screens (SheetPages.vue): only the sheets shown are built, and the
-// captions give the number of sheets of the whole print, beyond the 200 sheets the pagination used to stop at.
+// SheetPages.vue: only the sheets shown are built; the captions count those of the whole print, even beyond 200
 import { describe, it, expect, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, h } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const { createDefaultTemplate } = await import('../src/lib/template.js')

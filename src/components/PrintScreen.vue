@@ -24,8 +24,7 @@ import { readItem, writeItem } from '../lib/storage'
 const LS_LAST = 'labelstudio.print.last'
 const copiesId = useId()
 
-// Template chosen from a file is not in the library: kept in memory only, at the address #/imprimer/fichier
-// (route of the documented contract)
+// Template read from a file: in memory only, at the address #/imprimer/fichier
 const FROM_FILE = 'fichier'
 const fileTpl = ref(null)
 const entry = computed(() => (route.templateId && route.templateId !== FROM_FILE ? getEntry(route.templateId) : null))
@@ -73,7 +72,6 @@ async function createTemplate() {
   go('editor')
 }
 const lastId = readItem(LS_LAST)
-// No usable template for the table and types of the selection
 const noTemplate = computed(() => !library.items.some((e) => !apiMode || !e.table || !ctx.value.table || e.table === ctx.value.table))
 const typeNames = computed(() => Object.keys(ctx.value.types || {}).join(', '))
 const chooseHint = computed(() => (ctx.value.kind === 'set'
@@ -87,7 +85,6 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
 
 <template>
   <div class="pscreen">
-    <!-- Selection context (simulated in the demo) -->
     <div class="ctxbar">
       <button class="back" :title="apiMode ? ctx.back : t('{label} (simulation)', { label: ctx.back })" @click="goBack"><Icon name="arrowLeft" :size="15" />{{ ctx.back }}</button>
       <span class="vsep"></span>

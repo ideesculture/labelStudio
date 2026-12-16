@@ -1,37 +1,26 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Rights (CONTRAT.md § f): print for any logged-in user (D1), then three
- * role actions denied by default.
- */
+/** Rights: any logged-in user may print; the three role actions are denied by default. */
 final class Access
 {
 	public const ACTION_EDIT = 'can_edit_labelstudio_templates';
 	public const ACTION_SHARED = 'can_manage_shared_labelstudio_templates';
 	public const ACTION_CONFIGURE = 'can_configure_labelstudio';
 
-	/** Mapping API right -> role action. */
 	public const RIGHT_ACTIONS = [
 		'editTemplates' => self::ACTION_EDIT,
 		'manageShared' => self::ACTION_SHARED,
 		'configure' => self::ACTION_CONFIGURE,
 	];
 
-	/** List of the role actions (getRoleActionList). @return array<string, array{label: string, description: string}> */
+	/** @return array<string, array{label: string, description: string}> */
 	public static function roleActionList(): array
 	{
 		return [
@@ -41,16 +30,11 @@ final class Access
 		];
 	}
 
-	/**
-	 * Workaround for the cache of role actions (§ f.2): if the
-	 * role_action_list entry of CompositeCache does not know the actions of
-	 * the plugin, it is deleted so that it gets rebuilt.
-	 */
+	/** Providence caches the role actions: drop the list if it was built without ours. */
 	public static function purgeStaleRoleActionCache(): void
 	{
 		try {
-			// guards against changes of the core (plan P3): every class, method and property is checked
-			// before use; when one is missing, nothing is done and the cache is rebuilt when it expires
+			// Core internals: do nothing if one of them has changed.
 			if (!class_exists('\CompositeCache') || !method_exists('\CompositeCache', 'fetch') || !method_exists('\CompositeCache', 'delete')) {
 				return;
 			}
@@ -60,20 +44,14 @@ final class Access
 				self::resetLoadedRoleActions(self::$roleClass);
 			}
 		} catch (\Throwable $e) {
-			// harmless: the cache will be rebuilt when it expires
+			// Harmless: the cache expires on its own.
 		}
 	}
 
-	/** Tests only: class whose static list of role actions is reset (null: ca_user_roles of the core). */
+	/** Tests only: replaces ca_user_roles. */
 	public static ?string $roleClass = null;
 
-	/**
-	 * Forgets the list of role actions already loaded in this request
-	 * (static property s_action_list of ca_user_roles), so that it is rebuilt
-	 * with the actions of the plugin. True when it was reset; false when the
-	 * class or a static property of that name is missing (the core changed):
-	 * nothing is touched then.
-	 */
+	/** Resets the static list already loaded by ca_user_roles. False if the core has changed. */
 	public static function resetLoadedRoleActions(?string $class = null): bool
 	{
 		$class ??= '\ca_user_roles';
@@ -87,7 +65,7 @@ final class Access
 		$prop->setAccessible(true);
 		$type = $prop->getType();
 		if ($type !== null && !$type->allowsNull()) {
-			// a typed property that refuses null: setting it would throw, the core changed
+			// Setting null would throw.
 			return false;
 		}
 		$prop->setValue(null, null);
@@ -124,7 +102,7 @@ final class Access
 		return $user->canDoAction($action) === true;
 	}
 
-	/** Rights of openapi.yaml. @return array<string, bool> */
+	/** @return array<string, bool> */
 	public static function rights(?\ca_users $user): array
 	{
 		return [
@@ -136,7 +114,7 @@ final class Access
 		];
 	}
 
-	/** User of openapi.yaml. @return array<string, mixed> */
+	/** @return array<string, mixed> */
 	public static function userInfo(?\ca_users $user): array
 	{
 		if (!$user || !$user->getPrimaryKey()) {
@@ -162,12 +140,6 @@ final class Access
 		];
 	}
 
-	// ------------------------------------------------------------------ access to records (batch L2)
-
-	/**
-	 * True if item-level access control (ACL, app.conf
-	 * perform_item_level_access_checking) is enabled. Can be overridden for tests.
-	 */
 	public static function itemCheckingEnabled(): bool
 	{
 		if (self::$itemCheckingOverride !== null) {
@@ -176,20 +148,17 @@ final class Access
 		return (bool)\Configuration::load()->get('perform_item_level_access_checking');
 	}
 
-	/** Tests only: forces the value of itemCheckingEnabled() (null: app.conf). */
+	/** Tests only: overrides app.conf. */
 	public static ?bool $itemCheckingOverride = null;
 
-	/** True if type-level access control is enabled (app.conf). */
 	public static function typeCheckingEnabled(): bool
 	{
 		return (bool)\Configuration::load()->get('perform_type_access_checking');
 	}
 
 	/**
-	 * Identifiers of the types of the table that the user can read, or null
-	 * if there is no restriction (neither type-level control nor
-	 * <table>_restrict_to_types). Equivalent of caGetTypeRestrictionsForUser,
-	 * without depending on the global request (job queue, command line).
+	 * Null means no restriction. Like caGetTypeRestrictionsForUser(), without the global request,
+	 * which the job queue does not have.
 	 * @return list<int>|null
 	 */
 	public static function readableTypeIds(\ca_users $user, string $table): ?array
@@ -220,9 +189,7 @@ final class Access
 	}
 
 	/**
-	 * Readable records among $ids, in the order received: existing records,
-	 * not deleted, allowed by caCanRead (type restrictions and item-level
-	 * access control). Returns [readable, denied, missing].
+	 * Splits $ids into [readable, denied, missing], in the order received.
 	 * @param list<int> $ids
 	 * @return array{0: list<int>, 1: list<int>, 2: list<int>}
 	 */
@@ -254,8 +221,7 @@ final class Access
 			foreach ((array)$ok as $id) {
 				$readable[(int)$id] = true;
 			}
-			// safeguard: with no control enabled, caCanRead returns every record;
-			// the type restriction set in the configuration is applied on top
+			// caCanRead() returns every record when no control is enabled: apply the type restriction here.
 			$typeIds = self::readableTypeIds($user, $table);
 			if ($typeIds !== null && $t->hasField('type_id')) {
 				$byType = FieldCatalog::typeIdsOf($table, array_keys($readable));
@@ -271,7 +237,6 @@ final class Access
 		return [$allowed, $denied, $missing];
 	}
 
-	/** True if the user can read the bundle (table.bundle or element code). */
 	public static function bundleReadable(\ca_users $user, string $table, string $bundle): bool
 	{
 		$level = $user->getBundleAccessLevel($table, $bundle);
@@ -282,10 +247,8 @@ final class Access
 	}
 
 	/**
-	 * Runs $fn with $AUTH_CURRENT_USER_ID set to the given user: Providence
-	 * uses it to filter results by item-level access control
-	 * (caMakeSearchResult). Required in the job queue, where a single process
-	 * may handle the jobs of several users.
+	 * Providence filters results by ACL for $AUTH_CURRENT_USER_ID, and the job queue
+	 * may handle several users in one process.
 	 */
 	public static function withActingUser(\ca_users $user, callable $fn): mixed
 	{
@@ -303,7 +266,7 @@ final class Access
 		}
 	}
 
-	/** Identifiers of the groups the user is a member of. @return list<int> */
+	/** @return list<int> */
 	public static function groupIds(\ca_users $user): array
 	{
 		$list = $user->getUserGroups();

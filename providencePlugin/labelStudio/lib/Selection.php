@@ -1,34 +1,20 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Frozen selections (CONTRAT.md § e.5, labelstudio_selections): record,
- * checked records, set, last search or browse. Deleted or unreadable
- * records are removed (their number is returned in denied), the selection
- * can only be read by its creator and expires after
- * selectionRetentionHours.
- */
+/** Frozen list of records to print, readable by its creator only, until it expires. */
 final class Selection
 {
 	public const MAX_IDS_REQUEST = 20000;
 
 	/**
-	 * POST Selection.
-	 * @param array<string, mixed> $body SelectionRequest
-	 * @return array<string, mixed> Selection
+	 * @param array<string, mixed> $body
+	 * @return array<string, mixed>
 	 */
 	public static function create(\ca_users $user, array $body, ?\RequestHTTP $request): array
 	{
@@ -94,7 +80,7 @@ final class Selection
 			throw new ApiException('TOO_LARGE', I18n::t('selection.too_large', ['count' => count($ids), 'max' => $max]), ['limit' => $max]);
 		}
 		[$allowed, $denied, $missing] = Access::filterReadable($user, $table, $ids);
-		$denied = array_merge($denied, $missing); // deleted or unreadable: same count, without identifiers
+		$denied = array_merge($denied, $missing); // same count for both: do not reveal which ids exist
 		if ($kind === 'record') {
 			$title = $allowed ? (RecordData::titles($table, $allowed)[$allowed[0]] ?? '') : '';
 		} elseif ($kind === 'ids') {
@@ -117,7 +103,7 @@ final class Selection
 		return self::toApi(self::row($key) ?? []);
 	}
 
-	/** GET Selection: the creator only, before expiry. @return array<string, mixed> */
+	/** @return array<string, mixed> */
 	public static function get(\ca_users $user, string $key): array
 	{
 		$row = preg_match('/^[0-9a-f]{32}$/', $key) ? self::row($key) : null;
@@ -125,7 +111,7 @@ final class Selection
 		if (!$row || (int)$row['user_id'] !== (int)$user->getPrimaryKey() || (int)$row['created_on'] < time() - $ttl) {
 			throw new ApiException('NOT_FOUND', I18n::t('selection.not_found'));
 		}
-		// rights may have changed since then: filter again
+		// Rights may have changed since the creation.
 		$table = (string)\Datamodel::getTableName((int)$row['table_num']);
 		$ids = (array)json_decode((string)$row['ids'], true);
 		[$allowed, $denied, $missing] = Access::filterReadable($user, $table, $ids);
@@ -141,7 +127,7 @@ final class Selection
 		return ($res && $res->nextRow()) ? $res->getRow() : null;
 	}
 
-	/** Selection of openapi.yaml. @return array<string, mixed> */
+	/** @return array<string, mixed> */
 	public static function toApi(array $row, ?array $ids = null): array
 	{
 		$table = (string)\Datamodel::getTableName((int)$row['table_num']);
@@ -167,10 +153,7 @@ final class Selection
 		];
 	}
 
-	/**
-	 * Items of a readable set, in the order of the set.
-	 * @return array{0: list<int>, 1: string}
-	 */
+	/** @return array{0: list<int>, 1: string} ids in the order of the set, title */
 	private static function setItems(\ca_users $user, int $setId, string $table): array
 	{
 		$set = new \ca_sets();
@@ -188,8 +171,8 @@ final class Selection
 	}
 
 	/**
-	 * Results of the last search or browse (ResultContext).
-	 * @return array{0: list<int>, 1: string, 2: string|null}
+	 * Results of the last search or browse.
+	 * @return array{0: list<int>, 1: string, 2: string|null} ids, title, find type
 	 */
 	private static function findItems(\RequestHTTP $request, string $table, ?string $findType): array
 	{
@@ -209,7 +192,6 @@ final class Selection
 		return [array_map('intval', array_values($list)), mb_substr($title, 0, 255), $findType !== null && $findType !== '' ? (string)$findType : null];
 	}
 
-	/** Purge of expired selections (at the start of each POST Selection). */
 	public static function purge(): void
 	{
 		$ttl = 3600 * (int)Settings::get('selectionRetentionHours');

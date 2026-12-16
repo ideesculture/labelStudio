@@ -1,5 +1,4 @@
-// Editor state: the template being edited and the state of the interface (view, zoom, selection…).
-// The template is replaced at start-up by the local draft (editor/draft.js, initStore in store.js).
+// The template is replaced at start-up by the local draft (initStore in store.js)
 import { reactive, watch } from 'vue'
 import { createDefaultTemplate } from '../lib/template.js'
 import { readItem, writeItem } from '../lib/storage.js'
@@ -15,7 +14,7 @@ export const state = reactive({
     sheetZoom: 0.5,
     grid: { show: true, snap: true, step: 1 },
     smartGuides: true,
-    // Properties panel always starts collapsed (not kept between sessions); it is reopened on demand
+    // always starts collapsed
     panelOpen: false,
     panelTab: 'label',
     record: 0,
@@ -26,7 +25,6 @@ export const state = reactive({
   },
 })
 
-/** Restores the display preferences of the previous session, then saves them at every change. */
 export function initUiPrefs() {
   let saved
   try {

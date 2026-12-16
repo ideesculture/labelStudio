@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
@@ -20,14 +13,8 @@ use LabelStudio\Plugin;
 use LabelStudio\Settings;
 
 /**
- * Lookup and verification of wkhtmltopdf, blocking state
- * (CONTRAT.md § i.1, i.2).
- *
- * The result of the full check is kept in CompositeCache
- * (labelstudio namespace, engine key), tied to the fingerprint of the program
- * (path, size, date, inode) and to the engine keys of conf/labelstudio.conf. On every
- * request: lookup and stat() only; full check if the
- * fingerprint has changed, after 24 hours, or on demand (EngineCheck).
+ * Lookup and verification of wkhtmltopdf.
+ * The check result is cached by program fingerprint for CHECK_TTL; other requests only do a lookup and a stat().
  */
 final class Engine
 {
@@ -40,57 +27,39 @@ final class Engine
 	/** @var array<string, mixed>|null */
 	private static ?array $state = null;
 
-	/**
-	 * Directories where wkhtmltopdf and the sandbox programs are accepted,
-	 * compared after realpath (security plan 1.2). /bin and /usr/sbin are often
-	 * links to /usr/bin: both forms are listed.
-	 */
+	/** Accepted directories, compared after realpath (/bin and /usr/sbin are often links to /usr/bin). */
 	public const SYSTEM_DIRS = ['/usr/bin', '/usr/local/bin', '/bin', '/usr/sbin', '/usr/local/sbin', '/opt/wkhtmltox/bin', '/usr/local/wkhtmltox/bin'];
 
-	/**
-	 * Default path of wkhtmltopdf: where the wkhtmltox 0.12.6.1 "with patched
-	 * qt" packages of github.com/wkhtmltopdf/packaging install it (Debian,
-	 * Ubuntu: apt install ./wkhtmltox_0.12.6.1-3.bookworm_amd64.deb). Used when
-	 * neither conf/labelstudio.conf nor external_applications.conf gives a
-	 * path, before the lookup in SYSTEM_DIRS; the rules of refusal() apply to
-	 * it as to any other path.
-	 */
+	/** Where the wkhtmltox "with patched qt" packages install the program. */
 	public const DEFAULT_PATH = '/usr/local/bin/wkhtmltopdf';
 
-	/** Tests only: another default path (null: DEFAULT_PATH). */
+	/** Tests only. */
 	public static ?string $defaultPathOverride = null;
 
 	/**
-	 * Value of wkhtmltopdf_app shipped in external_applications.conf of
-	 * Providence (app/conf). Not a choice of the administrator: ignored, so
-	 * that DEFAULT_PATH comes before a /usr/bin/wkhtmltopdf of the Debian or
-	 * Ubuntu package (without patched Qt) when both are installed.
-	 * Keep it equal to the value shipped by the supported versions of
-	 * Providence: if Providence changes it, the new value would be taken for a
-	 * choice of the administrator and could again select a binary without
-	 * patched Qt.
+	 * wkhtmltopdf_app as shipped by Providence: not an administrator choice, so ignored.
+	 * Keep in sync with Providence, or the Debian build without patched Qt may be selected.
 	 */
 	public const PROVIDENCE_SHIPPED = ['/usr/bin/wkhtmltopdf', '/usr/local/bin/wkhtmltopdf'];
 
-	/** Tests only: another shipped list (null: PROVIDENCE_SHIPPED). @var list<string>|null */
+	/** Tests only. @var list<string>|null */
 	public static ?array $providenceShippedOverride = null;
 
-	/** Seconds between two entries [engine.missing] for the same path and reason. */
+	/** Seconds between two engine.missing entries for the same path and reason. */
 	public const MISSING_LOG_TTL = 3600;
 
-	/** Names accepted for wkhtmltopdf (path given and path resolved). */
 	private const ENGINE_NAME = '/^wkhtmltopdf(-[A-Za-z0-9._]{1,40})?$/';
 
-	/** Programs accepted as the first item of sandbox_command (conf/labelstudio.conf). */
+	/** Programs accepted as the first item of sandbox_command. */
 	public const SANDBOX_PROGRAMS = ['bwrap', 'unshare'];
 
-	/** Tests only: other accepted directories (null: SYSTEM_DIRS). @var list<string>|null */
+	/** Tests only. @var list<string>|null */
 	public static ?array $systemDirsOverride = null;
 
-	/** Refusals already logged during this request (path|reason). @var array<string, bool> */
+	/** Entries already logged by this request. @var array<string, bool> */
 	private static array $refusalsLogged = [];
 
-	/** @return list<string> accepted directories, resolved */
+	/** @return list<string> resolved directories */
 	private static function systemDirs(): array
 	{
 		$dirs = [];
@@ -104,14 +73,8 @@ final class Engine
 	}
 
 	/**
-	 * Why a program may not be run, or null when it may (security plan 1.2):
-	 * absolute path, expected name (before and after realpath), regular
-	 * executable file, in a directory of the closed list once resolved, file and
-	 * directory writable neither by everyone nor by the user of the web server,
-	 * owned by root (or, when the web server is not root, by another account
-	 * that cannot be the web server). The ownership rules apply when the POSIX
-	 * extension is there; is_writable() covers the rest.
-	 * @param string $kind 'engine' (wkhtmltopdf) or 'sandbox' (SANDBOX_PROGRAMS)
+	 * Why a program may not be run, or null. Nobody but root may be able to replace it.
+	 * @param string $kind 'engine' or 'sandbox'
 	 */
 	public static function refusal(string $path, string $kind = 'engine'): ?string
 	{
@@ -151,7 +114,7 @@ final class Engine
 		if ($euid !== 0 && (is_writable($real) || is_writable($dir))) {
 			return 'writable by the web server user';
 		}
-		// root only (security plan 1.2): no other account may replace the program
+		// is_writable() is not enough: the owner could change the mode
 		foreach (['file' => $real, 'directory' => $dir] as $what => $p) {
 			$owner = @fileowner($p);
 			if ($owner === false) {
@@ -164,11 +127,7 @@ final class Engine
 		return null;
 	}
 
-	/**
-	 * Resolved path of an accepted program (the path that is run, never the
-	 * path given, so that a link changed after the check is not followed), or
-	 * null when refused.
-	 */
+	/** Resolved path, the only one to run: a link changed after the check is not followed. Null when refused. */
 	public static function resolved(string $path, string $kind = 'engine'): ?string
 	{
 		if (self::refusal($path, $kind) !== null) {
@@ -179,11 +138,7 @@ final class Engine
 	}
 
 	/**
-	 * Files that Configuration::load() of Providence reads for a configuration
-	 * file: the file itself, then the overrides of the same name in the local
-	 * configuration directory, in the configuration of the default theme, the
-	 * file named after the application, and the conf/ directories of the themes
-	 * (inheritance). Only those that exist.
+	 * Existing files that Configuration::load() merges for this one: local, theme and application overrides.
 	 * @return list<string>
 	 */
 	public static function configFiles(string $file): array
@@ -208,13 +163,8 @@ final class Engine
 	}
 
 	/**
-	 * Why a configuration file may not give a program to run (wkhtmltopdf_path
-	 * and sandbox_command of conf/labelstudio.conf, wkhtmltopdf_app of
-	 * external_applications.conf), or null: each file read for it (see
-	 * configFiles()) and its directory must be writable neither by everyone
-	 * nor by the user of the web server, nor owned by it (it could change
-	 * their mode); when PHP runs as root, owned by root. Whoever can change
-	 * these keys chooses what the server runs.
+	 * Why a configuration file may not name a program to run, or null.
+	 * Whoever can write to it, its overrides or their directories chooses what the server runs.
 	 * @param string|null $file null: conf/labelstudio.conf
 	 */
 	public static function confRefusal(?string $file = null): ?string
@@ -249,16 +199,11 @@ final class Engine
 		return null;
 	}
 
-	/** Accepted candidate for wkhtmltopdf (see refusal()). */
 	public static function isValidCandidate(string $path): bool
 	{
 		return self::refusal($path, 'engine') === null;
 	}
 
-	/**
-	 * Logs a refused candidate (ERR engine.path_refused): once per request, and
-	 * once per day for the same path and reason when the cache is available.
-	 */
 	private static function logRefusal(string $path, string $source, string $reason): void
 	{
 		if (!self::firstLogOf('refusal|' . $source . '|' . $path . '|' . $reason, self::CHECK_TTL)) {
@@ -267,11 +212,7 @@ final class Engine
 		EventLog::err('engine.path_refused', 'Program refused: ' . $reason, ['path' => mb_substr($path, 0, 500), 'source' => $source, 'reason' => $reason]);
 	}
 
-	/**
-	 * True the first time an entry of the event log is asked for this key:
-	 * once per request, and once per $ttl seconds when the cache is available
-	 * (a user who repeats a request cannot fill ca_eventlog).
-	 */
+	/** True once per request and per $ttl, so that repeated requests cannot fill ca_eventlog. */
 	private static function firstLogOf(string $key, int $ttl): bool
 	{
 		if (isset(self::$refusalsLogged[$key])) {
@@ -286,20 +227,15 @@ final class Engine
 				}
 				\CompositeCache::save($cacheKey, 1, self::CACHE_NS, $ttl);
 			} catch (\Throwable $e) {
-				// cache unavailable: logged once per request
+				// cache unavailable: once per request
 			}
 		}
 		return true;
 	}
 
 	/**
-	 * Path given by wkhtmltopdf_app of external_applications.conf, or null.
-	 * The list is read whole (returnAsArray): the list shipped with Providence
-	 * (PROVIDENCE_SHIPPED, same paths in the same order) is ignored without
-	 * any entry in the log; another list is read as Providence reads it, its
-	 * first existing path. A Providence without the returnAsArray option
-	 * returns that first existing path: one of the shipped paths is then taken
-	 * for the shipped list.
+	 * wkhtmltopdf_app of external_applications.conf, or null when it is the list shipped by Providence.
+	 * Versions without returnAsArray return the first existing path: a shipped path then counts as the shipped list.
 	 */
 	private static function providencePath(): ?string
 	{
@@ -337,14 +273,8 @@ final class Engine
 	}
 
 	/**
-	 * Lookup (§ i.1, security plan 1.2): wkhtmltopdf_path of
-	 * conf/labelstudio.conf, then wkhtmltopdf_app of external_applications.conf
-	 * when it differs from the list shipped with Providence (providencePath),
-	 * then DEFAULT_PATH (source default; refused: logged, the lookup goes on),
-	 * then the directories of SYSTEM_DIRS (source path). Never the labelstudio_settings table
-	 * (a value left there by an earlier version is ignored, see
-	 * Settings::legacyEnginePath), never the PATH of the web server. An invalid
-	 * configured source does not fall back to the next one.
+	 * Order: wkhtmltopdf_path, wkhtmltopdf_app, DEFAULT_PATH, SYSTEM_DIRS. Never the settings table nor PATH.
+	 * An invalid configured path is an error, not a reason to try the next source.
 	 * @return array{path: ?string, source: ?string, state: ?string, reason: ?string}
 	 */
 	public static function locate(): array
@@ -377,8 +307,7 @@ final class Engine
 		$providence = self::providencePath();
 		if (is_string($providence) && trim($providence) !== '' && defined('__CA_CONF_DIR__')
 			&& ($unsafe = self::confRefusal(__CA_CONF_DIR__ . '/external_applications.conf')) !== null) {
-			// same rule as conf/labelstudio.conf: a value from a file the web server can change is not trusted. The
-			// lookup goes on with the default path and the system directories, whose checks do not depend on any file
+			// untrusted file: ignore its value, the next sources do not depend on it
 			self::logRefusal(trim($providence), 'providence', $unsafe);
 			$providence = null;
 		}
@@ -389,14 +318,12 @@ final class Engine
 				return ['path' => $real, 'source' => 'providence', 'state' => null, 'reason' => null];
 			}
 			$why ??= 'missing or not a regular file';
-			// only an existing path counts as a configured source (providencePath returns one)
 			if (file_exists($providence)) {
 				self::logRefusal($providence, 'providence', $why);
 				return ['path' => $providence, 'source' => 'providence', 'state' => 'misconfigured',
 					'reason' => I18n::t('engine.reason.providence_invalid', ['detail' => $why])];
 			}
 		}
-		// default path of the wkhtmltox package: same rules as any other path; refused, the lookup goes on
 		$default = self::$defaultPathOverride ?? self::DEFAULT_PATH;
 		if (file_exists($default)) {
 			$why = self::refusal($default);
@@ -421,11 +348,7 @@ final class Engine
 	}
 
 	/**
-	 * Sandbox prefix of conf/labelstudio.conf (sandbox_command, a list such as
-	 * [/usr/bin/bwrap, --unshare-net, …]), checked like the path of the
-	 * engine: its program must pass refusal(…, 'sandbox'); the other items are
-	 * plain arguments (no shell ever reads them). A sandbox that is asked for
-	 * but invalid stops the engine (error set), it is never left out.
+	 * Checked sandbox_command prefix. An invalid sandbox stops the engine, it is never skipped.
 	 * @return array{command: list<string>, error: ?string}
 	 */
 	public static function sandbox(): array
@@ -436,7 +359,7 @@ final class Engine
 		}
 		$fail = static fn (string $why): array => ['command' => [], 'error' => I18n::t('engine.reason.sandbox_invalid', ['detail' => $why])];
 		if (($why = self::confRefusal()) !== null) {
-			// the arguments are free (bwrap can run any program): the file that gives them must be safe
+			// bwrap can run any program, so the file giving its arguments must be safe
 			return $fail($why);
 		}
 		if (!is_array($conf) || !array_is_list($conf) || !$conf) {
@@ -459,16 +382,11 @@ final class Engine
 			self::logRefusal($command[0], 'sandbox', $why);
 			return $fail($why);
 		}
-		// the resolved program is run, not the path given
 		$command[0] = $real;
 		return ['command' => $command, 'error' => null];
 	}
 
-	/**
-	 * Reads /proc/net/dev as a process of the sandbox sees it: true when the
-	 * only network interface is the loopback (network namespace without
-	 * network), false when there is another one, null when it cannot be read.
-	 */
+	/** True when the sandbox only sees the loopback interface, null when unknown. */
 	public static function networkIsolated(array $sandbox): ?bool
 	{
 		$cat = null;
@@ -485,7 +403,7 @@ final class Engine
 		return $r['exitCode'] === 0 ? self::parseNetDev($r['stdout']) : null;
 	}
 
-	/** Interfaces of a /proc/net/dev text: true if loopback only, false if others, null if unreadable. */
+	/** True if loopback only, null if unreadable. */
 	public static function parseNetDev(string $text): ?bool
 	{
 		$names = [];
@@ -533,13 +451,12 @@ final class Engine
 		try {
 			\CompositeCache::save(self::CACHE_KEY, $value, self::CACHE_NS, self::CHECK_TTL * 2);
 		} catch (\Throwable $e) {
-			// cache unavailable: check done again on the next request
+			// cache unavailable: checked again on the next request
 		}
 	}
 
 	/**
-	 * Current state. $allowCheck = false (hooks): never a process;
-	 * without a valid cached result, the state is "failing" (not checked).
+	 * $allowCheck = false never starts a process: without a cached result the state is "failing".
 	 * @return array<string, mixed>
 	 */
 	public static function state(bool $allowCheck = true): array
@@ -551,7 +468,6 @@ final class Engine
 		$fp = self::fingerprint($loc['path']);
 		$cached = self::cacheFetch();
 		if ($loc['state'] !== null) {
-			// missing or misconfigured: established without a process
 			$result = self::result($loc['state'], $loc['path'], $loc['source'], null, null, $loc['reason']);
 			return self::$state = self::remember($result, $fp, $cached);
 		}
@@ -565,29 +481,10 @@ final class Engine
 	}
 
 	/**
-	 * Check made when a PDF job is created (POST Jobs) and again just before
-	 * wkhtmltopdf is started for it (Jobs::process, after the data phase): the
-	 * program named by the state must still exist, be executable and pass
-	 * refusal(). It may have been removed or replaced since the last check of
-	 * the installation screen, since the cached state or during a long data
-	 * phase. No process is started: realpath and a few stat calls.
-	 *
-	 * Returns the reason, or null:
-	 * - a path in the state (resolved program of a state ok, or the path of a
-	 *   configured source that was refused, for example a wkhtmltopdf_path
-	 *   naming a file that does not exist): the reason of refusal(), or null
-	 *   when the file passes the rules;
-	 * - no path and state missing (nothing found anywhere): 'no program found';
-	 * - no path otherwise (wkhtmltopdf_path that is not a single path): null.
-	 * A null answer for a state that is not ok (version, rendering test,
-	 * sandbox, configuration file not safe) leaves ENGINE_UNAVAILABLE.
-	 *
-	 * A reason is written to the event log (ERR engine.missing, with the path,
-	 * its source, the stage and the job), at most once per MISSING_LOG_TTL for
-	 * the same path and reason; it is never meant for the user: the API
-	 * answers ENGINE_MISSING without path.
+	 * Reason when the program has disappeared or is refused since the last check, or null. Starts no process.
+	 * The reason holds a path: event log only, never shown to the user.
 	 * @param array<string, mixed> $state Engine::state()
-	 * @param string $stage 'create' (POST Jobs) or 'render' (Jobs::process)
+	 * @param string $stage 'create' or 'render'
 	 */
 	public static function missing(array $state, string $stage, ?string $job = null): ?string
 	{
@@ -616,13 +513,8 @@ final class Engine
 	}
 
 	/**
-	 * Hooks (buttons, results block, menu, § i.2): never a
-	 * process. True if the state is ok; false if the program is missing or
-	 * misconfigured, or if the last known check failed. When the
-	 * 24-hour check has simply expired (program found,
-	 * fingerprint unchanged, last result ok or no result), the buttons
-	 * are still offered: the host page runs the check again on click. Otherwise
-	 * the buttons would disappear for lack of a visit to the host page.
+	 * For the hooks: never starts a process.
+	 * Still true when the check has merely expired: opening the plugin runs it again.
 	 */
 	public static function launchersAllowed(): bool
 	{
@@ -631,7 +523,7 @@ final class Engine
 			return true;
 		}
 		if (self::$state !== null) {
-			// final finding for this request (missing, misconfigured, verified failure)
+			// final for this request: missing, misconfigured or failed check
 			return false;
 		}
 		$loc = self::locate();
@@ -648,10 +540,7 @@ final class Engine
 		return (($cached['result']['state'] ?? '') === 'ok');
 	}
 
-	/**
-	 * Full check (§ i.1), ignoring the cache.
-	 * @return array<string, mixed>
-	 */
+	/** Full check, ignoring the cache. @return array<string, mixed> */
 	public static function check(bool $updateCache = true): array
 	{
 		$loc = self::locate();
@@ -682,7 +571,6 @@ final class Engine
 		if (!$v['patchedQt']) {
 			return self::result('unsupported', $path, $source, $v['version'], false, I18n::t('engine.reason.unpatched', ['version' => $v['version']]));
 		}
-		// fonts: required as soon as the manifest of lot L4 is shipped
 		if (is_file(Plugin::path('fonts/fonts.json')) && !is_readable(Plugin::path('fonts/ttf'))) {
 			return self::result('failing', $path, $source, $v['version'], true, I18n::t('engine.reason.fonts'));
 		}
@@ -696,7 +584,7 @@ final class Engine
 		}
 		try {
 			file_put_contents($dir . '/document.html', Document::html(Document::selftestDocument(), 'labelstudio'));
-			// same command line as a job: limits and sandbox included (plan 1.3)
+			// same limits and sandbox as a real job
 			$r = Wkhtmltopdf::render($path, $dir, 30, 20, 'labelstudio', self::SELFTEST_TIMEOUT);
 			if (!$r['ok'] || $r['pages'] !== 1 || $r['labels'] !== 1) {
 				$detail = trim(($r['errorCode'] ?? 'ENGINE_FAILED') . ' ' . ($r['message'] ?? ''));
@@ -710,10 +598,8 @@ final class Engine
 		$res = self::result('ok', $path, $source, $v['version'], true, null);
 		$sandbox = self::sandbox()['command'];
 		if ($sandbox) {
-			// the rendering works in the sandbox; is the network really cut there?
 			$isolated = self::networkIsolated($sandbox);
 			if ($isolated === false) {
-				// a sandbox that leaves the network open is not what the configuration asks for
 				$res = self::result('misconfigured', $path, $source, $v['version'], true, I18n::t('engine.reason.sandbox_network'));
 			}
 			$res['sandbox'] = ['configured' => true, 'program' => basename($sandbox[0]), 'networkIsolated' => $isolated];
@@ -726,7 +612,7 @@ final class Engine
 		return $res;
 	}
 
-	/** @return array<string, mixed> EngineState of openapi.yaml */
+	/** @return array<string, mixed> */
 	private static function result(string $state, ?string $path, ?string $source, ?string $version, ?bool $patched, ?string $reason): array
 	{
 		return [
@@ -739,16 +625,13 @@ final class Engine
 			'reason' => $reason,
 			'checkedAt' => Plugin::isoDate(time()),
 			'asyncWorker' => function_exists('fastcgi_finish_request'),
-			// sandbox of conf/labelstudio.conf (plan 1.3): null when none is configured
 			'sandbox' => null,
 			'renderVersion' => Document::usesStub() ? 'stub' : Plugin::VERSION,
 		];
 	}
 
 	/**
-	 * Caches the result and logs state changes (§ i.2):
-	 * ERR engine.unavailable on first detection, on every change,
-	 * then at most once per 24 hours; SYS engine.ok when back to ok.
+	 * Caches the result and logs state changes; a lasting failure is logged again every CHECK_TTL.
 	 * @param array<string, mixed> $result @param array<string, mixed>|null $cached
 	 * @return array<string, mixed>
 	 */
@@ -774,12 +657,11 @@ final class Engine
 				'path' => $result['path'], 'source' => $result['source'], 'version' => $result['version'],
 			]);
 		}
-		// a missing/misconfigured state is not "checked": it is recomputed on every request
 		self::cacheSave(['fingerprint' => $fp, 'checkedTs' => $now, 'result' => $result, 'lastErrLog' => $lastErrLog]);
 		return $result;
 	}
 
-	/** EngineCheck: forced check, engine.ok logged even if the state was already ok. @return array<string, mixed> */
+	/** Forced check, engine.ok always logged. @return array<string, mixed> */
 	public static function checkOnDemand(): array
 	{
 		$loc = self::locate();
@@ -791,30 +673,25 @@ final class Engine
 		return self::$state = self::remember($result, $fp, $cached, true);
 	}
 
-	/** Forgets the state of the request (after a setting change). */
 	public static function reset(): void
 	{
 		self::$state = null;
 	}
 
 	/**
-	 * Public view: path, source, reason, sandbox and versions reserved for the
-	 * configure right (the other users get the state only, security plan 2.1),
-	 * which also sees the path left in the table by an earlier version
-	 * (ignoredSetting: never run, to be moved to conf/labelstudio.conf).
+	 * Path, versions and reasons are only shown to users with the configure right.
 	 * @param array<string, mixed> $state @return array<string, mixed>
 	 */
 	public static function publicView(array $state, bool $configure): array
 	{
 		if (!$configure) {
-			// security plan 2.1: the state only, without the versions (wkhtmltopdf, plugin), path or reason
 			return [
 				'state' => (string)($state['state'] ?? 'missing'), 'name' => 'wkhtmltopdf', 'version' => null, 'patchedQt' => null,
 				'path' => null, 'source' => null, 'reason' => null, 'sandbox' => null, 'ignoredSetting' => null,
 			];
 		}
 		$state['sandbox'] ??= null;
-		// no longer worth a warning once the path is set in the configuration file
+		// path left in the settings table by an old version: reported until the configuration file has one
 		$state['ignoredSetting'] = Plugin::conf('wkhtmltopdf_path') === null ? Settings::legacyEnginePath() : null;
 		return $state;
 	}

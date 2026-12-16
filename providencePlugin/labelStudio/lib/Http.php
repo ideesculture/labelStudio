@@ -1,62 +1,42 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * JSON envelopes, errors, CSRF and reading of the body (CONTRAT.md § e.1 to e.3, e.8).
- */
+/** JSON envelopes, security headers, request checks and parameters. */
 final class Http
 {
 	public const MAX_BODY = 6 * 1024 * 1024;
 
-	/** Last JSON body read (raw text), for a second decoding into objects. */
+	/** Kept for rawBodyProperty(). */
 	public static ?string $lastRaw = null;
 
-	/** Tests only: body of the request (null: php://input, which the command line cannot fill). */
+	/** Tests only: php://input cannot be filled from the command line. */
 	public static ?string $inputOverride = null;
 
-	/** Header carrying a new CSRF token in the answers to a POST (plan 1.1). */
 	public const CSRF_HEADER = 'X-CSRF-Token';
 
-	/**
-	 * Content Security Policy of the HTML pages of the plugin: Vue
-	 * application, fallback and message pages. Nothing inline: the start-up
-	 * data are a JSON data element, scripts and styles are files of LsAssets.
-	 */
+	/** Plugin pages. Nothing inline: start-up data is a JSON element, see jsonScript(). */
 	public const CSP_PAGE = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'";
 
-	/** Policy of the answers that are not pages: JSON, static files, plain text, redirections. */
+	/** Answers that are not pages. */
 	public const CSP_DATA = "default-src 'none'; frame-ancestors 'self'";
 
-	/**
-	 * Policy of the PDF files. The built-in viewers of the browsers show a PDF
-	 * (tab or frame) through a plugin document governed by object-src: the
-	 * file itself is allowed there, nothing else.
-	 */
+	/** The built-in PDF viewers of the browsers need object-src. */
 	public const CSP_PDF = "default-src 'none'; object-src 'self'; frame-ancestors 'self'";
 
-	/** Directives added to the policy of Providence on its own pages (installation screen). */
+	/** Added to the policy of Providence on its own pages. */
 	private const CSP_CORE_EXTRA = ["object-src 'none'", "base-uri 'self'", "frame-ancestors 'self'"];
 
-	/** Browser features the plugin never uses, denied to its pages and to their frames. */
 	public const PERMISSIONS_POLICY = 'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=()';
 
-	/** Flags of the JSON written inside an HTML element: no value can close the element or the attribute. */
+	/** No value can close the element or the attribute. */
 	public const JSON_HTML = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 
-	/** Error code -> HTTP status (§ e.8). */
 	public const STATUS = [
 		'BAD_REQUEST' => 400,
 		'VALIDATION_FAILED' => 422,
@@ -119,11 +99,7 @@ final class Http
 		return is_string($json) ? $json : '{"ok":false,"error":{"code":"INTERNAL_ERROR","message":"JSON"}}';
 	}
 
-	/**
-	 * Envelope carrying a new CSRF token in meta.csrfToken (answer to a POST
-	 * whose token was accepted, success or error alike).
-	 * @param array<string, mixed> $payload @return array<string, mixed>
-	 */
+	/** @param array<string, mixed> $payload @return array<string, mixed> */
 	public static function withCsrfToken(array $payload, string $token): array
 	{
 		$meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
@@ -133,12 +109,8 @@ final class Http
 	}
 
 	/**
-	 * Security headers of an answer of the plugin (plan 1.4).
-	 * @param string|null $csp Content-Security-Policy, null to leave it to the caller
-	 * @param bool $isolate Cross-Origin-Opener-Policy: same-origin. False for
-	 *   the pages that the launcher opens in a tab: Providence pages send no
-	 *   such policy, and a page that does is cut from its opener, even of the
-	 *   same origin (window.opener null, see src/lib/host.js closeApp).
+	 * @param string|null $csp null: left to the caller
+	 * @param bool $isolate false for pages opened in a tab by Providence: COOP would set window.opener to null
 	 * @return array<string, string>
 	 */
 	public static function securityHeaders(?string $csp, bool $isolate = true): array
@@ -160,17 +132,14 @@ final class Http
 		return $headers;
 	}
 
-	/**
-	 * Sets the security headers on the Providence response (ResponseHTTP),
-	 * replacing those that index.php of the core sets for every request.
-	 */
+	/** Replaces the headers set by index.php of Providence. */
 	public static function applySecurityHeaders(object $response, ?string $csp, bool $isolate = true): void
 	{
 		foreach (self::securityHeaders($csp, $isolate) as $name => $value) {
 			$response->addHeader($name, $value, true);
 		}
 		if (method_exists($response, 'clearHeader')) {
-			// legacy header of the core (Internet Explorer), with its permissive policy
+			// legacy Internet Explorer header of Providence, with a permissive policy
 			$response->clearHeader('X-Content-Security-Policy');
 			if (!$isolate) {
 				$response->clearHeader('Cross-Origin-Opener-Policy');
@@ -178,10 +147,7 @@ final class Http
 		}
 	}
 
-	/**
-	 * Policy of Providence, for its own pages rendered by the plugin, completed
-	 * with the directives it lacks (objects, base address, framing).
-	 */
+	/** Policy of Providence, completed with the directives it lacks. */
 	public static function extendCorePolicy(?string $core): string
 	{
 		$parts = array_values(array_filter(array_map('trim', explode(';', (string)$core)), static fn (string $p): bool => $p !== ''));
@@ -195,8 +161,7 @@ final class Http
 	}
 
 	/**
-	 * JSON data element (<script type="application/json">): read by the
-	 * scripts, never run, so allowed by a policy without 'unsafe-inline'.
+	 * Data element, never run, so allowed without 'unsafe-inline'.
 	 * @param array<string, mixed> $data
 	 */
 	public static function jsonScript(string $id, array $data): string
@@ -205,23 +170,14 @@ final class Http
 			. (string)json_encode($data, self::JSON_HTML) . '</script>';
 	}
 
-	/** Longest value of a request parameter read by the plugin (bytes). */
+	/** Bytes. */
 	public const PARAM_MAX = 2000;
 
 	/**
-	 * Request parameter read as a string, without the getParameter() of the
-	 * core: when the type does not match (an array, ?x[]=1, or a non-integer
-	 * for pInteger), it ends the request with die(), the value echoed in a
-	 * text/html answer without any of the plugin headers. Looked up in the
-	 * order of the core: query string, form, then path parameters
-	 * (.../name/value of the URL, set by the request dispatcher). NUL bytes
-	 * removed; query string and path values decoded once more by rawurldecode,
-	 * as the getParameter() of the core did for them (pString); form values
-	 * (POST) taken as they are, as LsHost/Open always read them.
-	 * @param list<string> $sources parameter sets of the core request, in order
-	 * @return string|null '' when missing; null when not a string, longer than
-	 *   $max or holding control characters (the caller answers with its usual
-	 *   error)
+	 * Replaces getParameter() of Providence, which ends the request with die() on a type mismatch.
+	 * Same lookup order and, except for POST, same extra rawurldecode().
+	 * @param list<string> $sources
+	 * @return string|null '' when missing, null when invalid
 	 */
 	public static function param(object $request, string $name, int $max = self::PARAM_MAX, array $sources = ['GET', 'POST', 'PATH']): ?string
 	{
@@ -252,9 +208,7 @@ final class Http
 	}
 
 	/**
-	 * True when a parameter of the request is an array (?x[]=1): the plugin
-	 * never takes one, and the core functions it calls (ResultContext, for the
-	 * selections of a search) would end the request with die() on reading it.
+	 * Array parameters (?x[]=1) make ResultContext of Providence end the request with die().
 	 * @param list<string> $sources
 	 */
 	public static function hasArrayParam(object $request, array $sources = ['GET', 'POST', 'PATH']): bool
@@ -270,11 +224,7 @@ final class Http
 		return false;
 	}
 
-	/**
-	 * Request parameter read as a whole number (digits only, at most
-	 * 2,147,483,647), with the rules of param().
-	 * @return int|false|null null when missing or empty, false when invalid
-	 */
+	/** @return int|false|null null when missing or empty, false when invalid */
 	public static function intParam(object $request, string $name, array $sources = ['GET', 'POST', 'PATH']): int|false|null
 	{
 		$value = self::param($request, $name, 10, $sources);
@@ -287,20 +237,13 @@ final class Http
 		return (int)$value;
 	}
 
-	/** Origin of the site (scheme, host, port). */
 	public static function siteOrigin(): string
 	{
 		$host = (string)($_SERVER['HTTP_HOST'] ?? (defined('__CA_SITE_HOSTNAME__') ? __CA_SITE_HOSTNAME__ : ''));
 		return (self::isHttps() ? 'https' : 'http') . '://' . $host;
 	}
 
-	/**
-	 * True when the request reached the site over HTTPS: HTTPS set by the web
-	 * server, or X-Forwarded-Proto: https sent by a reverse proxy declared in
-	 * trusted_proxies of conf/labelstudio.conf (security plan 2.5). The header
-	 * of any other client is ignored: a direct client could otherwise choose
-	 * the origin the plugin compares the Origin header with.
-	 */
+	/** X-Forwarded-Proto is only read from trusted_proxies: any other client could choose the expected origin. */
 	public static function isHttps(): bool
 	{
 		if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
@@ -310,17 +253,11 @@ final class Http
 		if (!is_string($forwarded) || $forwarded === '') {
 			return false;
 		}
-		// several proxies: the first value is the one of the proxy that the browser reached
+		// several proxies: the first value comes from the one the browser reached
 		$first = strtolower(trim(explode(',', $forwarded)[0]));
 		return $first === 'https' && self::fromTrustedProxy();
 	}
 
-	/**
-	 * True when the peer of the request (REMOTE_ADDR) is a reverse proxy
-	 * declared in trusted_proxies of conf/labelstudio.conf: list of IP
-	 * addresses or CIDR ranges (IPv4 or IPv6), as a list or a string separated
-	 * by commas or spaces. False when the key is missing or empty.
-	 */
 	public static function fromTrustedProxy(): bool
 	{
 		$peer = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -335,7 +272,7 @@ final class Http
 		return false;
 	}
 
-	/** Entries of trusted_proxies (conf/labelstudio.conf). @return list<string> */
+	/** @return list<string> */
 	public static function trustedProxies(): array
 	{
 		$conf = Plugin::conf('trusted_proxies');
@@ -348,7 +285,7 @@ final class Http
 		return array_values(array_filter(array_map(static fn ($v): string => is_string($v) ? trim($v) : '', $conf), static fn (string $v): bool => $v !== ''));
 	}
 
-	/** True when $ip is the address $range or belongs to the CIDR range $range (same family). */
+	/** $range: address or CIDR range. */
 	public static function ipInRange(string $ip, string $range): bool
 	{
 		$bits = null;
@@ -381,13 +318,7 @@ final class Http
 		return (ord($a[$bytes]) & $mask) === (ord($b[$bytes]) & $mask);
 	}
 
-	/**
-	 * True when the body of the request is declared as JSON (Content-Type:
-	 * application/json, parameters such as charset allowed). Every POST of
-	 * the API must declare it (security plan 2.5): a form or a text/plain
-	 * request, the only ones a page of another site can send without a
-	 * preflight request, is refused.
-	 */
+	/** Required on every POST: another site cannot send this type without a preflight request. */
 	public static function isJsonContentType(): bool
 	{
 		$type = $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '';
@@ -397,26 +328,18 @@ final class Http
 		return strtolower(trim(explode(';', $type, 2)[0])) === 'application/json';
 	}
 
-	/**
-	 * True when the browser says that the request comes from another site
-	 * (Sec-Fetch-Site: cross-site, security plan 2.5). Missing header (older
-	 * browsers, command-line clients): false, the other checks apply.
-	 */
+	/** False when the header is missing (older browsers): the other checks apply. */
 	public static function crossSiteFetch(): bool
 	{
 		$site = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
 		return is_string($site) && strtolower(trim($site)) === 'cross-site';
 	}
 
-	/** Tests only: called with the path just before streamFile() opens it (a file removed in between). */
+	/** Tests only: called just before streamFile() opens the file. */
 	public static ?\Closure $beforeOpen = null;
 
 	/**
-	 * Sends the headers of the Providence response (ResponseHTTP::sendHeaders)
-	 * and then the file in pieces, without reading it whole into memory
-	 * (security plan 2.2). The headers, security ones included, must be set
-	 * beforehand; the content of the response stays empty, so the later
-	 * sendResponse() of the core adds nothing (its headers are already sent).
+	 * Sends the headers already set, then the file in chunks. Leave the response content empty.
 	 * @return int bytes sent, -1 when the file cannot be opened
 	 */
 	public static function streamFile(object $response, string $path, int $chunk = 65536): int
@@ -450,7 +373,7 @@ final class Http
 		return $sent;
 	}
 
-	/** True if the Origin header is missing or equal to the origin of the site. */
+	/** True if the Origin header is missing or is the site itself. */
 	public static function originAllowed(): bool
 	{
 		self::noteUndeclaredProxy();
@@ -462,14 +385,13 @@ final class Http
 		if (strcasecmp($origin, self::siteOrigin()) === 0) {
 			return true;
 		}
-		// HTTPS ended by a reverse proxy that is not declared in trusted_proxies: the web server sees http, the
-		// browser sends https://<this host>. A browser only sends that origin from the real site itself, so it is
-		// accepted for this comparison only; X-Forwarded-Proto stays ignored everywhere else (isHttps)
+		// HTTPS ended by an undeclared proxy: PHP sees http, the browser sends https://<this host>.
+		// Safe here: only the real site has that origin.
 		$host = self::validHost();
 		return $host !== null && strcasecmp($origin, 'https://' . $host) === 0;
 	}
 
-	/** Host header of the request when it is a plain host name or address, with an optional port; otherwise null. */
+	/** Host header when well formed, otherwise null. */
 	public static function validHost(): ?string
 	{
 		$host = $_SERVER['HTTP_HOST'] ?? null;
@@ -479,15 +401,10 @@ final class Http
 		return preg_match('/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?$/D', $host) ? $host : null;
 	}
 
-	/** Tests only: set once the undeclared proxy has been reported by this process. */
+	/** Reported by this process. Public for the tests. */
 	public static bool $proxyNoted = false;
 
-	/**
-	 * X-Forwarded-Proto: https received from an address that is not in
-	 * trusted_proxies: written once to the event log (once per process, and
-	 * at most once a day when the cache of Providence is available), so that
-	 * the administrator can declare the proxy.
-	 */
+	/** Tells the administrator, once a day, that a proxy is missing from trusted_proxies. */
 	private static function noteUndeclaredProxy(): void
 	{
 		$forwarded = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
@@ -514,7 +431,7 @@ final class Http
 		]);
 	}
 
-	/** Reads and decodes the JSON body. @return array<string, mixed>|null null if unreadable */
+	/** @return array<string, mixed>|null null if unreadable */
 	public static function readJsonBody(?string &$errorCode = null): ?array
 	{
 		$length = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
@@ -539,10 +456,7 @@ final class Http
 		return $data;
 	}
 
-	/**
-	 * Property of the last JSON body, decoded into objects (stdClass): empty
-	 * objects stay objects, as required by the validation of templates.
-	 */
+	/** Decoded as objects: template validation must tell {} from []. */
 	public static function rawBodyProperty(string $name): mixed
 	{
 		if (self::$lastRaw === null) {
@@ -552,7 +466,7 @@ final class Http
 		return ($obj instanceof \stdClass && property_exists($obj, $name)) ? $obj->{$name} : null;
 	}
 
-	/** Same-origin return path (starts with / but not //), otherwise null. */
+	/** Local path only (not //host), otherwise null. */
 	public static function safeReturnPath(?string $value): ?string
 	{
 		if ($value === null || $value === '') {

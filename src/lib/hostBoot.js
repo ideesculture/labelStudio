@@ -1,24 +1,16 @@
-// Start-up data written by the plugin host page (CONTRAT.md § g). Read from a JSON data element
-// <script type="application/json" id="labelstudio-boot">, which a strict Content Security Policy allows (no inline
-// script runs); otherwise from the global window.LABELSTUDIO_BOOT written by an inline script, as the host pages
-// written before that element do. Without either: stand-alone demo (development server, demo build); the plugin
-// build refuses to start.
-//
-// Defence in depth: the addresses of the data (API, assets, return) must be of the origin of the page, so that the
-// CSRF token and the requests can never leave for another origin; the element is looked for without trusting
-// named properties of the document (DOM clobbering), and refused when several elements carry its id.
+// Start-up data of the host page: JSON data element (allowed by a strict CSP), or window.LABELSTUDIO_BOOT of older host
+// pages. Its addresses must be of the page origin, so that the CSRF token cannot leave for another one. The element is
+// protected from DOM clobbering, and refused when its id is duplicated
 
-/** Id of the JSON data element of the host page. */
 export const BOOT_ELEMENT_ID = 'labelstudio-boot'
 
-// Addresses of the start-up data: same origin as the page (relative or absolute)
 const SAME_ORIGIN_KEYS = ['apiBase', 'assetsBase', 'printBase', 'fontsBase', 'returnUrl', 'caUrlRoot']
 
 class BootError extends Error {}
 
 const isPlainObject = (v) => Object.prototype.toString.call(v) === '[object Object]'
 
-// The element, read through the methods of Document.prototype (a named element cannot replace them)
+// Through Document.prototype: a named element cannot replace its methods
 function readElement() {
   const found = Document.prototype.querySelectorAll.call(document, '[id="' + BOOT_ELEMENT_ID + '"]')
   if (found.length === 0) return null
@@ -45,7 +37,7 @@ function checkOrigins(data) {
     } catch {
       target = null
     }
-    // http(s) only (blob:, data:, javascript:… refused), of the origin of the page
+    // blob:, data:, javascript:… refused
     if (!target || !['http:', 'https:'].includes(target.protocol) || target.origin !== location.origin) {
       throw new BootError(key + ' is not an address of this site')
     }
@@ -53,10 +45,7 @@ function checkOrigins(data) {
   return data
 }
 
-/**
- * Start-up data of the host page: { boot, error }. boot: the object (null in the demo or when refused); error:
- * why it was refused (technical text, for the error screen and the console), null otherwise.
- */
+/** { boot, error }. boot: null in the demo or when refused; error: technical reason of the refusal, else null. */
 export function loadHostBoot() {
   if (typeof document === 'undefined' || typeof location === 'undefined') return { boot: null, error: null }
   try {
@@ -77,7 +66,6 @@ export function loadHostBoot() {
   }
 }
 
-/** Start-up object of the host page (a plain object), or null (demo, or refused). Read again at every call. */
 export function readHostBoot() {
   return loadHostBoot().boot
 }

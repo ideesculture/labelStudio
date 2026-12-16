@@ -1,13 +1,12 @@
 <script>
-// Identical labels (sheets, copies, thumbnails) share one rendering: the node is cloned
+// Identical labels share one rendering: the node is cloned
 const cache = new Map()
-// Renderings kept in the cache (the oldest one goes first)
+// the oldest one goes first
 const CACHE_SIZE = 300
 </script>
 
 <script setup>
-// Label rendered by the shared engine (LabelStudioPrint.renderLabel): the node is built outside Vue's
-// reactivity, then mounted in the box. The editor handles are laid on top (LabelCanvas).
+// Node built by the shared engine (LabelStudioPrint.renderLabel) outside Vue's reactivity, then mounted
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { lsp, fontsEpoch, initFonts } from '../lib/engine'
 import { fieldLabel, todayText } from '../lib/fields'
@@ -18,18 +17,15 @@ const props = defineProps({
   record: { type: Object, default: null },
   mode: { type: String, default: 'filled' },
   cut: { type: Boolean, default: false },
-  // Image library of the rendered template
   images: { type: Array, default: () => [] },
-  // Field definitions of the rendered template: their labels are shown in "fields" mode
   fields: { type: Object, default: null },
 })
 
 initFonts()
 const host = ref(null)
 
-// Labels of the fields of the template, by source
 const fieldLabels = computed(() => Object.fromEntries(Object.entries(props.fields || {}).map(([k, d]) => [k, d && d.label])))
-// "fields" mode shows the field labels of the template: two templates that differ only by them must not share a rendering
+// in "fields" mode, templates that differ only by their labels must not share a rendering
 const key = computed(() => JSON.stringify([props.label, props.elements, props.mode, props.cut, props.record,
   (props.images || []).map((i) => i.id + ':' + (i.src || '').length), props.mode === 'fields' ? fieldLabels.value : null, fontsEpoch.value]))
 
@@ -64,7 +60,7 @@ function paint() {
   const n = nodeFor(key.value)
   host.value.replaceChildren(n)
 }
-// First render is immediate; afterwards at most one render every REPAINT_INTERVAL ms (moves in the editor)
+// First render at once, then at most one per REPAINT_INTERVAL ms
 const REPAINT_INTERVAL = 100
 function schedule() {
   if (timer) return

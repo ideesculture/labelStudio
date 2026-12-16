@@ -1,38 +1,22 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Label templates (labelstudio_templates): visibility and rights
- * (CONTRAT.md § e.9, D1 to D3), revision, soft deletion, event log.
- */
+/** Label templates: visibility, rights, revisions and soft deletion. */
 final class TemplateStore
 {
 	public const LIST_DEFAULT = 200;
 	public const LIST_MAX = 500;
 	public const PREVIEW_MAX = 60000;
 
-	/** Signatures of the thumbnail formats, by media type of the data: URI. */
 	private const PREVIEW_SIGNATURES = ['png' => "\x89PNG\r\n\x1A\n", 'jpeg' => "\xFF\xD8\xFF"];
 
-	/**
-	 * Thumbnail of a template (security plan 2.7): data: URI of a PNG or JPEG
-	 * image, PREVIEW_MAX characters at most, strict base64 (alphabet and
-	 * padding only, no spaces) whose decoded content starts with the signature
-	 * of the declared type, as for the images of the template.
-	 */
+	/** PNG or JPEG data: URI in strict base64, whose content matches the declared type. */
 	public static function isValidPreview(mixed $preview): bool
 	{
 		if (!is_string($preview) || strlen($preview) > self::PREVIEW_MAX
@@ -49,14 +33,12 @@ final class TemplateStore
 		return Schema::db();
 	}
 
-	/** @return array<string, mixed>|null raw row, deleted ones included */
+	/** Deleted ones included. @return array<string, mixed>|null */
 	public static function row(int $id): ?array
 	{
 		$res = self::db()->query('SELECT * FROM labelstudio_templates WHERE template_id = ?', [$id]);
 		return ($res && $res->nextRow()) ? $res->getRow() : null;
 	}
-
-	// ------------------------------------------------------------------ rights (§ e.9)
 
 	public static function isVisible(\ca_users $user, array $row): bool
 	{
@@ -74,7 +56,6 @@ final class TemplateStore
 		}
 	}
 
-	/** Right to edit and delete a template, according to its current scope. */
 	public static function isEditable(\ca_users $user, array $row): bool
 	{
 		if ((int)$row['deleted']) {
@@ -83,7 +64,6 @@ final class TemplateStore
 		return self::canWriteScope($user, (string)$row['scope'], $row['group_id'] !== null ? (int)$row['group_id'] : null, (int)$row['user_id']);
 	}
 
-	/** Right to write in a scope (creation or update). */
 	public static function canWriteScope(\ca_users $user, string $scope, ?int $groupId, ?int $ownerId): bool
 	{
 		$admin = Access::isAdministrator($user);
@@ -104,10 +84,7 @@ final class TemplateStore
 		return false;
 	}
 
-	// ------------------------------------------------------------------ reading
-
 	/**
-	 * Visible templates, filtered and paginated.
 	 * @param array<string, mixed> $f table, types (list of codes), scope, q, withJson, offset, limit
 	 * @return array{0: list<array<string, mixed>>, 1: int}
 	 */
@@ -130,7 +107,7 @@ final class TemplateStore
 			$where[] = 'name LIKE ?';
 			$params[] = '%' . addcslashes((string)$f['q'], '%_\\') . '%';
 		}
-		// visibility, in SQL (§ e.9)
+		// Same rules as isVisible(), in SQL.
 		$uid = (int)$user->getPrimaryKey();
 		if (!Access::isAdministrator($user)) {
 			$vis = ["scope = 'global'", "(scope = 'user' AND user_id = " . $uid . ')'];
@@ -170,7 +147,7 @@ final class TemplateStore
 		return [$out, $total];
 	}
 
-	/** Visible template, otherwise NOT_FOUND (same response as for a template that does not exist). @return array<string, mixed> */
+	/** Hidden and missing templates give the same NOT_FOUND. @return array<string, mixed> */
 	public static function getVisible(\ca_users $user, int $id): array
 	{
 		$row = self::row($id);
@@ -180,14 +157,14 @@ final class TemplateStore
 		return $row;
 	}
 
-	/** Field definitions of a stored template (key -> FieldDef). @return array<string, array<string, mixed>> */
+	/** @return array<string, array<string, mixed>> key -> definition */
 	public static function fieldsOf(array $row): array
 	{
 		$tpl = json_decode((string)$row['json'], true);
 		return (is_array($tpl) && is_array($tpl['fields'] ?? null)) ? $tpl['fields'] : [];
 	}
 
-	/** TemplateRecord of openapi.yaml. @return array<string, mixed> */
+	/** @return array<string, mixed> */
 	public static function toApi(\ca_users $user, array $row, bool $withJson): array
 	{
 		$group = null;
@@ -212,7 +189,7 @@ final class TemplateStore
 			'createdOn' => Plugin::isoDate((int)$row['created_on']),
 			'updatedOn' => Plugin::isoDate((int)$row['updated_on']),
 			'updatedBy' => self::userName((int)$row['updated_by']),
-			// a thumbnail saved before the strict check (security plan 2.7) that fails it is left out
+			// Thumbnails stored before the strict check may be invalid.
 			'preview' => isset($row['preview']) && $row['preview'] !== '' && self::isValidPreview((string)$row['preview']) ? (string)$row['preview'] : null,
 		];
 		if ($withJson && isset($row['json'])) {
@@ -246,7 +223,7 @@ final class TemplateStore
 		return $cache[$userId];
 	}
 
-	/** Groups of openapi.yaml: groups of the user, all of them for the administrator. @return list<array<string, mixed>> */
+	/** Own groups, or all of them for an administrator. @return list<array<string, mixed>> */
 	public static function groupsFor(\ca_users $user): array
 	{
 		$mine = Access::groupIds($user);
@@ -262,12 +239,10 @@ final class TemplateStore
 		return $out;
 	}
 
-	// ------------------------------------------------------------------ writing
-
 	/**
-	 * TemplateSave. $template is the object form of the JSON received.
-	 * @param array<string, mixed> $body body decoded as an array (id, revision, scope, groupId, preview)
-	 * @return array<string, mixed> TemplateRecord
+	 * @param array<string, mixed> $body
+	 * @param mixed $template object form of the JSON received
+	 * @return array<string, mixed>
 	 */
 	public static function save(\ca_users $user, array $body, mixed $template): array
 	{
@@ -318,7 +293,6 @@ final class TemplateStore
 		if (!self::canWriteScope($user, $scope, $groupId, $scope === 'user' ? $ownerId : null)) {
 			throw new ApiException('FORBIDDEN', $scope === 'user' ? I18n::t('template.error.cannot_write_user') : I18n::t('template.error.cannot_publish'), ['requiredRight' => $scope === 'user' ? 'editTemplates' : 'manageShared']);
 		}
-		// template
 		if (!$template instanceof \stdClass) {
 			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/template', 'message' => I18n::t('template.error.json_object_expected')]]]);
 		}
@@ -337,10 +311,10 @@ final class TemplateStore
 			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/template/table', 'message' => I18n::t('template.error.table_not_enabled')]]]);
 		}
 		if ($old && (int)$old['table_num'] !== (int)\Datamodel::getTableNum($table)) {
-			// changing the table is allowed, but the former definitions no longer hold
+			// The old field definitions do not hold for another table.
 			$old['json'] = '{}';
 		}
-		// custom display templates limited to the table of the template (Q-L2-1), for everyone, configure right included
+		// Applies to everyone, configure right included.
 		$cross = [];
 		foreach ((array)$template->fields as $key => $def) {
 			$d = json_decode((string)json_encode($def), true);
@@ -351,7 +325,7 @@ final class TemplateStore
 		if ($cross) {
 			throw new ApiException('VALIDATION_FAILED', I18n::t('template.error.cross_table'), ['errors' => $cross]);
 		}
-		// authorised display templates (§ e.6): catalogue, previous version of the same template, or configure right
+		// Without the configure right, only definitions of the catalogue or of the previous version.
 		if (!Access::can($user, 'configure')) {
 			$previous = $old ? self::fieldsOf($old) : [];
 			$bad = [];
@@ -369,7 +343,6 @@ final class TemplateStore
 				throw new ApiException('VALIDATION_FAILED', null, ['errors' => $bad]);
 			}
 		}
-		// columns copied, scope and group rewritten
 		$template->scope = $scope;
 		$template->group = $scope === 'group' ? self::groupInfo((int)$groupId)['code'] : null;
 		$json = (string)json_encode($template, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -409,7 +382,6 @@ final class TemplateStore
 		return self::toApi($user, $row, true);
 	}
 
-	/** TemplateDelete: soft deletion. */
 	public static function delete(\ca_users $user, array $body): int
 	{
 		$id = $body['id'] ?? null;
@@ -432,7 +404,7 @@ final class TemplateStore
 		return $id;
 	}
 
-	/** TemplateDuplicate: personal copy of a visible template. @return array<string, mixed> */
+	/** Creates a personal copy. @return array<string, mixed> */
 	public static function duplicate(\ca_users $user, array $body): array
 	{
 		$id = $body['id'] ?? null;

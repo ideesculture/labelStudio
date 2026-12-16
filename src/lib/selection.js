@@ -1,7 +1,5 @@
-// Real selection of records (CONTRAT.md § g.4): replaces data/context.js when the plugin host page
-// provides LABELSTUDIO_BOOT. At start-up, the selection is frozen (POST Selection), then the URL carries
-// sel= (a reload reads the same selection again). Field values depend on the chosen template:
-// they are read in batches of limits.recordsPerRequest (POST Records), with progress reporting.
+// Selection of the host page, frozen at start-up (POST Selection); sel= in the URL lets a reload read it again.
+// Values depend on the template: read in batches of limits.recordsPerRequest (POST Records)
 import { reactive } from 'vue'
 import { api, apiMode, boot } from './api'
 import { getEntry } from './library'
@@ -19,9 +17,9 @@ const KIND = {
 export const selection = reactive({
   ready: false, error: null, sel: null, kind: 'record', kindLabel: '', back: t('Close'), title: '', table: null,
   ids: [], types: {}, count: 0, denied: 0, returnUrl: null,
-  // records for the current template: {_id, _type, _title, ...values}
+  // for the current template: {_id, _type, _title, ...values}
   records: [], recordsKey: null, loading: false, progress: 0, fieldErrors: {}, missing: 0,
-  // error of the last record reading (loadRecords): shown by the print screens with a way to read again
+  // of the last loadRecords: shown with a way to read again
   recordsError: null,
 })
 
@@ -32,7 +30,7 @@ function applySelection(d) {
   })
 }
 
-/** Freezes or re-reads the selection of the host page. */
+/** Freezes or reads again. */
 export async function initSelection() {
   if (!apiMode) return
   const c = boot.context || {}
@@ -45,7 +43,7 @@ export async function initSelection() {
       if (c.ctx === 'set') req.setId = c.setId
       if (c.ctx === 'find') req.findType = c.findType
       applySelection((await api.post('Selection', req)).data)
-      // The URL now carries the frozen selection, no longer the context
+      // the URL now carries the frozen selection instead of the context
       const u = new URL(location.href)
       for (const k of ['ctx', 'id', 'set_id', 'find_type']) u.searchParams.delete(k)
       u.searchParams.set('sel', selection.sel)
@@ -63,7 +61,7 @@ function flatten(rv) {
   return { ...rv.values, _id: rv.id, _type: rv.type, _title: rv.title }
 }
 
-// Records request body for a template: templateId if it is saved, otherwise its fields
+// templateId of a saved template, otherwise the fields
 function fieldsRequest(template) {
   const e = template && template.id ? getEntry(template.id) : null
   if (e && e.serverId) return { key: 's' + e.serverId + ':' + e.revision, body: { templateId: e.serverId } }
@@ -72,7 +70,7 @@ function fieldsRequest(template) {
   return { key: 'f' + JSON.stringify(fields), body: { fields } }
 }
 
-// priority: of the Records requests in the POST queue (lib/api.js PRIORITIES)
+// priority: see PRIORITIES in lib/api.js
 async function fetchValues(table, ids, body, onBatch, priority = 'user') {
   const per = (boot.limits && boot.limits.recordsPerRequest) || 1000
   const out = []
@@ -89,7 +87,7 @@ async function fetchValues(table, ids, body, onBatch, priority = 'user') {
 }
 
 let pending = null
-/** Loads the values of all the records of the selection for this template (no effect in the demo). */
+/** No effect in the demo. */
 export async function loadRecords(template) {
   if (!apiMode || !template || !selection.ids.length) return
   const { key, body } = fieldsRequest(template)
@@ -98,11 +96,10 @@ export async function loadRecords(template) {
   selection.loading = true
   selection.progress = 0
   selection.recordsError = null
-  // what the server reports for the previous template no longer applies
+  // reported for the previous template
   selection.fieldErrors = {}
   selection.missing = 0
-  // pending is set before the work starts: without fields to read, the work ends synchronously and its
-  // finally block must already find it
+  // set before the work starts: without fields, it ends synchronously and its finally block must find pending
   const job = { key, p: null }
   pending = job
   job.p = (async () => {
@@ -118,7 +115,7 @@ export async function loadRecords(template) {
       }
       selection.recordsKey = key
     } catch (e) {
-      // values of another template must not be printed in place of these: the records are emptied
+      // values of another template must never be printed in place of these
       if (pending === job) {
         selection.records = []
         selection.recordsKey = null
@@ -131,23 +128,18 @@ export async function loadRecords(template) {
   return job.p
 }
 
-// First record of the selection for the thumbnails (TemplateThumb): one request per template, the answers of
-// the last SAMPLES_MAX templates kept in memory. Key: that of the record request (saved template and revision,
-// or fields of the template).
+// First record for the thumbnails: one request per template, the last SAMPLES_MAX answers are kept
 const SAMPLES_MAX = 50
 const samples = new Map() // key -> { record, promise }
 
-/** Key of the first record of the selection for this template; null when there is nothing to read. */
+/** null when there is nothing to read. */
 export function sampleKey(template) {
   if (!apiMode || !template || !selection.ids.length) return null
   const { key, body } = fieldsRequest(template)
   return body.templateId || body.fields.length ? key : null
 }
 
-/**
- * First record of the selection for this template: { record, promise }. record: the record already read (null
- * until then, or when it cannot be read); promise: resolved with the record. One request per key.
- */
+/** record: null until read, or when it cannot be read; promise: resolved with the record. One request per key. */
 export function readSample(template) {
   const key = sampleKey(template)
   if (!key) return { record: null, promise: Promise.resolve(null) }
@@ -158,7 +150,7 @@ export function readSample(template) {
   } else {
     const { body } = fieldsRequest(template)
     s = { record: null, promise: null }
-    // thumbnail: after the actions of the user waiting with it
+    // after the actions the user waits for
     s.promise = fetchValues(selection.table, selection.ids.slice(0, 1), body, null, 'background')
       .then((r) => (s.record = r.records[0] || null))
       .catch(() => null)

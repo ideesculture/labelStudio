@@ -1,7 +1,7 @@
 {
  "schemaVersion": 2,
  "name": "Essai de fidélité",
- "description": "Modèle d'essai du contrôle de fidélité (CONTRAT.md § i.9, point 1).",
+ "description": "Test template of the preview/PDF comparison.",
  "table": "ca_objects",
  "types": [],
  "scope": "user",

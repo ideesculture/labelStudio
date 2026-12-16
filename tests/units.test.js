@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { clamp, round, fmt } from '../src/lib/units.js'
 
-// lib/units in the language of the host page (the number format is chosen when lib/i18n.js is loaded)
+// lib/i18n.js chooses the number format when it is loaded
 async function unitsIn(locale) {
   window.LABELSTUDIO_BOOT = { locale }
   vi.resetModules()
@@ -72,7 +72,7 @@ describe('lib/units', () => {
       expect(parseNumber('-3,25')).toBe(-3.25)
       expect(parseNumber('\u22123,25')).toBe(-3.25)
       expect(parseNumber('150 %')).toBe(150)
-      // comma and point together: the last one is the decimal separator, the other one separates thousands
+      // the last one is the decimal separator
       expect(parseNumber('1,234.5')).toBe(1234.5)
       expect(parseNumber('1.234,5')).toBe(1234.5)
       expect(parseNumber('1,234,567.25')).toBe(1234567.25)

@@ -1,11 +1,6 @@
 // @vitest-environment node
-// The compiled interface of the plugin under a strict Content Security Policy (script-src 'self', no
-// 'unsafe-inline' nor 'unsafe-eval'): no code built from text, no script injected as text, no copy of the engine
-// (loaded by URL from the plugin), no console.log/debug/info, no source map, no demonstration switch. Checked on
-// the committed build (providencePlugin/labelStudio/ui/dist, which the CI compares with a new build) and on a
-// build of the current sources made here in a temporary folder, so that a change of the sources that brings
-// one of them back fails npm run check at once. Also: no inner HTML in the sources, integrity of the vendored QR
-// code generator served by the plugin.
+// The compiled interface must run under a strict CSP (no 'unsafe-inline' nor 'unsafe-eval'): checked on the committed
+// build and on a build of the current sources. Also: no inner HTML in the sources, integrity of the vendored QR code
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -59,7 +54,7 @@ for (const [which, b] of Object.entries(builds)) {
       const injected = []
       for (const s of scripts) {
         for (const m of s.code.matchAll(/createElement\(\s*["']script["']\s*\)/g)) {
-          // the statement that follows, up to the element being added to the document
+          // the statement that follows, up to the insertion in the document
           const after = s.code.slice(m.index, m.index + 400)
           const statement = after.slice(0, after.search(/appendChild|insertBefore|\.append\(|\.prepend\(/) + 1 || after.length)
           if (/\.(?:textContent|text|innerHTML|innerText)\s*=/.test(statement) || !/\.src\s*=/.test(statement)) injected.push(s.name + ': ' + statement)
@@ -113,7 +108,7 @@ describe('sources', () => {
 })
 
 describe('vendored QR code generator (print/vendor/qrcode.js)', () => {
-  // qrcode-generator 2.0.4 (npm), file dist/qrcode.js, under a first line of comment added by the plugin
+  // qrcode-generator 2.0.4 (npm), dist/qrcode.js, under a first comment line added by the plugin
   const SHA256_FILE = 'c43be367934c2335052caec63c3dc19b95ae368c15624b818d15b0e02b4e9ee1'
   const SHA256_UPSTREAM = '79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c'
   const text = fs.readFileSync(path.join(PLUGIN, 'print/vendor/qrcode.js'))

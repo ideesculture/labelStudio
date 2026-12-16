@@ -1,23 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Plugin settings (labelstudio_settings table, value stored as JSON).
- * Table missing or empty: default values (requirement E5).
- */
+/** Settings stored as JSON in labelstudio_settings, with defaults when the table is missing. */
 final class Settings
 {
 	/** @return array<string, mixed> */
@@ -38,12 +28,11 @@ final class Settings
 			'selectionRetentionHours' => 24,
 			'assetsMode' => 'controller',
 			'dateFormat' => 'dd/MM/yyyy',
-			// Q-L2-1 (GM, 09/12): a free template only reads the table of the label template, unless the administrator lifts the restriction
+			// false: free templates only read the table of the label template
 			'allowCrossTableTemplates' => false,
 		];
 	}
 
-	/** Bounds of the integers (openapi.yaml, Settings). */
 	private const INT_BOUNDS = [
 		'pdfTimeoutSeconds' => [30, 1800],
 		'syncMaxPages' => [1, 50],
@@ -55,24 +44,14 @@ final class Settings
 		'selectionRetentionHours' => [1, 168],
 	];
 
-	/**
-	 * Bounds of jobMemoryLimit, in megabytes (security plan 2.3). The address
-	 * space of the rendering process is 4 times this value, at least 4 GB
-	 * (Wkhtmltopdf::limits): 2G gives 8 GB at most.
-	 */
+	/** In megabytes. The rendering process gets ADDRESS_SPACE_FACTOR times more address space (Wkhtmltopdf::limits). */
 	public const MEMORY_MIN_MB = 128;
 	public const MEMORY_MAX_MB = 2048;
 
-	/**
-	 * Closed pattern of dateFormat (security plan 2.3): the tokens dd, MM,
-	 * yyyy and yy, separated by / . - or a space, 30 characters at most. The
-	 * interface formats the date of the preview the same way
-	 * (src/lib/fields.js formatDate). A value of the table outside the pattern
-	 * is ignored by all(): the default applies.
-	 */
+	/** Keep in sync with formatDate() in src/lib/fields.js. */
 	public const DATE_FORMAT_PATTERN = '#^(?:dd|MM|yyyy|yy|[/. -]){1,30}$#D';
 
-	/** Megabytes of a jobMemoryLimit value (digits and M or G), or null. */
+	/** Null when invalid. */
 	public static function memoryMegabytes(mixed $value): ?int
 	{
 		if (!is_string($value) || !preg_match('/^([0-9]{1,5})([MG])$/D', $value, $m)) {
@@ -81,18 +60,12 @@ final class Settings
 		return (int)$m[1] * ($m[2] === 'G' ? 1024 : 1);
 	}
 
-	/**
-	 * Former setting of the path of wkhtmltopdf (up to 1.0.0-rc.17), stored in
-	 * the table by the installation screen. No longer read nor written: the
-	 * path comes from conf/labelstudio.conf or external_applications.conf
-	 * only (security plan 1.2). A value still in the table is only reported.
-	 */
+	/** Saved by old versions. Ignored and only reported: the path must come from a configuration file. */
 	public const LEGACY_ENGINE_PATH = 'wkhtmltopdfPath';
 
 	/** @var array<string, mixed>|null */
 	private static ?array $cache = null;
 
-	/** Value of the former wkhtmltopdfPath setting found in the table ('' when none). */
 	private static string $legacyEnginePath = '';
 
 	public static function reset(): void
@@ -101,11 +74,7 @@ final class Settings
 		self::$legacyEnginePath = '';
 	}
 
-	/**
-	 * Path of wkhtmltopdf saved by an earlier version through the interface,
-	 * ignored (never run), or null. Shown on the installation screen with the
-	 * way to move it to the configuration file.
-	 */
+	/** Never run, only shown on the installation screen. */
 	public static function legacyEnginePath(): ?string
 	{
 		self::all();
@@ -153,7 +122,7 @@ final class Settings
 		return self::all()[$key] ?? null;
 	}
 
-	/** Settings needed by the client (PublicSettings). @return array<string, mixed> */
+	/** Settings sent to every user. @return array<string, mixed> */
 	public static function publicSettings(): array
 	{
 		$all = self::all();
@@ -162,20 +131,17 @@ final class Settings
 			'singlePageEngine' => $all['singlePageEngine'],
 			'tables' => array_values($all['tables']),
 			'dateFormat' => $all['dateFormat'],
-			// longest rendering on the server: the client waits for a job at least that long (src/lib/api.js)
+			// the client waits for a job at least this long
 			'pdfTimeoutSeconds' => (int)$all['pdfTimeoutSeconds'],
 		];
 	}
 
-	/**
-	 * Validates a value. @return list<array{path: string, message: string}>
-	 */
+	/** @return list<array{path: string, message: string}> */
 	public static function validate(string $key, mixed $value): array
 	{
 		$err = static fn (string $m): array => [['path' => '/' . $key, 'message' => $m]];
 		$defaults = self::defaults();
 		if ($key === self::LEGACY_ENGINE_PATH) {
-			// security plan 1.2: the path of the program is no longer a setting of the interface
 			return $err(I18n::t('settings.engine_path_conf'));
 		}
 		if (!array_key_exists($key, $defaults)) {
@@ -217,11 +183,7 @@ final class Settings
 		return [];
 	}
 
-	/**
-	 * Removes the former wkhtmltopdfPath row once it has been reported (saving
-	 * of the settings, or new check of the engine when wkhtmltopdf_path is set
-	 * in conf/labelstudio.conf). True when a row was removed.
-	 */
+	/** True when a row was removed. */
 	public static function forgetLegacyEnginePath(int $userId): bool
 	{
 		$legacy = self::legacyEnginePath();
@@ -235,7 +197,8 @@ final class Settings
 	}
 
 	/**
-	 * Saves settings that have already been validated. @param array<string, mixed> $values
+	 * Values must have been validated.
+	 * @param array<string, mixed> $values
 	 * @return list<string> changed keys
 	 */
 	public static function save(array $values, int $userId): array

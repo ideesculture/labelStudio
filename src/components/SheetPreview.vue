@@ -10,7 +10,7 @@ import ViewFooter from './ViewFooter.vue'
 import Icon from './Icon.vue'
 
 const vp = ref(null)
-// Zoom steps of the sheet preview (lower zooms than the label canvas, whose steps are ZOOM_STEPS)
+// Lower zooms than the label canvas (ZOOM_STEPS)
 const STEPS = [0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8]
 
 const sheet = computed(() => state.template.sheet)
@@ -21,7 +21,7 @@ const z = computed({ get: () => state.ui.sheetZoom, set: (v) => { state.ui.sheet
 const k = computed(() => PX * z.value)
 const paper = computed(() => layout.value.paper)
 const total = computed(() => pages.value.reduce((a, p) => a + p.count, 0))
-// Rendering many pages at once is costly: show the first ones, the print includes all
+// Rendering many pages is costly: only the first ones are shown, all are printed
 const MAX_SHOWN = 12
 const shown = computed(() => pages.value.slice(0, MAX_SHOWN))
 
@@ -43,9 +43,9 @@ const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZ
   afterFit: (v) => { v.scrollTop = 0; v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2 },
   panWhen: (e) => state.ui.spaceDown || e.button === 1,
 })
-// Zoom shortcuts of the editor screen
+// for the shortcuts of EditorScreen
 defineExpose(zoomCommands)
-// Panning with the space bar or the middle button
+// Space bar or middle button
 const onDown = (e) => startPan(e)
 
 function setStart(pageIndex, cell) {

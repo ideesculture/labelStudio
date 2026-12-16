@@ -1,10 +1,10 @@
-// Zoom shortcuts of the editor screen: they reach the view shown (label canvas or sheet preview), exposed by it.
+// Zoom shortcuts of the editor screen reach the view shown
 import { describe, it, expect, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, h, ref, nextTick } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const { state } = await import('../src/store.js')
@@ -94,7 +94,7 @@ describe('EditorScreen zoom shortcuts', () => {
     expect(state.ui.zoom).toBe(1.25)
     key('-')
     expect(state.ui.zoom).toBe(1)
-    // switched within the same tick as the zoom: the label canvas is gone when the zoom ends
+    // in the tick of the zoom: the label canvas is gone when the zoom ends
     state.ui.view = 'sheet'
     await nextTick()
     await flush()

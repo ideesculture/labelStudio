@@ -1,4 +1,4 @@
-// lib/selection.js in plugin mode (LABELSTUDIO_BOOT with an API base), the API answered by a stubbed fetch.
+// lib/selection.js in plugin mode, with a stubbed fetch
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 let mod

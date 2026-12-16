@@ -1,4 +1,4 @@
-// French translations (screens). Keys are the English source strings used in the code.
+// French translations; keys are the English source strings
 export default {
   '{n} label': '{n} étiquette',
   '{n} labels': '{n} étiquettes',
@@ -141,7 +141,7 @@ export default {
   'answers': 'répond',
   'Providence page (control)': 'Page de Providence (témoin)',
   'This check asks the web server directly, on its own address: a proxy or load balancer in front of it is not seen. From a machine outside, run (403 or 404 expected for each address):': 'Ce contrôle interroge directement le serveur web, sur sa propre adresse : un mandataire ou un répartiteur placé devant lui n\'est pas vu. Depuis une machine extérieure, lancez (403 ou 404 attendu pour chaque adresse) :',
-  'The web server serves these files without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride); under nginx, add the refusal blocks given in LISEZMOI.md. Then click “Check again”.': 'Le serveur web sert ces fichiers sans passer par Providence. Sous Apache, laissez s\'appliquer les fichiers .htaccess (AllowOverride) ; sous nginx, ajoutez les blocs de refus donnés dans LISEZMOI.md. Puis cliquez sur « Vérifier de nouveau ».',
+  'The web server serves these files without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride); under nginx, add the refusal blocks given in SECURITY.md. Then click “Check again”.': 'Le serveur web sert ces fichiers sans passer par Providence. Sous Apache, laissez s\'appliquer les fichiers .htaccess (AllowOverride) ; sous nginx, ajoutez les blocs de refus donnés dans SECURITE.md. Puis cliquez sur « Vérifier de nouveau ».',
   'Demo: simulated state, no action is sent to the server.': 'Démonstration : état simulé, aucune action n\'est envoyée au serveur.',
   'labelStudio is not installed yet (or is being updated). Contact the CollectiveAccess administrator.': 'labelStudio n\'est pas encore installé (ou est en cours de mise à jour). Contactez l\'administrateur de CollectiveAccess.',
   'Label printing is not available on this server. Contact the CollectiveAccess administrator.': 'L\'impression d\'étiquettes n\'est pas disponible sur ce serveur. Contactez l\'administrateur de CollectiveAccess.',
@@ -201,7 +201,7 @@ export default {
   'Fit': 'Ajuster',
   '100% = actual size (Ctrl 1)': '100 % = taille réelle (Ctrl 1)',
   'Actual size': 'Taille réelle',
-  // Error messages (safety net, start-up, actions)
+  // Error messages
   'The records could not be read: {message}': 'Les fiches n\'ont pas pu être lues : {message}',
   'The browser blocked the new tab.': 'Le navigateur a bloqué le nouvel onglet.',
   'Open the PDF': 'Ouvrir le PDF',

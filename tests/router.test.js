@@ -1,6 +1,4 @@
-// Router (router.js): the parameter of the address is a template id on the print and editor screens and a table
-// on the configuration screen, each under its own name, cleared by a redirection; the addresses themselves do not
-// change, and the configuration screen rewrites its address only when the table changes.
+// The address parameter is a template id (print, editor) or a table (configuration), cleared by a redirection
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const at = (address) => history.replaceState(null, '', location.pathname + address)
@@ -35,7 +33,7 @@ describe('route parameter', () => {
   })
 
   it('clears the parameter of the address when the screen is redirected', async () => {
-    // tablets have no configuration screen: the print screen is shown instead, without the table
+    // tablets have no configuration screen: print screen instead, without the table
     at('?appareil=tablette#/configuration/ca_entities')
     const { initDevice } = await import('../src/lib/device.js')
     const { initRouter, route } = await import('../src/router.js')
@@ -68,7 +66,7 @@ describe('route parameter', () => {
     const app = createApp(ConfigScreen)
     app.mount('#app')
     await vi.waitFor(() => expect(document.querySelector('.filters select')?.value).toBe('ca_entities'))
-    // a change of type alone keeps the address; a change of table writes the new one
+    // a change of type keeps the address, a change of table writes the new one
     const replace = vi.spyOn(history, 'replaceState')
     const choose = async (select, value) => {
       select.value = value

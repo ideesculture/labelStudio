@@ -1,4 +1,4 @@
-// Dialogue with the Providence page that opened the application (CONTRAT.md § g.5, postMessage protocol v1).
+// postMessage protocol v1 with the Providence page that opened the application
 import { readHostBoot } from './hostBoot'
 
 const NS = 'labelstudio'
@@ -14,15 +14,11 @@ export function postToParent(type, data = {}) {
 }
 
 let closeGuard = null
-/** Function called before closing; returns false (or a promise of false) to cancel. */
+/** fn returns false (or a promise of false) to cancel the closing. */
 export function setCloseGuard(fn) { closeGuard = fn }
 
 const closeHooks = new Set()
-/**
- * Function called when the user leaves the application explicitly: closing (closeApp, after the guard; also the
- * close request of the host page) or going back to a Providence page (navigateTo). Returns the function that
- * removes it.
- */
+/** Called on an explicit leave only: closing (after the guard) or going to a Providence page. Returns its removal. */
 export function onClose(fn) {
   closeHooks.add(fn)
   return () => closeHooks.delete(fn)
@@ -38,7 +34,7 @@ function runCloseHooks() {
   }
 }
 
-/** Closes the application: close message in the iframe, otherwise window or return URL. */
+/** In an iframe, posts the close message; otherwise closes the window or goes to the return URL. */
 export async function closeApp({ refresh = false, force = false } = {}) {
   if (!force && closeGuard && (await closeGuard()) === false) return false
   runCloseHooks()
@@ -58,7 +54,7 @@ export async function closeApp({ refresh = false, force = false } = {}) {
   return true
 }
 
-/** Goes to a Providence URL (path starting with /). */
+/** url: path starting with /. */
 export function navigateTo(url) {
   if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return
   runCloseHooks()
@@ -66,7 +62,7 @@ export function navigateTo(url) {
   else location.href = url
 }
 
-/** Answers the close request of the parent page, in an iframe (startup.js); returns the function that stops listening. */
+/** Answers the close request of the parent page; returns the function that stops listening. */
 export function initHost() {
   if (!embedded) return () => {}
   const onMessage = (ev) => {

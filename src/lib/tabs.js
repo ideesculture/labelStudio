@@ -1,11 +1,6 @@
-// Keyboard of a row of tabs (WAI-ARIA tabs pattern, automatic activation): left and right arrows go to the
-// previous or next tab (wrapping), Home and End to the first and last one; the tab reached is selected and
-// focused. Only the selected tab is in the Tab order (tabindex 0, the others -1).
+// WAI-ARIA tabs pattern with automatic activation; only the selected tab is in the Tab order
 
-/**
- * Handles a keydown on the element with role="tablist". ids: tab ids in display order; current: id selected;
- * select(id): selects a tab. The keys handled do not reach the shortcuts of the page (arrows of the editor).
- */
+/** Keydown of the role="tablist" element. ids: in display order. The keys handled do not reach the editor shortcuts. */
 export function onTabKeydown(e, ids, current, select) {
   const i = ids.indexOf(current)
   const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ids.length - 1 }[e.key]

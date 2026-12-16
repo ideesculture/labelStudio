@@ -92,7 +92,7 @@ describe('store library documents (demo storage)', () => {
 
   it('leaves the open template untouched when “save as” fails', async () => {
     const id = await openSaved('Original')
-    // demo without the administrator switch: the shared spaces are read-only
+    // without the administrator switch, the shared spaces are read-only
     await expect(saveAs('Copy', 'global')).rejects.toThrow()
     expect(state.template.name).toBe('Original')
     expect(state.template.id).toBe(id)

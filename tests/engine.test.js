@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// The test DOM does not run <script> elements: the shared engine (an ES5 script that sets
-// window.LabelStudioPrint) is evaluated here, before lib/engine.js looks for it
+// The test DOM does not run <script> elements: the engine is evaluated before lib/engine.js looks for it
 const renderJs = fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')
 new Function(renderJs).call(window)
 const { lsp, computeLayout, paginate, pageCount, labelCount } = await import('../src/lib/engine.js')

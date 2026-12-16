@@ -1,28 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Default fields taken from the labelMaker of the instance (Q-L2-2, decision of
- * GM, 09/12). Read-only access to the neighbouring plugin app/plugins/labelMaker:
- *  - conf/labelMaker.conf: <table>.available_bundles (code, titre,
- *    display_template);
- *  - layouts/*: data-template display templates of the blocks of each layout, table
- *    deduced as in lot L7 (CONTRAT.md § j.3).
- * Without labelMaker, nothing is returned and the catalogue stays that of § e.6.
- */
+/** Fields read from the configuration and layouts of the labelMaker plugin, if installed. */
 final class LabelMakerDefaults
 {
 	/** @var array<string, list<array<string, mixed>>>|null */
@@ -39,11 +24,7 @@ final class LabelMakerDefaults
 		self::$byTable = null;
 	}
 
-	/**
-	 * labelMaker fields of a table, in the order of labelMaker.conf then of the
-	 * layouts: {label, kind, bundle|template, keyHint, origin}.
-	 * @return list<array<string, mixed>>
-	 */
+	/** @return list<array<string, mixed>> {label, kind, bundle|template, keyHint, origin} */
 	public static function fieldsFor(string $table): array
 	{
 		if (self::$byTable === null) {
@@ -70,7 +51,6 @@ final class LabelMakerDefaults
 			$out[$table][] = $f;
 		};
 		try {
-			// 1. labelMaker.conf
 			$conf = \Configuration::load($dir . '/conf/labelMaker.conf');
 			foreach (Plugin::TABLES as $table) {
 				$def = $conf->getAssoc($table);
@@ -88,7 +68,6 @@ final class LabelMakerDefaults
 					}
 				}
 			}
-			// 2. layouts
 			foreach ((array)glob($dir . '/layouts/*') as $file) {
 				if (!is_file($file) || filesize($file) > 5 * 1024 * 1024) {
 					continue;
@@ -118,10 +97,7 @@ final class LabelMakerDefaults
 		return $out;
 	}
 
-	/**
-	 * Display-template blocks of a labelMaker layout (CONTRAT.md § j.2):
-	 * {template, label, id}. @return list<array{template: string, label: string, id: string}>
-	 */
+	/** @return list<array{template: string, label: string, id: string}> */
 	public static function layoutBlocks(string $raw): array
 	{
 		$content = null;
@@ -136,7 +112,7 @@ final class LabelMakerDefaults
 			return [];
 		}
 		$blocks = [];
-		// opening tag whose attributes may contain ">" between quotes
+		// Quoted attributes may contain ">".
 		if (!preg_match_all('/<div\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>(.*?)(?=<div\b|<\/div>)/s', $content, $mm, PREG_SET_ORDER)) {
 			return [];
 		}
@@ -159,7 +135,6 @@ final class LabelMakerDefaults
 		return $blocks;
 	}
 
-	/** Label of a metadata element, or its code. */
 	private static function elementLabel(string $code): string
 	{
 		try {
@@ -170,12 +145,12 @@ final class LabelMakerDefaults
 				}
 			}
 		} catch (\Throwable $e) {
-			// raw code
+			// Fall back to the code.
 		}
 		return $code;
 	}
 
-	/** Table of a layout, rule of § j.3 (D14). @param list<string> $templates */
+	/** @param list<string> $templates */
 	public static function rootTable(array $templates): string
 	{
 		$direct = [];

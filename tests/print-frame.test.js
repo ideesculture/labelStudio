@@ -1,12 +1,11 @@
-// Shared engine loaded by URL in the plugin (lib/engine.js, lib/printing.js): no script or style given as text,
-// so that a strict Content Security Policy (script-src 'self', style-src 'self') allows the printing frame.
+// In the plugin, no script or style is given as text: a strict CSP must allow the printing frame
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 
 const renderJs = fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')
 
-// Document that records what is added to it; a script or a style sheet "loads" at once
+// Records what is added to it; scripts and style sheets "load" at once
 function fakeWindow({ withQrcode = false, fontFace = true } = {}) {
   const added = []
   const doc = {
@@ -65,7 +64,7 @@ describe('engine loaded by URL', () => {
     expect(added[0]).toMatchObject({ rel: 'stylesheet', href: location.origin + BOOT.printBase + '/print.css' })
     expect(added.some((e) => e.tag === 'style' || e.textContent !== undefined)).toBe(false)
     expect(doc.adoptedStyleSheets.map((s) => s.text)).toEqual(['@page { size: 210mm 297mm; margin: 0; }'])
-    // fonts declared through the FontFace API: the engine does not write its <style> of @font-face rules
+    // FontFace API: the engine must not write its <style> of @font-face rules
     expect(doc.fonts.added.length).toBeGreaterThan(10)
     expect(doc.fonts.added[0].src).toMatch(/^url\("https:\/\/h\/fonts\/[\w-]+\.ttf"\) format\("truetype"\)$/)
     expect(printDoc.fontBase).toBeUndefined()

@@ -10,7 +10,6 @@ import Section from '../Section.vue'
 import { t, tn } from '../../lib/i18n'
 
 const label = computed(() => state.template.label)
-// ids of the fields named by the labels of the rows
 const uid = useId()
 const fieldId = (name) => `${uid}-${name}`
 const preset = computed(() => LABEL_PRESETS.find((p) => Math.abs(p.w - label.value.width) < 0.01 && Math.abs(p.h - label.value.height) < 0.01)?.id || '')

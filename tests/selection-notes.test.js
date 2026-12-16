@@ -1,11 +1,9 @@
-// Records and fields the server could not read (plugin): records left out of the selection (Selection: denied;
-// Records: missing and denied) and fields of the template printed empty (Records: fieldErrors), counted by
-// usePrintSession and shown on the print screens (computer and tablet).
+// Records left out (denied, missing) and fields printed empty (fieldErrors), shown on both print screens
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
@@ -67,7 +65,7 @@ async function withSession() {
 describe('records and fields the server could not read', () => {
   it('counts the records left out and lists the fields printed empty of the chosen template', async () => {
     const { template, tpl } = await withSession()
-    // before a template is chosen: the records left out of the selection only
+    // before a template is chosen: only the records left out of the selection
     expect(session.unavailable.value).toBe(2)
     expect(session.unreadableFields.value).toEqual([])
     template.value = tpl

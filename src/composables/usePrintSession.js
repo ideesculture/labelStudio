@@ -1,6 +1,4 @@
-// Print session shared by the print screen (computer) and the tablet screen: records of the chosen
-// template, simple print settings (not saved in the template), totals, printing with progress and
-// cancellation, way back to the host page.
+// Print session shared by the print screen and the tablet screen. Its settings are not saved in the template
 import { ref, computed, watch } from 'vue'
 import { context } from '../router'
 import { navigateTo, closeApp } from '../lib/host'
@@ -13,44 +11,35 @@ import { reportError } from '../errors'
 import { t, tn } from '../lib/i18n'
 
 /**
- * o.template: computed template chosen (null before the choice)
- * o.entry: computed library entry of that template (null for a template read from a file)
- * o.fromFile: computed, true when the template comes from a file
- * o.device: 'desktop' or 'tablet' (sent with the job)
- * o.resetCopies: number of copies back to 1 when the template changes
- * o.failMessage, o.where: message and place of a failed print, for reportError
- * o.serverWhenBlocked: when the browser is too old to print by itself, print through the server (PDF) instead of
- *   disabling the printing (tablet: its only button)
+ * o.template, o.entry: computed template and library entry, null before the choice or (entry) for a file
+ * o.fromFile: computed; o.device: 'desktop' or 'tablet'; o.resetCopies: back to 1 when the template changes
+ * o.failMessage, o.where: for reportError
+ * o.serverWhenBlocked: a browser too old to print gets the PDF of the server instead of a disabled button
  */
 export function usePrintSession(o) {
   const tpl = o.template
   const ctx = computed(() => context())
   const allRecs = computed(() => ctx.value.records)
 
-  // Record values for the chosen template (plugin); type restriction of the template (D3)
+  // Values for the chosen template (plugin), then its type restriction
   watch(tpl, (tp) => { if (tp) loadRecords(tp) }, { immediate: true })
   const recs = computed(() => {
     const types = tpl.value?.types
     return apiMode && types?.length ? allRecs.value.filter((r) => types.includes(r._type)) : allRecs.value
   })
   const otherType = computed(() => allRecs.value.length - recs.value.length)
-  // Number of records announced: before a template is chosen, the record values have not been read yet
-  // (they depend on the template); the number then comes from the selection itself
+  // The values depend on the template: before its choice, the number comes from the selection
   const shownCount = computed(() => (apiMode && !tpl.value ? selection.count : recs.value.length))
 
-  /* ---------- What the server could not read (plugin) ---------- */
-  // Records of the selection left out because they were deleted or are not readable by the user: when the
-  // selection was frozen or read again (Selection, denied), then when their values were read (Records, missing
-  // and denied). The two counts concern different records: the second reading only covers the readable ones.
+  // Deleted or not readable records. The two counts never overlap: the second reading only covers the readable ones
   const unavailable = computed(() => (apiMode ? (selection.denied || 0) + (selection.missing || 0) : 0))
-  // Fields of the chosen template that the server cannot read for the user (Records, fieldErrors): printed empty
+  // Not readable by the user: printed empty
   const unreadableFields = computed(() => {
     if (!apiMode || !tpl.value) return []
     const defs = tpl.value.fields || {}
     return Object.keys(selection.fieldErrors || {}).map((key) => defs[key]?.label || key)
   })
 
-  /* ---------- Simple print settings ---------- */
   const copies = ref(1)
   const started = ref(false)
   const start = ref(0)
@@ -78,29 +67,26 @@ export function usePrintSession(o) {
     }
   })
   const layout = computed(() => (tpl.value ? computeLayout(sheet.value, tpl.value.label) : null))
-  // Totals computed without building the pages: the pagination stops at 200 pages
+  // Without building the pages: the pagination stops at 200
   const totalPages = computed(() => (tpl.value ? pageCount(tpl.value, sheet.value, recs.value) : 0))
   const total = computed(() => (tpl.value ? labelCount(layout.value, sheet.value, recs.value) : 0))
 
-  /* ---------- Printing ---------- */
-  // Plugin, printing by the browser (singlePageEngine = browser, single sheet) in a browser too old for it: message
-  // shown before anything starts, and printing button disabled (the PDF download stays available), or printing
-  // through the server with o.serverWhenBlocked
+  // Browser printing (singlePageEngine = browser) in a browser too old for it: printing disabled, or done by the server
+  // with o.serverWhenBlocked; the PDF download stays available
   const browserBlocked = computed(() => (tpl.value && engineFor(totalPages.value) === 'browser' ? browserTooOld() : null))
   const viaServer = computed(() => !!(o.serverWhenBlocked && browserBlocked.value))
 
   // '' when idle, otherwise 'print' or 'pdf' (download)
   const busy = ref('')
-  // last state of the server job (null before the job is created, and on the browser path)
+  // last state of the server job, null before its creation and on the browser path
   const progress = ref(null)
   // true from the click on “Cancel” until the server has answered
   const cancelling = ref(false)
   let controller = null
 
-  // PDF produced by wkhtmltopdf on the server (Q13); browser in the demo or if singlePageEngine = browser
-  // for a single sheet
+  // PDF of the server; browser in the demo, or for a single sheet with singlePageEngine = browser
   async function run(download = false) {
-    // same conditions as the buttons (Ctrl+P included): records read completely
+    // same conditions as the buttons, for Ctrl+P
     if (!total.value || busy.value || selection.loading || selection.recordsError || (!download && browserBlocked.value && !viaServer.value)) return
     busy.value = download ? 'pdf' : 'print'
     progress.value = null
@@ -120,9 +106,9 @@ export function usePrintSession(o) {
       else if (res.engine === 'server') toast(t('PDF ready: {labels}, {pages}', { labels: nLabels(res.labels), pages: nPages(res.pages) }))
     } catch (err) {
       if (err?.code === 'CANCELLED') toast(t('Printing cancelled.'))
-      // cancellation asked but not confirmed by the server: said as it is, not as a cancelled print
+      // not confirmed by the server: not shown as a cancelled print
       else if (err?.code === 'CANCEL_UNCONFIRMED') toast(err.message, 'error')
-      // browser too old to print by itself: nothing was started, nothing to log
+      // nothing was started, nothing to log
       else if (err?.code === 'BROWSER_TOO_OLD') toast(err.message, 'error')
       else reportError(err, o.failMessage, o.where)
     } finally {
@@ -132,7 +118,6 @@ export function usePrintSession(o) {
       controller = null
     }
   }
-  // A server job can be cancelled once created, while it is queued or running
   const canCancel = computed(() => !!busy.value && !!progress.value && ['queued', 'running'].includes(progress.value.status))
   function cancel() {
     if (!controller || cancelling.value) return
@@ -146,7 +131,7 @@ export function usePrintSession(o) {
     return t('Producing the PDF… {n}%', { n: j.progress || 0 })
   })
 
-  // Back to the record, the set or the results (plugin); nothing to go back to in the demo
+  // Back to the record, the set or the results; nothing to go back to in the demo
   function goBack() {
     if (!apiMode) return
     if (ctx.value.returnUrl) navigateTo(ctx.value.returnUrl)

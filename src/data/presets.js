@@ -1,4 +1,3 @@
-// Label size presets (width × height in mm)
 import { t } from '../lib/i18n.js'
 
 export const LABEL_PRESETS = [

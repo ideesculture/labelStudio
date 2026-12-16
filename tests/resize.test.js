@@ -1,4 +1,4 @@
-// Resizing of an element by its handles (lib/resize.js): proportions, QR codes kept square, minimum sizes.
+// resizeBox: proportions, QR codes kept square, minimum sizes
 import { describe, it, expect } from 'vitest'
 import { resizeBox } from '../src/lib/resize.js'
 

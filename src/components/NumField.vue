@@ -13,7 +13,7 @@ const props = defineProps({
   label: { type: String, default: '' },
   title: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
-  // id of the input, for a <label for> placed outside the field
+  // for a <label for> placed outside the field
   inputId: { type: String, default: null },
 })
 const emit = defineEmits(['update:modelValue'])
@@ -21,7 +21,7 @@ const emit = defineEmits(['update:modelValue'])
 const fmt = (v) => fmtNumber(v, props.decimals)
 const roundD = (v) => Math.round(v * 10 ** props.decimals) / 10 ** props.decimals
 const clampR = (v) => roundD(Math.min(props.max, Math.max(props.min, v)))
-// Comma or point accepted whatever the language; the value emitted is always a number
+// Comma or point accepted whatever the language
 const parse = parseNumber
 
 const text = ref(fmt(props.modelValue))
@@ -56,7 +56,7 @@ function onKey(e) {
   }
 }
 
-// Drag horizontally on the label to scrub the value
+// Drag horizontally on the label to change the value
 let scrub = null
 function scrubStart(e) {
   if (props.disabled || e.button !== 0) return
@@ -75,7 +75,7 @@ function scrubMove(e) {
   text.value = fmt(v)
   emit('update:modelValue', v)
 }
-// Pointer released or taken away by the system, or field unmounted while scrubbing: history resumed once
+// Pointer released or cancelled, or field unmounted: history resumed once
 function scrubEnd() {
   if (!scrub) return
   window.removeEventListener('pointermove', scrubMove)

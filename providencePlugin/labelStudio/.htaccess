@@ -1,5 +1,4 @@
-# labelstudio : rien de ce répertoire n'est servi directement par Apache.
-# Les fichiers passent par LsAssetsController (index.php/labelStudio/LsAssets/…).
+# Nothing here is served directly: files go through LsAssetsController.
 <IfModule mod_authz_core.c>
 	Require all denied
 </IfModule>

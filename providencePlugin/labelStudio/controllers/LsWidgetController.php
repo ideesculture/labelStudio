@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 
 require_once dirname(__DIR__) . '/lib/Autoload.php';
@@ -19,21 +12,19 @@ use LabelStudio\Launcher;
 use LabelStudio\WidgetWrapper;
 
 /**
- * "Labels" block of the left column of the results (CONTRAT.md § g.2).
- * Called by AppNavigation::getHTMLWidgets() instead of the original handler,
- * which Block() renders first, unchanged. This controller is not a page:
- * when called through a URL, it answers 404.
+ * "Labels" block of the results pages, rendered below the original widget by
+ * AppNavigation::getHTMLWidgets(). Not a page: direct calls get a 404.
  */
 class LsWidgetController extends ActionController
 {
 	public function Block($params = null)
 	{
 		if (!WidgetWrapper::isActive()) {
-			// direct call through /index.php/labelStudio/LsWidget/Block
+			// Direct call through the URL.
 			$this->notFound();
 			return '';
 		}
-		// called as a widget: the response is the Providence page, whose headers are left to the core
+		// Called as a widget: the response headers belong to the core.
 		$original = $this->renderOriginal(WidgetWrapper::currentOriginal(), is_array($params) ? $params : []);
 		try {
 			$table = (string)WidgetWrapper::currentTable();
@@ -62,7 +53,6 @@ class LsWidgetController extends ActionController
 		return '';
 	}
 
-	/** Answer to a direct call through a URL: plain 404, with the security headers of the plugin. */
 	private function notFound(): void
 	{
 		$this->request->isDownload(true);
@@ -74,9 +64,7 @@ class LsWidgetController extends ActionController
 	}
 
 	/**
-	 * Renders the original widget the way AppNavigation::getHTMLWidgets() does:
-	 * controller included, instantiated, action called with the same
-	 * parameters, controller errors returned as they are.
+	 * Same steps as AppNavigation::getHTMLWidgets().
 	 * @param array<string, mixed>|null $handler @param array<string, mixed> $params
 	 */
 	private function renderOriginal(?array $handler, array $params): string

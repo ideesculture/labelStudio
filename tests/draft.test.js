@@ -1,4 +1,4 @@
-// Draft of the editor kept in the local storage, in plugin mode: owner, link to the library, revision sent.
+// Draft in plugin mode: owner, link to the library, revision sent
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { normalizeTemplate } from '../src/lib/template.js'
 
@@ -27,14 +27,14 @@ let serverRevision
 let saves
 const reply = (body, status = 200) => ({ status, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 
-// Plugin API: Templates lists template 12 at its current revision; TemplateSave applies the optimistic lock
+// Template 12 at its current revision; TemplateSave applies the optimistic lock
 function fakeApi(url, init) {
   const action = String(url).split('?')[0].split('/').pop()
   if (action === 'Templates') return reply({ ok: true, data: [record(serverRevision)], meta: { total: 1 } })
   if (action === 'TemplateSave') {
     const body = JSON.parse(init.body)
     saves.push(body)
-    // new template (save as): id 13, first revision
+    // save as: id 13, first revision
     if (body.id == null) return reply({ ok: true, data: { ...record(1), id: 13, name: body.template.name, template: body.template } })
     if (body.revision !== serverRevision) return reply({ ok: false, error: { code: 'CONFLICT', message: 'Changed.' } }, 409)
     serverRevision++
@@ -102,7 +102,7 @@ describe('editor draft in plugin mode', () => {
   })
 
   it('reopens clean a draft written by 1.0.0-rc.18 (scope national), and saves it in place under the API scope', async () => {
-    // the shared template 12 as the editor held it after opening it, under the old scope name
+    // template 12 as held by the editor under the old scope name
     const old = { ...normalizeTemplate({ ...record(8).template, scope: 'global' }), id: 's12', name: 'Shared', scope: 'national' }
     const store = await startWith(old, { user: 5, instance: '/api', id: 's12', serverId: 12, revision: 8 })
     await store.initLibrary()
@@ -176,7 +176,7 @@ describe('editor draft in plugin mode', () => {
     await store.initLibrary()
     await store.renameInLibrary('s12', 'Renamed')
     expect(saves[0].revision).toBe(10)
-    // the editor still holds revision 8: never a newer revision than the one its content was read from
+    // never a newer revision than the one the content was read from
     await expect(store.saveCurrent()).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(saves[1].revision).toBe(8)
   })

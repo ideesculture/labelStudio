@@ -1,10 +1,10 @@
-// usePrintSession (print screen and tablet screen), in the demo: the printing itself is replaced by a stub.
+// usePrintSession in the demo, with a stub for printing
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, ref, computed, nextTick } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 vi.mock('../src/lib/printing.js', () => ({ printLabels: vi.fn(), engineFor: () => 'browser' }))
@@ -17,7 +17,7 @@ const { activeToast } = await import('../src/toast.js')
 
 let app
 let template
-// Mounts a component using the session; returns the session
+// Returns the session
 function mount(options = {}) {
   let session
   template = ref(createDefaultTemplate())
@@ -35,7 +35,7 @@ function mount(options = {}) {
   return session
 }
 
-// A server job that runs until it is cancelled
+// Runs until it is cancelled
 function jobUntilCancelled() {
   printLabels.mockImplementation((o) => new Promise((resolve, reject) => {
     o.onProgress({ id: 'j1', status: 'running', progress: 10 })

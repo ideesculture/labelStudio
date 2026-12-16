@@ -6,7 +6,7 @@ import {
 import { norm } from '../lib/text'
 import { computeLayout } from '../lib/engine'
 import { fmt } from '../lib/units'
-// rename and delete go through the store, which keeps the template open in the editor in step
+// through the store, which keeps the open template in step
 import { renameInLibrary, removeInLibrary } from '../store'
 import { toast } from '../toast'
 import { reportError } from '../errors'
@@ -22,7 +22,7 @@ const props = defineProps({
   selectedId: { type: String, default: null },
   initialTab: { type: String, default: 'shared' },
   pickLabel: { type: String, default: t('Choose') },
-  // "Create a template": only with the right to edit templates (D1)
+  // right to edit templates
   canCreate: { type: Boolean, default: true },
 })
 const emit = defineEmits(['pick', 'create'])
@@ -55,7 +55,7 @@ const showSearch = computed(() => (tab.value === 'shared' ? counts.value.shared 
 const sections = computed(() => {
   if (tab.value === 'shared') {
     return [
-      // group section hidden for users with no group, unless they can see such templates anyway
+      // hidden without a group, unless such templates are visible anyway
       ...(spaces.hasGroup || byScope('group').length ? [{ id: 'group', title: spaces.groupTitle, sub: spaces.groupCode ? t('Group {code}', { code: spaces.groupCode }) : '', items: filter(byScope('group')) }] : []),
       { id: 'global', title: spaces.wording.all, sub: spaces.wording.allHint, items: filter(byScope('global')) },
     ]
@@ -74,15 +74,14 @@ function info(tpl) {
   }
 }
 
-// Badge of a card: the group name when the user belongs to several groups, otherwise the badge of the scope
+// Group name when the user belongs to several groups
 const badgeOf = (e) => (e.scope === 'group' && spaces.myGroups.length > 1 && e.group ? e.group.name : SCOPES[e.scope].badge)
-// Line under the preview of a template read from a file
+// For a template read from a file
 function fileInfo(tpl) {
   const { size, paper, per } = info(tpl)
   return tn('{size} · {paper} · {per} per sheet · {n} element', '{size} · {paper} · {per} per sheet · {n} elements', tpl.elements.length, { size, paper, per })
 }
 
-/* ---------- Card actions ---------- */
 const renaming = ref(null)
 function startRename(e) { renaming.value = { id: e.id, name: e.name } }
 async function confirmRename() {
@@ -114,7 +113,6 @@ async function del(e) {
   }
 }
 
-/* ---------- File import ---------- */
 const fileInput = ref(null)
 const fileTpl = ref(null)
 const fileError = ref('')

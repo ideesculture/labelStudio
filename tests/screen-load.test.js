@@ -1,12 +1,10 @@
-// Screen whose file cannot be loaded (network failure, plugin updated while the page was open): a translated
-// message with "Reload the page", the error in the plugin log without the address of the file, and the host
-// page told the application is ready once the message is shown.
+// Screen file that cannot be loaded: translated message, error logged without the file address, "ready" still sent
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 vi.mock('../src/components/PrintScreen.vue', () => {

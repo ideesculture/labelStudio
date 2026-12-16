@@ -1,7 +1,5 @@
-// The compiled interface (providencePlugin/labelStudio/ui/dist) is served by LsAssetsController, which only
-// serves the names and extensions it allows: every file of the build, the screens loaded on demand included,
-// must follow its rule (read here from the controller itself). The host page (LsHostController) reads the
-// entry from .vite/manifest.json.
+// LsAssetsController serves only the names and extensions it allows: every file of the build must follow its rule, read
+// here from the controller itself
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,7 +8,7 @@ import { servedName } from '../vite.config.js'
 const PLUGIN = path.resolve(__dirname, '../providencePlugin/labelStudio')
 const DIST = path.join(PLUGIN, 'ui/dist')
 const controller = fs.readFileSync(path.join(PLUGIN, 'controllers/LsAssetsController.php'), 'utf8')
-// Name rule: preg_match('/^…$/', $found[1]); extensions of the assets directory
+// From preg_match('/^…$/', $found[1]) and the extensions of the assets directory
 const NAME = new RegExp(/preg_match\('\/(\^[^']*\$)\/', \$found\[1\]\)/.exec(controller)[1])
 const EXT = [.../'assets' => \['path' => 'ui\/dist\/assets', 'ext' => \[([^\]]*)\]/.exec(controller)[1].matchAll(/'(\w+)'/g)].map((m) => m[1])
 
@@ -19,7 +17,7 @@ describe('compiled interface', () => {
     expect(NAME.test('index-BSLb4Gzq.js')).toBe(true)
     expect(NAME.test('_helper-BSLb4Gzq.js')).toBe(false)
     expect(EXT).toContain('js')
-    // source maps are never served (security plan 1.4)
+    // source maps are never served
     expect(EXT).not.toContain('map')
   })
 

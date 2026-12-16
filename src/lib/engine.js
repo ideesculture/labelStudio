@@ -1,13 +1,11 @@
-// Access to the plugin's shared rendering engine (print/render.js, CONTRAT.md § i.3).
-// The same file is used for the editor preview, the print screen and the wkhtmltopdf PDF:
-// it is not rewritten here, it is loaded as is (global script LabelStudioPrint).
+// The rendering engine (print/render.js) is shared by the editor preview, the print screen and the wkhtmltopdf PDF
 import { ref } from 'vue'
 import { PRINT_SOURCES } from '../data/printSources.js'
 import { boot } from './api.js'
 import { t } from './i18n.js'
 import '../../providencePlugin/labelStudio/print/print.css'
 
-// Demo and development only (data/printSources.js): engine bundled as text, run by an inline script
+// Demo and development only: engine bundled as text
 function inlineScript(code, id) {
   if (document.getElementById(id)) return
   const s = document.createElement('script')
@@ -16,14 +14,13 @@ function inlineScript(code, id) {
   document.head.appendChild(s)
 }
 
-/** Absolute URL of a file of the plugin's print directory (LABELSTUDIO_BOOT.printBase, LsAssets/Get/print). */
+/** base: LABELSTUDIO_BOOT.printBase */
 export function printFileUrl(base, name) {
   return new URL(String(base).replace(/\/?$/, '/') + name, location.href).href
 }
 
 /**
- * Loads print/vendor/qrcode.js (unless already there) then print/render.js into a document, by URL from the plugin
- * (no script given as text: allowed by a strict Content Security Policy). Resolves once render.js has run.
+ * Loaded by URL, as a strict Content Security Policy requires. Resolves once render.js has run.
  * @param {Document} doc
  * @param {string} base printBase of the start-up data
  */
@@ -41,11 +38,7 @@ export function loadPrintScripts(doc, base) {
 
 let engineLoad = Promise.resolve()
 
-/**
- * Loads the engine (startup.js). The plugin host page already loads print/qrcode.js and print/render.js
- * (LsAssets): they are kept. Otherwise the plugin loads them by URL (printBase), and the demo and the development
- * server run the copy bundled with the application. engineReady() tells when it is there.
- */
+/** Keeps the engine loaded by the host page; otherwise loads it by URL (plugin) or runs the bundled copy (demo). */
 export function initEngine() {
   if (window.LabelStudioPrint) return
   if (boot && boot.printBase) {
@@ -56,31 +49,28 @@ export function initEngine() {
   }
 }
 
-/** Resolves once the engine is loaded (at once when the host page or the bundled copy provided it). */
 export const engineReady = () => engineLoad
 
-/** Global object of the engine (LabelStudioPrint), once loaded by the host page or by initEngine. */
+/** undefined until the engine is loaded; see engineReady */
 export const lsp = () => window.LabelStudioPrint
 
-/** True once the plugin fonts are loaded (text is measured with them). */
 export const fontsReady = ref(false)
 /** Incremented on every font change: cached renderings must be redone. */
 export const fontsEpoch = ref(0)
 
 let fontBase = null
-// Longest wait for the fonts: past it, text is measured with whatever has loaded
+// Past it, text is measured with whatever has loaded
 const FONTS_TIMEOUT_MS = 8000
 
-/** Font base URL: the plugin's (LABELSTUDIO_BOOT.fontsBase) or the mock-up's. */
+/** LABELSTUDIO_BOOT.fontsBase, or the fonts of the demo. */
 export function defaultFontBase() {
   if (boot && boot.fontsBase) return boot.fontsBase.replace(/\/?$/, '/')
   return import.meta.env.BASE_URL + 'fonts/ttf/'
 }
 
 /**
- * Faces of all the shipped fonts for the window win, built with the FontFace API: unlike the <style> element
- * written by LabelStudioPrint.injectFontFaces, it needs no 'unsafe-inline' in the Content Security Policy (only
- * font-src). Null when the browser has no FontFace API; the faces still have to be added to win.document.fonts.
+ * FontFace API: unlike a <style> of @font-face rules, it needs no 'unsafe-inline' in the Content Security Policy.
+ * Null when the browser lacks it. The faces still have to be added to win.document.fonts.
  * @param {Window} win
  * @param {string} base
  */
@@ -98,10 +88,8 @@ export function fontFacesFor(win, base) {
 }
 
 /**
- * Plugin: message when this browser lacks what showing and printing the labels needs under a strict Content
- * Security Policy (constructed style sheets with adoptedStyleSheets, FontFace API); null when it has it, and in the
- * demo (which runs inline copies). Old browsers are not supported: no fallback that would need 'unsafe-inline'.
- * The PDF made by the server does not depend on it.
+ * Message when the browser lacks what printing needs under a strict CSP (adoptedStyleSheets, FontFace API), else null.
+ * No fallback, which would need 'unsafe-inline'; the PDF of the server does not depend on it.
  * @param {Window} [win]
  */
 export function browserTooOld(win = window) {
@@ -115,11 +103,7 @@ export function browserTooOld(win = window) {
 
 let declaredFaces = []
 
-/**
- * Declares all the shipped fonts and waits for them to load (FONTS_TIMEOUT_MS at most). Plugin: FontFace API only;
- * a browser without it gets no fonts here, and is told it is too old only where printing by the browser is offered
- * (see browserTooOld). Demo: the <style> of the engine otherwise.
- */
+/** Waits for the fonts, FONTS_TIMEOUT_MS at most. Plugin: FontFace API only. Demo: the <style> of the engine. */
 export function initFonts(base = defaultFontBase()) {
   if (fontBase === base) return
   fontBase = base
@@ -146,19 +130,18 @@ export function initFonts(base = defaultFontBase()) {
   }, FONTS_TIMEOUT_MS)
 }
 
-// Records kept by the sheet (sheet.records: indices, or null for all of them)
+// sheet.records: indices, or null for all of them
 export function selectedRecordIds(sheet, records) {
   const all = records.map((_, i) => i)
   if (!Array.isArray(sheet.records)) return all
   return sheet.records.filter((i) => i >= 0 && i < records.length)
 }
 
-/** Grid of a sheet: LabelStudioPrint.layout (the label format is kept in layout.label). */
 export function computeLayout(sheet, label) {
   return { ...lsp().layout({ label }, sheet), label }
 }
 
-/** Pages of a sheet: LabelStudioPrint.paginate; cell.rec = rank in records (all the records). */
+/** cell.rec: index in records (all the records). */
 export function paginate(layout, sheet, records, maxPages = 200) {
   const ids = selectedRecordIds(sheet, records)
   const pages = lsp().paginate({ template: { label: layout.label }, sheet, records: ids }, { maxPages })
@@ -166,15 +149,11 @@ export function paginate(layout, sheet, records, maxPages = 200) {
   return pages
 }
 
-/** Number of pages, without building the cells. */
 export function pageCount(template, sheet, records) {
   return lsp().pageCount({ template, sheet, records: selectedRecordIds(sheet, records) })
 }
 
-/**
- * Number of labels printed, without building the pages (same rules as LabelStudioPrint.paginate,
- * whose page limit makes the pages unsuitable for totals).
- */
+/** Without paginate, whose page limit would truncate the total. */
 export function labelCount(layout, sheet, records) {
   const per = layout.perPage
   const n = selectedRecordIds(sheet, records).length

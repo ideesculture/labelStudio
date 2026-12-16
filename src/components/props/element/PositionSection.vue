@@ -1,5 +1,4 @@
 <script setup>
-// Position and size of the selected element, lock and visibility.
 import { selectedEl as el } from '../../../store'
 import NumField from '../../NumField.vue'
 import Check from '../../Check.vue'

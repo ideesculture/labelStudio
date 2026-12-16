@@ -1,6 +1,4 @@
-// Simulated context for the demo: the print screen is reached from a set or from a search.
-// Entirely fictitious data (data/catalog.js), left in French. In the plugin, the context comes from the real
-// selection (lib/selection.js), and this module is replaced at build time by data/context.greffon.js.
+// Demo context, fictitious and in French on purpose; replaced by data/context.greffon.js in the plugin build
 import { RECORDS } from './catalog.js'
 
 export const CONTEXTS = {

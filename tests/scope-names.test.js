@@ -1,6 +1,4 @@
-// Scope names: the interface uses those of the API (global, group, user) plus 'file'. Up to 1.0.0-rc.18 it used
-// national, region and personal, written in the editor draft, the demo library and the files of the first
-// release: they are converted when read, and only the new names are written.
+// Scope names used up to 1.0.0-rc.18 (national, region, personal) are converted when read and never written again
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { normalizeTemplate, createDefaultTemplate, toSchemaV2 } from '../src/lib/template.js'
 
@@ -9,15 +7,15 @@ const LS_TPL = 'labelstudio.template.v1'
 const LS_ORIGIN = 'labelstudio.template.origin.v1'
 const OLD = { national: 'global', region: 'group', personal: 'user' }
 
-// A template as the interface held it, under a given library id and scope name
+// As the interface held it
 function heldTemplate(id, scope, name) {
   const tpl = normalizeTemplate(createDefaultTemplate())
   return JSON.parse(JSON.stringify({ ...tpl, id, scope, name }))
 }
-// Library entry as written by 1.0.0-rc.18 (lib/library.js entryOf)
+// As written by 1.0.0-rc.18
 const oldEntry = (id, scope, name) => ({ id, name, scope, updatedAt: 1765000000000, template: heldTemplate(id, scope, name) })
 const OLD_LIBRARY = [oldEntry('m1', 'national', 'Shared A'), oldEntry('m2', 'region', 'Group B'), oldEntry('m3', 'personal', 'Mine C')]
-// Same entry under the new scope names: nothing else changes
+// Nothing but the scope names changes
 const renamed = (e) => ({ ...e, scope: OLD[e.scope], template: { ...e.template, scope: OLD[e.scope] } })
 const LEGACY = /"scope":"(national|region|personal)"/
 
@@ -61,7 +59,7 @@ describe('demo library written by 1.0.0-rc.18', () => {
     const back = JSON.parse(raw)
     expect(back.slice(0, 3)).toEqual(OLD_LIBRARY.map(renamed))
     expect(back[3].scope).toBe('user')
-    // and read again identically
+    // read again identically
     const again = await freshDemo()
     await again.library.loadLibrary()
     expect(again.library.library.items.slice(0, 3).map(({ id, name, scope }) => ({ id, name, scope })))
@@ -102,7 +100,7 @@ describe('editor draft written by 1.0.0-rc.18 (demo)', () => {
     expect(store.state.template.name).toBe('Group B')
     expect(store.dirty.value).toBe(false)
     expect(store.canSaveInPlace.value).toBe(true)
-    // the next change writes the draft under the new name
+    // the next change writes the new name
     store.state.template.label.width = 50
     store.checkpoint()
     expect(localStorage.getItem(LS_TPL)).not.toMatch(LEGACY)
@@ -121,7 +119,7 @@ describe('editor draft written by 1.0.0-rc.18 (demo)', () => {
 })
 
 describe('template files of the first release (version 1, old scope names)', () => {
-  // as exported by the first publication: the template of the interface, scope included
+  // As exported by the first release
   const v1File = (scope) => ({ version: 1, id: 'm7', scope, name: 'Old file', label: { width: 50, height: 30 },
     elements: [{ id: 'a', type: 'text', source: 'free', text: 'A', x: 1, y: 1, w: 10, h: 5 }], sheet: { paper: 'A4' } })
 

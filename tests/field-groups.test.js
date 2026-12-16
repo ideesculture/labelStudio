@@ -1,5 +1,4 @@
-// Groups of fields of the configuration screen (composables/useFieldGroups.js): building, renaming, merging,
-// moving groups and fields, list sent to FieldsSave.
+// useFieldGroups: building, renaming, merging, moving, list sent to FieldsSave
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useFieldGroups } from '../src/composables/useFieldGroups.js'
 

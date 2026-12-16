@@ -1,32 +1,15 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
 /**
- * Import of labelMaker layouts as shared templates (lot L7, CONTRAT.md § j).
- * PHP rewrite of the L0 prototype (reprise/convertir_prototype.py), with two
- * additions: fields take the key and the definition of the default catalogue
- * when they exist (layouts and labelMaker.conf of the instance,
- * Q-L2-2), and every layout gets a status (converti, partiel, non converti:
- * converted, partial, not converted).
- *
- * Idempotent: an imported template carries origin_kind = 'labelmaker' and
- * origin_key = file name. Run again, the import recreates nothing; it
- * updates a template whose file (SHA-1) or converter has changed, only if it has not been
- * edited in labelstudio (revision 1). Reversible: remove() deletes the
- * imported templates that are still at revision 1.
+ * Imports labelMaker layouts as shared templates. Running it again only updates templates
+ * whose layout or converter changed and that were never edited (revision 1).
  */
 final class LabelMakerImport
 {
@@ -35,14 +18,13 @@ final class LabelMakerImport
 	private const PX_MM = 25.4 / 96;
 	private const TAG_DIV = '<div\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>';
 
-	/** Directory of the layouts of the neighbouring labelMaker, or null. */
 	public static function defaultSource(): ?string
 	{
 		$dir = LabelMakerDefaults::dir();
 		return $dir !== null && is_dir($dir . '/layouts') ? $dir . '/layouts' : null;
 	}
 
-	/** @return list<string> paths of the layouts (files), sorted */
+	/** @return list<string> */
 	public static function files(string $dir): array
 	{
 		$out = [];
@@ -55,7 +37,7 @@ final class LabelMakerImport
 		return $out;
 	}
 
-	/** @return array<string, string> fields of the labelMaker form, plus html and _sha1 */
+	/** @return array<string, string> form fields, plus html and _sha1 */
 	public static function load(string $raw): array
 	{
 		$out = [];
@@ -120,7 +102,7 @@ final class LabelMakerImport
 		return preg_match('/\b' . preg_quote($name, '/') . '="([^"]*)"/', $attrs, $m) ? $m[1] : null;
 	}
 
-	/** Top-level blocks (flat structure of the layout). @return list<string> */
+	/** @return list<string> top-level blocks */
 	private static function splitBlocks(string $h): array
 	{
 		$blocks = [];
@@ -163,7 +145,7 @@ final class LabelMakerImport
 			'shape' => ['strokeWidth' => 0.26, 'strokeColor' => '#000000', 'dash' => 'solid', 'fill' => '']];
 	}
 
-	/** Logo of the Providence theme as a JPEG (white background, 600 px at most). @return array{0: string, 1: int, 2: int}|null */
+	/** JPEG on white, 600 px at most. @return array{0: string, 1: int, 2: int}|null */
 	private static function jpeg(string $path): ?array
 	{
 		if (!function_exists('imagecreatefromstring')) {
@@ -190,7 +172,6 @@ final class LabelMakerImport
 		return ['data:image/jpeg;base64,' . base64_encode($data), $nw, $nh];
 	}
 
-	/** Image file of the theme pointed to by a labelMaker src, or null. */
 	private static function themeImage(string $src): ?string
 	{
 		$path = (string)parse_url($src, PHP_URL_PATH);
@@ -206,10 +187,7 @@ final class LabelMakerImport
 		return is_file($file) ? $file : null;
 	}
 
-	/**
-	 * Map signature -> [key, definition] of the DEFAULT catalogue of a table.
-	 * @return array<string, array{0: string, 1: array<string, mixed>}>
-	 */
+	/** Signature -> [key, definition]. @return array<string, array{0: string, 1: array<string, mixed>}> */
 	private static function catalogIndex(string $table): array
 	{
 		static $cache = [];
@@ -226,10 +204,7 @@ final class LabelMakerImport
 		return $cache[$table];
 	}
 
-	/**
-	 * Converts a layout. Does not touch the database.
-	 * @return array{status: string, template: ?array<string, mixed>, warnings: list<string>, losses: list<string>, reason: ?string, region: ?string, sha1: string, name: string}
-	 */
+	/** @return array{status: string, template: ?array<string, mixed>, warnings: list<string>, losses: list<string>, reason: ?string, region: ?string, sha1: string, name: string} */
 	public static function convert(string $file, bool $useCatalog = true): array
 	{
 		$raw = (string)file_get_contents($file);
@@ -255,10 +230,7 @@ final class LabelMakerImport
 			$cols = max(1, $cols);
 			$rows = max(1, $rows);
 		}
-		// labelMaker always prints on A4 portrait (wkhtmltopdf --page-size A4):
-		// paperWidth only sets the width of the "sheet" where labels are laid out
-		// one after the other; paperHeight is not used. Whatever goes beyond the
-		// page is clipped. The import follows what was actually printed.
+		// labelMaker always prints on A4 portrait: paperWidth only wraps the labels, paperHeight is unused.
 		$mt = max(0.0, self::num($o['marginTop'] ?? null) ?? 0.0);
 		$ml = max(0.0, self::num($o['marginLeft'] ?? null) ?? 0.0);
 		$gh = max(0.0, self::num($o['horizontalPadding'] ?? null) ?? 0.0);
@@ -270,20 +242,14 @@ final class LabelMakerImport
 		} elseif ($pw > $ph) {
 			$warn[] = I18n::t('import.warn.paper_landscape');
 		}
-		// Actual geometry of labelMaker (views/generate_pdf.php): label of
-		// (width − 0.5) × (height − 0.4) mm plus a 1 pt border, floated,
-		// right margin = horizontal gap; rows of fixed height
-		// (int)height − 0.4 + (int)vertical gap, the next row going below
-		// the labels of the previous one (clear: both). The import keeps this pitch,
-		// which matches the label sheets of the users.
-		// 1 pt of border, rounded by wkhtmltopdf (--dpi 100) to 1 pixel, i.e. 0.254 mm
+		// labelMaker prints (width - 0.5) x (height - 0.4) mm plus a 1 pt border, in rows of fixed height.
+		// Keep this pitch, which matches the sheets in use. wkhtmltopdf rounds 1 pt to 1 px at 100 dpi.
 		$border = 2 * 25.4 / 100;
 		$LW = self::r2($W - 0.5 + $border);
 		$LH = self::r2($H - 0.4 + $border);
 		$pitchH = $LW + $gh;
 		$rowPitch = (int)$H - 0.4 + (int)$gv;
-		// observed on labelMaker PDFs: the border does not count in the
-		// placement of the floated labels (rounding to the pixel at 100 dpi)
+		// In labelMaker PDFs, the border does not count in the placement of floated labels.
 		$floatCols = max(1, (int)floor(($pw + 0.5) / ($W - 0.5 + $gh)));
 		if ($cols > $floatCols) {
 			$warn[] = I18n::t('import.warn.columns_overflow', ['declared' => $cols, 'width' => self::fmt($pw), 'fit' => $floatCols]);
@@ -295,7 +261,7 @@ final class LabelMakerImport
 		$paperW = 210.0;
 		$paperH = 297.0;
 		$orient = 'portrait';
-		// the border can make a label of the size of the paper overflow by 0.2 mm
+		// Ignore the border: it can overflow the paper by 0.2 mm.
 		$cw = $W - 0.5;
 		$ch = $H - 0.4;
 		if ($LW > $paperW - $ml || $LH > $paperH - $mt) {
@@ -317,8 +283,7 @@ final class LabelMakerImport
 		$effCols = max(1, min($cols, $floatCols, (int)floor(($paperW - $ml - $LW + 0.5) / $pitchH) + 1));
 		$want = min($cols, $floatCols);
 		if ($effCols < $want) {
-			// last column clipped by 2 mm at most: left margin reduced, then
-			// labels brought down to the available width (a few tenths)
+			// Last column clipped by 2 mm at most: reduce the left margin, then the labels.
 			$over = $ml + $want * $LW + ($want - 1) * $gh - $paperW;
 			if ($over <= 2.0) {
 				$cut = min($ml, $over);
@@ -332,7 +297,7 @@ final class LabelMakerImport
 		if ($effCols < $want) {
 			$warn[] = I18n::t('import.warn.last_column_cut', ['printed' => min($cols, $floatCols), 'kept' => $effCols]);
 		}
-		// a few hundredths too many (border): label brought down to the available width
+		// The border can add a few hundredths of a millimetre.
 		$LW = min($LW, self::r2(floor(($paperW - $ml - ($effCols - 1) * $gh) / $effCols * 100) / 100));
 		$pageRows = max(1, (int)floor(($paperH - $mt - $LH + 0.01) / $vPitch) + 1);
 		$effRows = max(1, min((int)ceil($cols * $rows / $effCols), $pageRows));
@@ -400,8 +365,7 @@ final class LabelMakerImport
 			}
 			$rot = in_array('rotate270', $cls, true) ? 270 : (in_array('rotate90', $cls, true) ? 90 : (in_array('rotate180', $cls, true) ? 180 : 0));
 			if ($rot === 180) {
-				// the labelMaker stylesheet gives -webkit-transform: rotate(90deg) to rotate180:
-				// wkhtmltopdf (WebKit) therefore prints it at 90°
+				// The labelMaker stylesheet rotates rotate180 by 90 degrees in WebKit.
 				$rot = 90;
 				$warn[] = I18n::t('import.warn.rotation_180', ['id' => $bid]);
 			}
@@ -416,7 +380,7 @@ final class LabelMakerImport
 				$path = self::themeImage($src);
 				$jpg = $path !== null ? self::jpeg($path) : null;
 				if ($jpg === null) {
-					// absent from the theme: labelMaker cannot display it either (nothing lost in print)
+					// labelMaker cannot display it either.
 					$warn[] = I18n::t('import.warn.image_missing', ['name' => basename((string)parse_url($src, PHP_URL_PATH))]);
 					continue;
 				}
@@ -429,9 +393,8 @@ final class LabelMakerImport
 				$imgStyle = preg_match('/<img[^>]*\bstyle="([^"]*)"/', $b, $ism) ? self::styleMap(html_entity_decode($ism[1])) : [];
 				$mh = self::px($imgStyle['max-height'] ?? null) ?? $hh;
 				$mw = self::px($imgStyle['max-width'] ?? null) ?? $w;
-				// labelMaker displays the image at its natural size, scaled down to fit in
-				// max-width × max-height, anchored at the top left of the block: the imported box
-				// takes exactly that size (otherwise "contain" would centre it)
+				// labelMaker scales the image down from the top left corner: use that exact size,
+				// or "contain" would centre it.
 				$nat = @getimagesize($path) ?: [$jpg[1], $jpg[2]];
 				$k = min(1.0, $mw ? $mw / max(1, $nat[0]) : 1.0, $mh ? $mh / max(1, $nat[1]) : 1.0);
 				$el = array_merge($el, ['imageId' => $imgId, 'fileName' => $fn, 'fit' => 'contain', 'x' => $x, 'y' => $y,
@@ -501,14 +464,11 @@ final class LabelMakerImport
 				$fields[$key] = $def;
 			}
 			$el = self::baseEl($eid, 'text');
-			// block without a height: automatic height in labelMaker, the following lines
-			// stay visible down to the edge of the label
+			// No height in labelMaker: text may run down to the edge of the label.
 			$hText = $hh === null ? max($estH * self::PX_MM, $H - 0.4 - $topAbs * self::PX_MM) : $estH * self::PX_MM;
 			$el = array_merge($el, ['source' => $key, 'x' => $x, 'y' => $y, 'w' => $ww, 'h' => self::r2($hText), 'rotation' => $rot]);
 			if ($rot === 90 || $rot === 270) {
-				// labelMaker: block with automatic width and height (one line), rotated
-				// around its centre. Imported: local frame as wide as the original block
-				// (no line wrapping), same centre, rotated footprint.
+				// labelMaker rotates a one-line block around its centre: keep the centre, swap the footprint.
 				$lineH = ($size ?? 9.0) * 1.25 / 72 * 96;
 				$wPx = $w ?? 100.0;
 				$cx = $left + $wPx / 2;
@@ -532,7 +492,7 @@ final class LabelMakerImport
 			}
 			$elements[] = $el;
 		}
-		// the content starts inside the 1 pt border of labelMaker
+		// The content starts inside the border.
 		foreach ($elements as &$e) {
 			$e['x'] = self::r2($e['x'] + $border / 2);
 			$e['y'] = self::r2($e['y'] + $border / 2);
@@ -571,7 +531,6 @@ final class LabelMakerImport
 		return rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ',');
 	}
 
-	/** Object form (stdClass) expected by TemplateValidator and TemplateStore. */
 	public static function toObject(array $tpl): \stdClass
 	{
 		$o = json_decode((string)json_encode($tpl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
@@ -581,10 +540,7 @@ final class LabelMakerImport
 		return $o;
 	}
 
-	/**
-	 * Reading of other tables by the fields of a template (item 6 of L2).
-	 * @return list<array{key: string, tables: list<string>, catalog: bool, refused: bool}>
-	 */
+	/** @return list<array{key: string, tables: list<string>, catalog: bool, refused: bool}> */
 	public static function foreignReads(array $tpl): array
 	{
 		$out = [];
@@ -603,25 +559,19 @@ final class LabelMakerImport
 		return $out;
 	}
 
-	/**
-	 * Origin key of a layout: file name followed by a fingerprint of the name.
-	 * The origin_key column uses a case- and accent-insensitive collation:
-	 * two files such as "Étiquettes_24x" and "ETIQUETTES_24x"
-	 * would be confused there without the fingerprint.
-	 */
+	/** The column collation ignores case and accents: the hash keeps similar file names apart. */
 	public static function originKey(string $fileName): string
 	{
 		return mb_substr($fileName, 0, 170) . ' #' . substr(sha1($fileName), 0, 12);
 	}
 
-	/** @return array<string, mixed>|null existing imported template (even deleted) */
+	/** Deleted ones included. @return array<string, mixed>|null */
 	public static function existing(string $originKey): ?array
 	{
 		$res = Schema::db()->query('SELECT template_id, name, revision, deleted, json FROM labelstudio_templates WHERE origin_kind = ? AND origin_key = ?', [self::ORIGIN, $originKey]);
 		return ($res && $res->nextRow()) ? $res->getRow() : null;
 	}
 
-	/** Identifier of a CollectiveAccess group by its code, or null. */
 	public static function groupId(?string $code): ?int
 	{
 		if ($code === null || $code === '') {
@@ -632,13 +582,9 @@ final class LabelMakerImport
 	}
 
 	/**
-	 * Imports a converted layout. Returns [action, template_id, message].
-	 * action (French values, unchanged: they are compared and written to the report): créé (created),
-	 * mis à jour (updated), inchangé (unchanged), ignoré (modifié dans labelstudio) (skipped, edited in labelstudio),
-	 * ignoré (supprimé dans labelstudio) (skipped, deleted in labelstudio), refusé (refused);
-	 * with $dryRun: à créer (to be created), à mettre à jour (to be updated)
+	 * Actions are French strings, compared and reported as they are.
 	 * @param array<string, mixed> $conv result of convert()
-	 * @return array{0: string, 1: ?int, 2: string}
+	 * @return array{0: string, 1: ?int, 2: string} action, template_id, message
 	 */
 	public static function import(\ca_users $user, string $originKey, array &$conv, bool $dryRun): array
 	{
@@ -702,16 +648,13 @@ final class LabelMakerImport
 	}
 
 	/**
-	 * Removal of the imported templates (revision 1 only; templates edited
-	 * in labelstudio are kept, unless $all). Permanent deletion.
-	 * $fileName: only the template imported from this layout (file name).
+	 * Permanent deletion. Templates edited since the import are kept, unless $all.
 	 * @return array{removed: list<array{id: int, name: string}>, kept: list<array{id: int, name: string, revision: int}>}
 	 */
 	public static function remove(bool $all, bool $dryRun, ?string $fileName = null): array
 	{
 		$out = ['removed' => [], 'kept' => []];
 		if ($fileName !== null) {
-			// a single layout: its origin key (file name and fingerprint)
 			$res = Schema::db()->query('SELECT template_id, name, revision FROM labelstudio_templates WHERE origin_kind = ? AND origin_key = ? ORDER BY template_id', [self::ORIGIN, self::originKey($fileName)]);
 		} else {
 			$res = Schema::db()->query('SELECT template_id, name, revision FROM labelstudio_templates WHERE origin_kind = ? ORDER BY template_id', [self::ORIGIN]);

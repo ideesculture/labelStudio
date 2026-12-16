@@ -18,9 +18,9 @@ import { dirty as isDirty } from '../store'
 import { t } from '../lib/i18n'
 import { modalOpen } from '../lib/modals'
 
-// Template fields missing from its field list (demo keys, old files): rendered empty (§ d.1)
+// Demo keys, old files: rendered empty
 const unknown = computed(() => (apiMode ? unknownFields(state.template) : []))
-// Close requested by the parent page: confirm if the template is not saved (§ g.5)
+// Close requested by the parent page
 setCloseGuard(() => !isDirty.value || window.confirm(t('The template has unsaved changes. Close anyway?')))
 onBeforeUnmount(() => setCloseGuard(null))
 
@@ -29,9 +29,7 @@ const isTyping = (e) => {
   return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
-// Space held pans the view (label canvas or sheet preview), but only when the key is not meant for something else:
-// focus on nothing in particular (page body) or in the view itself (data-space-pan), never on a button, a check
-// box or a field of the panels, which keep the space bar
+// Space pans only with the focus on the page body or in the view: buttons and fields keep their space bar
 function spacePans(e) {
   const el = e.target
   if (!(el instanceof Element) || el === document.body || el === document.documentElement) return true
@@ -39,7 +37,7 @@ function spacePans(e) {
 }
 
 const toolbar = ref(null)
-// View shown (label canvas or sheet preview): its zoom commands (defineExpose)
+// label canvas or sheet preview: zoom commands (defineExpose)
 const view = ref(null)
 
 function onKey(e) {
@@ -47,8 +45,7 @@ function onKey(e) {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
   if (mod && key === 's') { toolbar.value?.onKey(e); return }
   if (mod && key === 'p') { e.preventDefault(); printSheet(); return }
-  // a modal dialog is open (Modal.vue): the editor shortcuts do not apply to the template behind it, wherever
-  // the focus is (it may have fallen on the page body)
+  // the focus may have fallen on the page body: shortcuts must not reach the template behind a modal
   if (isTyping(e) || modalOpen()) return
   if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
   if (mod && key === 'y') { e.preventDefault(); redo(); return }

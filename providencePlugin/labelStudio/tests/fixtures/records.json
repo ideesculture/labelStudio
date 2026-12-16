@@ -1,5 +1,5 @@
 {
- "description": "Données fixes du contrôle de fidélité (CONTRAT.md § i.9). Une liste de fiches par table, au format PrintDocument.records.",
+ "description": "Fixed data of the preview/PDF comparison: one list of records per table (PrintDocument.records).",
  "today": "09/12/2026",
  "inputs": {
   "e05": "Envoi du 09/12/2026"

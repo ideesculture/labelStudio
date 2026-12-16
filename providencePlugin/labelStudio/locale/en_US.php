@@ -1,18 +1,11 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
-// Strings missing from fr_FR.php fall back to this file (see I18n::t()).
+// Fallback for the strings missing from fr_FR.php.
 return [
 	'plugin.description' => "Labels: templates and PDF printing (labelStudio)",
 	'plugin.requires_providence' => "Providence {version} or later is required.",
@@ -68,7 +61,7 @@ return [
 	'host.exposure_state.exposed' => "Exposed",
 	'host.exposure_state.unverified' => "Not verified",
 	'host.exposure_state.reachable' => "Answers (control page of Providence)",
-	'host.exposure_fix' => "The web server serves files of the plugin or of its temporary directory without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride All on the Providence directory, or at least AuthConfig Limit); under nginx, add the refusal blocks of LISEZMOI.md (location ^~ /app/). Then click \"Check again\".",
+	'host.exposure_fix' => "The web server serves files of the plugin or of its temporary directory without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride All on the Providence directory, or at least AuthConfig Limit); under nginx, add the refusal blocks of SECURITY.md (location ^~ /app/). Then click \"Check again\".",
 	'host.exposure_scope' => "This check asks the web server directly, on its own address: a proxy or load balancer in front of it is not seen. From a machine outside, run (403 or 404 expected for each address):",
 
 	'error.BAD_REQUEST' => "Bad request.",
@@ -108,9 +101,9 @@ return [
 	'engine.reason.sandbox_invalid' => "The sandbox_command of conf/labelstudio.conf is refused ({detail}): wkhtmltopdf is not run without it.",
 	'engine.reason.sandbox_network' => "The sandbox of sandbox_command does not cut the network (an interface other than lo is visible in it): add the option that cuts it (bwrap --unshare-net or --unshare-all, unshare --net).",
 	'exposure.reason.not_checked' => "Direct access to the files not checked yet: click \"Check again\".",
-	'exposure.reason.no_server' => "The address of the web server is unknown to PHP (SERVER_ADDR, SERVER_PORT, host name): check by hand with curl (LISEZMOI.md).",
+	'exposure.reason.no_server' => "The address of the web server is unknown to PHP (SERVER_ADDR, SERVER_PORT, host name): check by hand with curl (SECURITY.md).",
 	'exposure.reason.exposed' => "The web server serves files of labelStudio directly, without the authentication of Providence.",
-	'exposure.reason.unverified' => "At least one file could not be checked (no answer, redirection or server error): check by hand with curl (LISEZMOI.md).",
+	'exposure.reason.unverified' => "At least one file could not be checked (no answer, redirection or server error): check by hand with curl (SECURITY.md).",
 	'exposure.reason.no_positive' => "The page of Providence asked on the same server did not answer: the refusals of the other files prove nothing. Check by hand with curl, from outside.",
 	'exposure.reason.port' => "The web server does not listen on the standard port of its scheme (port {port} given): the check is not made. Check by hand with curl, from outside.",
 
@@ -199,7 +192,7 @@ return [
 	'selection.title.search' => "Search: {expression}",
 	'selection.title.results' => "Search results",
 
-	// --- field catalogue, templates, records, jobs, print engine, labelMaker import
+	// field catalogue, templates, records, jobs, print engine, labelMaker import
 	'catalog.group.record' => "Record",
 	'catalog.group.metadata' => "Metadata",
 	'catalog.group.related' => "Related: {table}",

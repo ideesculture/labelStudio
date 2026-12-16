@@ -1,6 +1,5 @@
-// Fictional field catalogue and sample records of the demo (archaeology / container labelling), in French on
-// purpose. Read through the demonstration adapter (data/demo.js) and data/context.js, both absent from the
-// plugin build. w, h: size of a new text element (mm), when it differs from the default one.
+// Fictional demo catalogue and records, in French on purpose, absent from the plugin build.
+// w, h: size of a new text element (mm), when it differs from the default one
 
 export const GROUPS = [
   {

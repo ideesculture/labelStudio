@@ -1,10 +1,10 @@
-// LabelRender: identical labels share a cached rendering, but not in "fields" mode when their field labels differ.
+// Identical labels share a cached rendering, except in "fields" mode when their field labels differ
 import { describe, it, expect, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, h } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const LabelRender = (await import('../src/components/LabelRender.vue')).default

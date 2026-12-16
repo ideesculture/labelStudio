@@ -1,5 +1,4 @@
-// Printed date of the day (lib/fields.js todayText): format of the dateFormat setting of the plugin, as in the
-// PDF produced by the server; day/month/year by default, whatever the language and region of the interface.
+// Printed date: dateFormat setting, as in the PDF of the server, whatever the language of the interface
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 async function todayWith(boot) {

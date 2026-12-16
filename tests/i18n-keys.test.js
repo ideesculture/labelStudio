@@ -1,5 +1,4 @@
-// Every literal string given to t() or tn() in src/ must have its French translation (src/locale/fr/),
-// with the same {placeholders}.
+// Every literal string given to t() or tn() in src/ must have its French translation, with the same {placeholders}
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,7 +14,7 @@ function files(dir) {
   })
 }
 
-// Calls with literal strings: quote (group 1), content (group 2); for tn, second form in groups 3 and 4
+// Groups: quote (1), content (2); for tn, second form (3 and 4)
 const T_CALL = /(?<![\w$.])t\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*[,)]/g
 const TN_CALL = /(?<![\w$.])tn\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*,\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3/g
 
@@ -29,7 +28,7 @@ const placeholders = (s) =>
 function sourceStrings() {
   const found = new Map() // string -> file where it is first used
   for (const f of files(SRC)) {
-    // comments are left out (examples in documentation comments are not interface strings)
+    // comments may hold examples
     const code = fs
       .readFileSync(f, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -62,7 +61,7 @@ describe('French dictionary', () => {
     expect(missing).toEqual([])
   })
 
-  // Translations are shown as text, never as HTML (components/TextSlots.vue places markup around the {parts})
+  // Translations are shown as text, never as HTML
   it('holds no HTML markup', () => {
     const markup = /<\/?[a-z][^>]*>/i
     const withMarkup = Object.entries(fr)

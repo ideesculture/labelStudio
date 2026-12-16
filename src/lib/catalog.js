@@ -1,5 +1,4 @@
-// Field catalogue of the editor palette. Demo: fictitious catalogue of the demonstration adapter (keys op_*,
-// ct_*, mo_*, lo_*). Plugin: GET Fields (editor mode) for the table and the first type of the template (CONTRAT.md § e.6).
+// Field catalogue of the palette: fictitious (demo), or GET Fields for the table and type of the template (plugin)
 import { reactive, computed } from 'vue'
 import { api, apiMode } from './api'
 import { OTHER_GROUP } from './fields'
@@ -8,17 +7,14 @@ import { t } from './i18n'
 
 const ICONS = ['flag', 'box', 'shapes', 'pin', 'layers']
 
-// loaded: the fields of table and type have been read (a table may have none); error: last reading failed
+// loaded: read, even if the table has no field; error: of the last reading
 export const catalog = reactive({ table: null, type: null, fields: [], loaded: false, loading: false, error: null })
 
-// Sequence number of the latest request: an older answer arriving after it is ignored
+// An answer to an older request is ignored
 let seq = 0
 let pending = null // { table, type, promise } of the request in progress
 
-/**
- * Loads the field catalogue of a table and type (plugin only). Kept once read, even when empty;
- * read again after a failure, or when force is set.
- */
+/** Plugin only. Kept once read, even when empty; read again after a failure, or with force. */
 export function loadCatalog(table, type = null, { force = false } = {}) {
   if (!apiMode || !table) return Promise.resolve()
   type = type || null
@@ -26,7 +22,7 @@ export function loadCatalog(table, type = null, { force = false } = {}) {
   if (!force && !pending && catalog.loaded && catalog.table === table && catalog.type === type) return Promise.resolve()
   const n = ++seq
   catalog.loading = true
-  // another table or type: the fields of the previous one are not offered while this one is read
+  // the fields of the previous table or type are not offered meanwhile
   if (catalog.table !== table || catalog.type !== type) Object.assign(catalog, { table, type, fields: [], loaded: false, error: null })
   const promise = (async () => {
     try {
@@ -48,12 +44,11 @@ export function loadCatalog(table, type = null, { force = false } = {}) {
   return promise
 }
 
-/** Reads again the catalogue last asked for (button “Retry” of the palette). */
+/** Button “Retry” of the palette. */
 export function reloadCatalog() {
   return loadCatalog(catalog.table, catalog.type, { force: true })
 }
 
-/** Palette groups: [{id, label, icon, fields: [{key, label, kind}]}]. */
 export const paletteGroups = computed(() => {
   if (!apiMode) return [...DEMO_GROUPS, OTHER_GROUP]
   const by = new Map()
@@ -63,11 +58,10 @@ export const paletteGroups = computed(() => {
     by.get(g).push({ key: f.key, label: f.label, kind: 'text', def: f })
   }
   const groups = [...by.entries()].map(([label, fields], i) => ({ id: 'g' + i, label, icon: ICONS[i % ICONS.length], fields }))
-  // “Other” group: special sources and shapes, common to both modes
+  // common to the demo and the plugin
   return [...groups, OTHER_GROUP]
 })
 
-/** Definition to copy into template.fields for a catalogue key (D4). */
 export function fieldDefinition(key) {
   const f = catalog.fields.find((x) => x.key === key)
   if (!f) return null

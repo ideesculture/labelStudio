@@ -1,23 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Strings of the PHP side (buttons, menu, errors, role actions): fr_FR when
- * the language of the Providence interface is French, en_US otherwise.
- */
+/** Strings of the PHP side, in the language of the Providence interface (French or English). */
 final class I18n
 {
 	/** @var array<string, array<string, string>> */
@@ -30,9 +20,7 @@ final class I18n
 		return (strncmp($locale, 'fr', 2) === 0) ? 'fr_FR' : 'en_US';
 	}
 
-	/**
-	 * @param array<string, string|int> $vars {name} replacements
-	 */
+	/** @param array<string, string|int> $vars values of the {name} placeholders */
 	public static function t(string $key, array $vars = []): string
 	{
 		$text = self::table(self::locale())[$key] ?? self::table('en_US')[$key] ?? self::table('fr_FR')[$key] ?? $key;

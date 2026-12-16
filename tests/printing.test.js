@@ -1,11 +1,9 @@
-// lib/printing.js in plugin mode: following of a server print job (cancellation, limits, network
-// failures), the API answered by a stubbed fetch. The limits are measured on a test clock that every
-// reading of the job moves forward by 10 ms.
+// Server print job: cancellation, limits, network failures. Each reading of the job moves the test clock by 10 ms
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 let printing

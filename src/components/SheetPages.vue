@@ -5,7 +5,6 @@ import { PX_PER_MM as PX } from '../lib/units'
 import { t, tn } from '../lib/i18n'
 import LabelRender from './LabelRender.vue'
 
-// Read-only preview of the filled sheets, scaled to the available width
 const props = defineProps({
   template: { type: Object, required: true },
   sheet: { type: Object, required: true },
@@ -27,7 +26,7 @@ onBeforeUnmount(() => ro?.disconnect())
 
 const label = computed(() => props.template.label)
 const layout = computed(() => computeLayout(props.sheet, label.value))
-// Only the sheets shown are built; their number comes from pageCount (the pagination stops at maxPages)
+// The pagination stops at maxPages, so the total comes from pageCount
 const pages = computed(() => paginate(layout.value, props.sheet, props.records, props.maxPages))
 const pageTotal = computed(() => pageCount(props.template, props.sheet, props.records))
 const paper = computed(() => layout.value.paper)
@@ -35,7 +34,7 @@ const vh = ref(window.innerHeight)
 const onResize = () => { vh.value = window.innerHeight }
 window.addEventListener('resize', onResize)
 onBeforeUnmount(() => window.removeEventListener('resize', onResize))
-// Whole page visible: fit both the column width and the window height
+// Whole page visible: fits the column width and the window height
 const z = computed(() => Math.min((width.value - 8) / (paper.value.w * PX), (vh.value - props.reserve) / (paper.value.h * PX), 1.1))
 const mm = (v) => v + 'mm'
 </script>

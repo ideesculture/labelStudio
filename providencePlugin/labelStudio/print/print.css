@@ -1,11 +1,9 @@
 /*
- * labelstudio: stylesheet of the print document (print/print.css)
- * Copyright (C) 2026 IdéesCulture. GPL v3 licence (see LICENSE).
- *
- * Read by wkhtmltopdf (QtWebKit 534) and by the browser: no flexbox, no grid,
- * no calc(), no custom properties, transform only with its prefixed form as well.
- * Positions and dimensions are set inline by render.js.
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
+
+/* Read by wkhtmltopdf (QtWebKit 534): no flexbox, grid, calc() or custom properties; prefix transform. */
 @page { margin: 0; }
 
 body.ls-pdf { margin: 0; padding: 0; background: #ffffff; }
@@ -24,7 +22,7 @@ body.ls-pdf .ls-page.ls-last { page-break-after: auto; }
 }
 .ls-measure { position: absolute; left: -20000px; top: 0; visibility: hidden; }
 
-/* Printing by the browser (singlePageEngine = browser): edge-to-edge pages */
+/* Browser printing: edge-to-edge pages. */
 @media print {
   body.ls-screen { margin: 0; padding: 0; }
   body.ls-screen .ls-page { page-break-after: always; }

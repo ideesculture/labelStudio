@@ -1,5 +1,4 @@
-// Configuration screen in plugin mode: a failed reading at the opening (tables or settings) is shown with
-// “Retry”, which reads again what is missing.
+// Configuration screen: after a failed start-up reading, “Retry” reads again what is missing
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp } from 'vue'
 
@@ -105,7 +104,7 @@ describe('ConfigScreen opening', () => {
     await flush()
     expect(document.querySelector('.gname').value).toBe('Renamed')
     expect(document.querySelector('.actions .btn.primary').disabled).toBe(true)
-    // the settings, read, can still be saved alone
+    // the settings, read, can be saved alone
     document.querySelector('input[type="radio"][value="iframe"]').click()
     await flush()
     expect(document.querySelector('.actions .btn.primary').disabled).toBe(false)

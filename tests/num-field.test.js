@@ -1,14 +1,13 @@
-// Numeric field (NumField.vue): number shown in the interface language, comma or point accepted when typing in
-// every language, value emitted always a number; accessible name.
+// NumField.vue: comma or point accepted in every language, a number always emitted, accessible name
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 let app
-// Mounts the field in a language forced by ?lang= (stand-alone demo: no plugin mode)
+// ?lang= forces the language in the demo only
 async function mountIn(lang, props = {}) {
   history.replaceState(null, '', location.pathname + '?lang=' + lang)
   vi.resetModules()

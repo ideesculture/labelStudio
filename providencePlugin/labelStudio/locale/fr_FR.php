@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
@@ -67,7 +60,7 @@ return [
 	'host.exposure_state.exposed' => "Exposé",
 	'host.exposure_state.unverified' => "Non vérifié",
 	'host.exposure_state.reachable' => "Répond (page témoin de Providence)",
-	'host.exposure_fix' => "Le serveur web sert des fichiers du plugin ou de son répertoire temporaire sans passer par Providence. Sous Apache, laissez s'appliquer les fichiers .htaccess (AllowOverride All sur le répertoire de Providence, ou au moins AuthConfig Limit) ; sous nginx, ajoutez les blocs de refus de LISEZMOI.md (location ^~ /app/). Puis cliquez sur « Vérifier de nouveau ».",
+	'host.exposure_fix' => "Le serveur web sert des fichiers du plugin ou de son répertoire temporaire sans passer par Providence. Sous Apache, laissez s'appliquer les fichiers .htaccess (AllowOverride All sur le répertoire de Providence, ou au moins AuthConfig Limit) ; sous nginx, ajoutez les blocs de refus de SECURITE.md (location ^~ /app/). Puis cliquez sur « Vérifier de nouveau ».",
 	'host.exposure_scope' => "Ce contrôle interroge directement le serveur web, sur sa propre adresse : un mandataire ou un répartiteur placé devant lui n'est pas vu. Depuis une machine extérieure, lancez (403 ou 404 attendu pour chaque adresse) :",
 
 	'error.BAD_REQUEST' => "Requête incorrecte.",
@@ -107,9 +100,9 @@ return [
 	'engine.reason.sandbox_invalid' => "Le sandbox_command de conf/labelstudio.conf est refusé ({detail}) : wkhtmltopdf n'est pas lancé sans lui.",
 	'engine.reason.sandbox_network' => "Le bac à sable de sandbox_command ne coupe pas le réseau (une interface autre que lo y est visible) : ajoutez l'option qui le coupe (bwrap --unshare-net ou --unshare-all, unshare --net).",
 	'exposure.reason.not_checked' => "Accès direct aux fichiers pas encore vérifié : cliquez sur « Vérifier de nouveau ».",
-	'exposure.reason.no_server' => "L'adresse du serveur web est inconnue de PHP (SERVER_ADDR, SERVER_PORT, nom d'hôte) : vérifiez à la main avec curl (LISEZMOI.md).",
+	'exposure.reason.no_server' => "L'adresse du serveur web est inconnue de PHP (SERVER_ADDR, SERVER_PORT, nom d'hôte) : vérifiez à la main avec curl (SECURITE.md).",
 	'exposure.reason.exposed' => "Le serveur web sert directement des fichiers de labelStudio, sans l'authentification de Providence.",
-	'exposure.reason.unverified' => "Au moins un fichier n'a pas pu être vérifié (pas de réponse, redirection ou erreur du serveur) : vérifiez à la main avec curl (LISEZMOI.md).",
+	'exposure.reason.unverified' => "Au moins un fichier n'a pas pu être vérifié (pas de réponse, redirection ou erreur du serveur) : vérifiez à la main avec curl (SECURITE.md).",
 	'exposure.reason.no_positive' => "La page de Providence demandée au même serveur n'a pas répondu : les refus des autres fichiers ne prouvent rien. Vérifiez à la main avec curl, depuis l'extérieur.",
 	'exposure.reason.port' => "Le serveur web n'écoute pas sur le port standard de son protocole (port {port} indiqué) : le contrôle n'est pas fait. Vérifiez à la main avec curl, depuis l'extérieur.",
 
@@ -198,7 +191,7 @@ return [
 	'selection.title.search' => "Recherche : {expression}",
 	'selection.title.results' => "Résultats de la recherche",
 
-	// --- field catalogue, templates, records, jobs, print engine, labelMaker import
+	// field catalogue, templates, records, jobs, print engine, labelMaker import
 	'catalog.group.record' => "Fiche",
 	'catalog.group.metadata' => "Métadonnées",
 	'catalog.group.related' => "Liées : {table}",

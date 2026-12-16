@@ -1,6 +1,4 @@
-// "Unsaved changes" test of the editor (editor/document.js, dirty): every change is seen, images included,
-// and the template is clean again once saved or brought back to the saved version; the embedded images
-// (base64) are not serialized at every change.
+// Unsaved changes (dirty): every change is seen, without serializing the base64 images each time
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 let store
@@ -8,7 +6,7 @@ let lib
 const SRC = 'data:image/jpeg;base64,' + 'A'.repeat(300)
 const image = (id, src = SRC) => ({ id, name: id + '.jpg', src, width: 40, height: 30 })
 
-// A personal template with one image, saved in the library (demo storage), then opened in the editor
+// User template with one image, saved then opened in the editor
 async function openSaved() {
   const tpl = (await import('../src/lib/template.js')).createDefaultTemplate()
   tpl.name = 'With an image'

@@ -1,7 +1,6 @@
 <script setup>
-// Shown in place of a screen while its file loads (after a short delay), or when it cannot be loaded: network
-// failure, or plugin updated while the page was open (the files of the previous version no longer exist).
-// The error itself goes to the plugin log through the error safety net (errors.js), not on the screen.
+// Shown while the file of a screen loads, or when it cannot be loaded: network failure, or plugin updated while the
+// page was open (the previous files are gone). The error itself goes to the plugin log (errors.js)
 import Icon from './Icon.vue'
 import { t } from '../lib/i18n'
 

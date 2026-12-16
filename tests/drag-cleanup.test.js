@@ -1,11 +1,10 @@
-// Drag listeners of the editor: the history paused by a drag is always resumed (release, pointercancel,
-// component unmounted in the middle of a drag).
+// The undo history paused by a drag is always resumed (release, pointercancel, unmount)
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, h, ref } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 vi.mock('../src/store.js', async (importOriginal) => {
@@ -21,7 +20,7 @@ const pointer = (type, o = {}) => new MouseEvent(type, { bubbles: true, cancelab
 const balance = () => store.pauseHistory.mock.calls.length - store.resumeHistory.mock.calls.length
 
 let app
-// Mounts a component; returns the ref of its instance (exposed functions)
+// Returns the ref of the instance (exposed functions)
 function mount(component, props = {}) {
   document.body.innerHTML = '<div id="app" style="width:800px;height:600px"></div>'
   const instance = ref(null)

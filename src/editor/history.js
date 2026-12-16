@@ -1,15 +1,12 @@
-// Undo history of the editor: steps of the template, each one also saved as the local draft. A step keeps the
-// template as JSON text without its images, and the images apart: an image list that did not change is
-// shared by the steps that follow (editor/snapshot.js), so that 200 steps do not keep 200 copies of the
-// images (base64) nor serialize them at every change.
+// Undo history; each step is also saved as the local draft. Images are kept apart from the JSON and shared by the
+// steps that did not change them: 200 steps must not hold 200 copies of base64 images
 import { reactive, watch } from 'vue'
 import { state } from './state.js'
 import { writeDraft } from './draft.js'
 import { copyImages, sameImages } from './snapshot.js'
 
-// Steps kept for undo
 const MAX_STEPS = 200
-// Changes closer together than this delay (ms) make a single step (typing, dragging)
+// Changes closer together than this make a single step (typing, dragging)
 const STEP_DELAY = 300
 
 /** @typedef {{ json: string, images: object[] | undefined }} Step */
@@ -23,7 +20,6 @@ let last = snapshot(null)
 let paused = 0
 let timer = null
 
-/** The template in place as a step; the images of the previous step are reused when they did not change. */
 function snapshot(previous) {
   const { images, ...rest } = state.template
   const kept = previous && sameImages(images, previous.images) ? previous.images : copyImages(images)
@@ -35,7 +31,6 @@ function syncHistory() {
   history.canRedo = redoStack.length > 0
 }
 
-/** Records the current template as a step, if it changed since the last one. */
 export function checkpoint() {
   clearTimeout(timer)
   timer = null
@@ -49,7 +44,7 @@ export function checkpoint() {
   syncHistory()
 }
 
-/** Starts the history from the template in place (the draft), then records its changes. */
+/** From the draft in place. */
 export function initHistory() {
   last = snapshot(null)
   syncHistory()
@@ -60,15 +55,14 @@ export function initHistory() {
   }, { deep: true })
 }
 
-/** Suspends the recording of steps (drag in progress); every pause must be followed by resumeHistory. */
+/** Every pause must be followed by resumeHistory. */
 export function pauseHistory() { paused++ }
 export function resumeHistory() {
   paused = Math.max(0, paused - 1)
   if (!paused) checkpoint()
 }
 
-// Starts a new history from the current template: after opening a template or "save as", undo never goes
-// back to another template, whose library origin (and revision) is no longer the one kept by the editor
+// After opening a template or "save as": undo must not go back to a template of another library origin
 export function resetHistory() {
   clearTimeout(timer)
   timer = null
@@ -79,7 +73,7 @@ export function resetHistory() {
   syncHistory()
 }
 
-/** Puts a step back in the editor; its images are copied, so that the step stays as it was. */
+/** The images are copied, so that the step stays as it was. */
 function restore(step) {
   const tpl = JSON.parse(step.json)
   if (step.images) tpl.images = copyImages(step.images)

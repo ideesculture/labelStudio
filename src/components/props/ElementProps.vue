@@ -1,6 +1,5 @@
 <script setup>
-// Properties of the selected elements: nothing selected, multiple selection (align, distribute, position),
-// or a single element, whose sections are in props/element/.
+// The sections of a single element are in props/element/
 import { computed } from 'vue'
 import {
   state, selectedEls as sel, selectedEl as el, removeSelected, duplicateSelected, align, distribute, reorder, bbox,

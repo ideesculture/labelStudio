@@ -1,5 +1,4 @@
-// Local storage in the plugin: purge of what earlier versions left, draft removed when the application is closed
-// (kept on a session expiry), every access protected (full or refused storage).
+// Local storage in the plugin: legacy keys purged, draft removed on closing, every access protected
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const PLUGIN_BOOT = {
@@ -43,7 +42,7 @@ describe('local storage of the plugin', () => {
     expect(localStorage.getItem('labelstudio.library.v1')).toBe('[]')
   })
 
-  // Plugin started with a template opened from the library (no unsaved change), its draft written
+  // Template opened from the library without unsaved change, its draft written
   async function pluginWithSavedTemplate() {
     window.LABELSTUDIO_BOOT = structuredClone(PLUGIN_BOOT)
     const { initApp } = await import('../src/startup.js')
@@ -76,7 +75,7 @@ describe('local storage of the plugin', () => {
 
   it('keeps a draft with unsaved changes when the application is closed from another screen than the editor', async () => {
     const { store, writeDraft, host } = await pluginWithSavedTemplate()
-    // changed in the editor, not saved; then the print screen: no guard of the editor any more
+    // then the print screen, where the guard of the editor does not apply
     store.state.template.name = 'Changed, not saved'
     writeDraft(JSON.stringify(store.state.template))
     expect(store.dirty.value).toBe(true)

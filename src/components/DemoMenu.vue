@@ -9,11 +9,11 @@ import Icon from './Icon.vue'
 import Check from './Check.vue'
 import Segmented from './Segmented.vue'
 
-// Demo-only controls: simulated origin of the selection and administrator role
+// Demo only: simulated origin of the selection and administrator role
 const open = ref(false)
 const button = ref(null)
 const popId = useId()
-// Escape closes the panel and gives the focus back to its button (and does not clear the editor selection)
+// Escape must not also clear the editor selection
 function onEscape(e) {
   if (!open.value) return
   e.stopPropagation()

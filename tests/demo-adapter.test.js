@@ -1,5 +1,4 @@
-// Demonstration modules and their counterparts of the plugin build (vite.config.js): same exports (functions or values),
-// and nothing from the demonstration in the counterparts.
+// Same exports in the demo modules and their plugin build counterparts, which hold no demo data
 import { describe, it, expect } from 'vitest'
 
 const PAIRS = ['context', 'demo', 'examples']

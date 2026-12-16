@@ -1,6 +1,4 @@
-// Reading and saving of the configuration screen: tables, fields of the table and type shown (only the latest
-// answer is kept, confirmation before discarding unsaved changes), main settings. Without the plugin (demo),
-// the catalogue is simulated and nothing is saved.
+// Configuration screen: tables, fields and main settings. In the demo, the catalogue is simulated, nothing is saved
 import { ref, computed, watch } from 'vue'
 import { api, apiMode } from '../lib/api'
 import { route } from '../router'
@@ -8,22 +6,19 @@ import { DEMO_CONFIG_TABLES, demoConfigFields } from '../data/demo'
 import { toast } from '../toast'
 import { t } from '../lib/i18n'
 
-/**
- * fg: fields shown, in groups (useFieldGroups); initialTable: table asked by the address (#/configuration/<table>).
- */
+/** fg: fields shown, in groups (useFieldGroups); initialTable: from the address (#/configuration/<table>) */
 export function useFieldConfig(fg, initialTable) {
   const tables = ref([])
   const table = ref(initialTable || 'ca_objects')
   const type = ref('')
   const types = computed(() => tables.value.find((tb) => tb.table === table.value)?.types || [])
   const loading = ref(false)
-  // Unsaved changes to the settings (those of the fields: fg.dirty)
+  // Those of the fields: fg.dirty
   const settingsDirty = ref(false)
-  // The fields shown were read from the server (not while loading, nor after a failed reading): only then may
-  // they be saved, since an empty list sent to FieldsSave brings the table back to the default catalogue
+  // Fields may be saved only once read from the server: an empty list sent to FieldsSave restores the default catalogue
   const fieldsLoaded = ref(false)
   const fieldsError = ref(null)
-  // Settings read from the server: otherwise the defaults shown must not be saved over the real ones
+  // not read: the defaults shown must not be saved over the real settings
   const settingsLoaded = ref(!apiMode)
   const canSave = computed(() => !loading.value
     && ((fg.dirty.value && fieldsLoaded.value) || (settingsDirty.value && settingsLoaded.value)))
@@ -33,7 +28,7 @@ export function useFieldConfig(fg, initialTable) {
     tables.value = apiMode ? (await api.get('Tables')).data : DEMO_CONFIG_TABLES
     if (!tables.value.some((tb) => tb.table === table.value)) table.value = tables.value[0]?.table || 'ca_objects'
   }
-  // Sequence number of the latest reading of the fields: the answer to an older request is ignored
+  // The answer to an older request is ignored
   let fieldsSeq = 0
   async function loadFields() {
     const n = ++fieldsSeq
@@ -62,8 +57,7 @@ export function useFieldConfig(fg, initialTable) {
     settings.value = (await api.get('Settings')).data
     settingsLoaded.value = true
   }
-  // Reading at the opening: tables and fields of the first table, then settings. A failure is shown with
-  // “Retry”, which reads again only what is missing (fields being edited are not read over)
+  // “Retry” reads again only what is missing: fields being edited are not read over
   let tablesLoaded = false
   const startError = ref(null)
   async function start() {
@@ -81,7 +75,7 @@ export function useFieldConfig(fg, initialTable) {
     }
   }
 
-  // Changes of table or type made here (going back after a refusal, type reset with the table): no reading
+  // true while the table or type is changed by the code: no reading
   let quiet = false
   watch([table, type], ([tb], [oldTable, oldType]) => {
     if (quiet) {
@@ -95,10 +89,10 @@ export function useFieldConfig(fg, initialTable) {
         type.value = oldType
         return
       }
-      // discarded: no second question if the table or the type changes again while the fields load
+      // discarded: no second question if the table or type changes while the fields load
       fg.dirty.value = false
     }
-    // the types of the previous table do not apply to this one: a single reading, for all types
+    // the types of the previous table do not apply: a single reading, for all types
     if (tb !== oldTable && type.value) {
       quiet = true
       type.value = ''
@@ -110,14 +104,14 @@ export function useFieldConfig(fg, initialTable) {
   async function save() {
     if (!canSave.value) return
     const n = fieldsSeq
-    // only what was read and then changed is sent: settings alone are saved without FieldsSave
+    // only what was read and then changed is sent
     const sendFields = fg.dirty.value && fieldsLoaded.value
     const sendSettings = settingsDirty.value && settingsLoaded.value
     try {
       if (apiMode && sendFields) {
         const body = { table: table.value, type: type.value || null, fields: fg.toSave() }
         const saved = (await api.post('FieldsSave', body)).data.fields
-        // another table or type chosen while saving: the list shown is no longer this one
+        // another table or type may have been chosen while saving
         if (n === fieldsSeq) fg.build(saved)
       }
       if (apiMode && sendSettings) {

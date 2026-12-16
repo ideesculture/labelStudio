@@ -24,7 +24,7 @@ function sample(f) {
   const kind = f.kind || 'text'
   if (kind === 'line') return t('Horizontal or vertical line')
   if (kind === 'rect') return t('Frame, coloured background')
-  // codes: value of their default source (demo); the plugin sets it when the code is added
+  // codes: value of the default source in the demo; the plugin sets the source when the code is added
   if (kind === 'barcode' || kind === 'qr') return DEMO_CODE_SOURCE ? sampleValue(DEMO_CODE_SOURCE, record.value) : ''
   return sampleValue(f.key, record.value)
 }
@@ -39,7 +39,7 @@ const groups = computed(() => {
 const count = computed(() => groups.value.reduce((a, g) => a + g.fields.length, 0))
 const isOpen = (g) => !!q.value.trim() || !collapsed[g.id]
 
-// JPEG only, at most 200 KB (IMAGE_MAX_BYTES): checked on type, extension and file signature (FF D8 FF)
+// JPEG only, checked on type, extension and file signature (FF D8 FF)
 async function importFiles(files) {
   imgError.value = ''
   for (const file of files) {
@@ -54,7 +54,7 @@ async function importFiles(files) {
     registerImage({ name: file.name, src, ...dim })
   }
 }
-// Unexpected failure (file unreadable while being read…): reported, the images already added stay
+// The images already added stay
 function importSafely(files) {
   importFiles(files).catch((err) => reportError(err, t('The image could not be added.'), 'FieldPalette.importFiles'))
 }
@@ -68,7 +68,7 @@ function onImgDragStart(img, e) {
 function placeImage(img) { addImage(img.id) }
 
 function onDragStart(f, e) {
-  // Show field names while dragging, so a field already on the label is easy to spot
+  // Field names while dragging: a field already on the label is easy to spot
   state.ui.mode = 'fields'
   e.dataTransfer.setData('text/x-field', f.key)
   e.dataTransfer.setData('text/plain', f.label)
@@ -206,7 +206,7 @@ function allToggle() {
 .fltxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .used {
   flex: none; position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
-  /* larger invisible hover target around the dot */
+  /* larger invisible hover target */
   outline: 6px solid transparent; cursor: help;
 }
 .used:hover::after {

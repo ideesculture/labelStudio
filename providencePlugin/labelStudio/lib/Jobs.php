@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
@@ -19,18 +12,7 @@ use LabelStudio\Print\Engine;
 use LabelStudio\Print\SheetGrid;
 use LabelStudio\Print\Wkhtmltopdf;
 
-/**
- * PDF job queue specific to the plugin (CONTRAT.md § i.8), table
- * labelstudio_jobs. Nothing is written to ca_task_queue (E3), no cron
- * required.
- *
- * The stored request (request column, JSON) holds: template
- * (snapshot), sheet (effective sheet), ids (in order), inputs,
- * today, table, context, set_id, device. Record values are read
- * during the data phase by a data provider: the one of lot L2
- * (RecordData, same rules as Records); failing that, the records key of the
- * request (tests, bin/render-fixture.php).
- */
+/** PDF job queue (labelstudio_jobs table). Does not use ca_task_queue; cron is optional. */
 final class Jobs
 {
 	public const CHUNK = 1000;
@@ -39,9 +21,8 @@ final class Jobs
 	public const PREVIEW_RETENTION = 3600;
 
 	/**
-	 * Data provider: fn(int $tableNum, list<int> $ids, array $template, int $userId, array $request): list<array{id:int,type:?string,values:array<string,string>}>
-	 * Failing that, and if the request carries fields, RecordData::forJob (lot L2).
-	 * @var (callable(int, list<int>, array<string, mixed>): list<array<string, mixed>>)|null
+	 * Default: RecordData::forJob().
+	 * @var (callable(int, list<int>, array<string, mixed>, int, array<string, mixed>): list<array<string, mixed>>)|null
 	 */
 	private static $dataProvider = null;
 
@@ -55,7 +36,6 @@ final class Jobs
 		return Schema::db();
 	}
 
-	/** Directory of a job (0700), outside the plugin directory. */
 	public static function jobDir(string $jobKey): string
 	{
 		return Plugin::tempDir() . '/jobs/' . $jobKey;
@@ -67,8 +47,7 @@ final class Jobs
 	}
 
 	/**
-	 * Stores a job as queued. The checks (engine, rights, template,
-	 * display templates, quotas) are made beforehand, by the caller (POST Jobs).
+	 * The caller has already checked rights, template, quotas and engine.
 	 * @param array<string, mixed> $request
 	 */
 	public static function create(array $request, int $userId, ?int $templateId, string $templateName, int $tableNum, ?string $selKey, string $purpose): string
@@ -93,7 +72,7 @@ final class Jobs
 		return $jobKey;
 	}
 
-	/** @return array<string, mixed>|null raw row */
+	/** @return array<string, mixed>|null */
 	public static function row(string $jobKey): ?array
 	{
 		if (!preg_match('/^[0-9a-f]{32}$/', $jobKey)) {
@@ -127,14 +106,13 @@ final class Jobs
 		return ($res && $res->nextRow()) ? (int)$res->get('c') : 0;
 	}
 
-	/** Jobs of a user that are queued or running (quota of security plan 1.6). */
 	public static function activeCount(int $userId): int
 	{
 		$res = self::db()->query("SELECT COUNT(*) AS c FROM labelstudio_jobs WHERE user_id = ? AND status IN ('queued', 'running')", [$userId]);
 		return ($res && $res->nextRow()) ? (int)$res->get('c') : 0;
 	}
 
-	/** Position in the queue (1 = next), or null. */
+	/** 1 = next, null when not queued. */
 	public static function queuePosition(array $row): ?int
 	{
 		if (($row['status'] ?? '') !== 'queued') {
@@ -144,15 +122,9 @@ final class Jobs
 		return ($res && $res->nextRow()) ? (int)$res->get('c') + 1 : null;
 	}
 
-	/** Named lock (MySQL GET_LOCK) held while a job is claimed (claimLockName), and its longest wait in seconds. */
 	public const CLAIM_LOCK = 'labelstudio_claim';
 
-	/**
-	 * Name of the claim lock, followed by the name of the database: the named
-	 * locks of MySQL are shared by every database of the server, and several
-	 * Providence instances may use the same server. A name too long for
-	 * GET_LOCK (64 characters) is replaced by the start of its SHA-1.
-	 */
+	/** MySQL named locks are server-wide (64 characters at most): the database name separates the instances. */
 	public static function claimLockName(?string $database = null): string
 	{
 		$database ??= defined('__CA_DB_DATABASE__') ? (string)__CA_DB_DATABASE__ : '';
@@ -165,16 +137,8 @@ final class Jobs
 	public const CLAIM_LOCK_WAIT = 5;
 
 	/**
-	 * Claims a job (§ i.8, 2): true if this process got it.
-	 *
-	 * Counting the running jobs and taking one must not be split (plan P3):
-	 * two processes could both see a free place and exceed maxConcurrentJobs.
-	 * Both are done under a named lock of MySQL (GET_LOCK, already used by the
-	 * migrations; every Providence database is MySQL or MariaDB). If named
-	 * locks cannot be used, a single conditional UPDATE takes the job only
-	 * while the count of running jobs is below the limit. A lock held
-	 * elsewhere for more than CLAIM_LOCK_WAIT seconds: false, the job stays
-	 * queued for the next worker.
+	 * True if this process got the job.
+	 * Counting and claiming must be atomic, or two processes could exceed maxConcurrentJobs.
 	 */
 	public static function claim(int $jobId): bool
 	{
@@ -195,7 +159,7 @@ final class Jobs
 					[getmypid(), $now, $now, $jobId]
 				);
 			} else {
-				// derived table: MySQL refuses a subquery on the table being updated, not on a derived table
+				// derived table: MySQL refuses a direct subquery on the table being updated
 				$db->query(
 					"UPDATE labelstudio_jobs SET status = 'running', phase = 'data', worker_pid = ?, started_on = ?, heartbeat_on = ?
 					 WHERE job_id = ? AND status = 'queued'
@@ -212,11 +176,7 @@ final class Jobs
 		return $res && $res->nextRow() && (string)$res->get('status') === 'running' && (int)$res->get('worker_pid') === getmypid();
 	}
 
-	/**
-	 * Takes the named lock of the claims. True: taken; false: held by another
-	 * process beyond CLAIM_LOCK_WAIT; null: named locks unavailable (query
-	 * refused or GET_LOCK error), the conditional UPDATE is used instead.
-	 */
+	/** True: taken. False: held by another process. Null: named locks unavailable. */
 	private static function claimLock(object $db): ?bool
 	{
 		try {
@@ -243,13 +203,7 @@ final class Jobs
 		}
 	}
 
-	/**
-	 * Processes one job, in the request that created it (synchronous mode of
-	 * POST Jobs, security plan 1.6): never the jobs of other users, which stay
-	 * for the continuation of a request or the periodic task. False when the
-	 * job is no longer queued or when the concurrency limit is reached (it then
-	 * stays queued).
-	 */
+	/** Runs only this job, never those of other users. False when it cannot be claimed. */
 	public static function runOwn(string $jobKey): bool
 	{
 		$row = self::row($jobKey);
@@ -260,7 +214,6 @@ final class Jobs
 		return true;
 	}
 
-	/** Jobs waiting in the queue, all users. */
 	public static function queuedCount(): int
 	{
 		$res = self::db()->query("SELECT COUNT(*) AS c FROM labelstudio_jobs WHERE status = 'queued'");
@@ -268,11 +221,8 @@ final class Jobs
 	}
 
 	/**
-	 * Processes the queue after the answer has been sent (PHP-FPM:
-	 * fastcgi_finish_request), never before: the job of a user is never
-	 * rendered in the request of another before its answer. False without
-	 * FastCGI (mod_php): the answer would wait for the queue; the follow-up
-	 * of each owner (GET Job) then processes its own job (runOwn).
+	 * Runs the queue once the answer is sent. False without FastCGI: the answer would wait for the queue,
+	 * so each owner runs its own job when polling (runOwn).
 	 */
 	public static function continueAfterResponse(): bool
 	{
@@ -287,7 +237,6 @@ final class Jobs
 		return true;
 	}
 
-	/** Processes the queued jobs, in order, as long as the limit allows. */
 	public static function runQueue(int $max = 50): int
 	{
 		$n = 0;
@@ -306,10 +255,7 @@ final class Jobs
 		return $n;
 	}
 
-	/**
-	 * Processes a job that has already been claimed (status running).
-	 * Data phase (0 to 50%) then render phase (50 to 99%), final file, event log.
-	 */
+	/** The job must have been claimed. Progress: data 0 to 50 %, rendering 50 to 99 %. */
 	public static function process(int $jobId): void
 	{
 		$res = self::db()->query('SELECT * FROM labelstudio_jobs WHERE job_id = ?', [$jobId]);
@@ -323,7 +269,6 @@ final class Jobs
 		try {
 			$engine = Engine::state();
 			if ($engine['state'] !== 'ok') {
-				// nothing found, or the program named by the configuration is gone or refused: ENGINE_MISSING
 				$missing = Engine::missing($engine, 'render', $jobKey) !== null;
 				if ($missing) {
 					Engine::reset();
@@ -340,13 +285,12 @@ final class Jobs
 			$sheet = (array)$request['sheet'];
 			$preview = ($row['purpose'] === 'preview');
 
-			// data phase
 			$memory = (string)Settings::get('jobMemoryLimit');
 			@ini_set('memory_limit', $memory);
 			$records = [];
 			$provider = self::$dataProvider;
 			if ($provider === null && isset($request['ids'], $request['fields'])) {
-				// lot L2: same rules as POST Records, with the rights of the requester
+				// with the rights of the requester
 				$provider = static fn (int $tableNum, array $ids, array $tpl, int $userId = 0, array $req = []): array => RecordData::forJob($tableNum, $ids, $userId, $req);
 			}
 			if ($provider !== null && isset($request['ids'])) {
@@ -367,7 +311,6 @@ final class Jobs
 				self::update($jobId, ['progress' => 50, 'heartbeat_on' => time()]);
 			}
 
-			// render phase
 			self::update($jobId, ['phase' => 'render', 'engine_version' => $engine['version'], 'heartbeat_on' => time()]);
 			if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
 				throw new \RuntimeException('unable to create the job directory');
@@ -379,9 +322,7 @@ final class Jobs
 			$name = (string)($row['template_name'] ?: ($template['name'] ?? 'labelstudio'));
 			file_put_contents($dir . '/document.html', Document::html($doc, $name));
 			$paper = SheetGrid::paperSize($sheet);
-			// the program may have been removed or replaced since the state was established (cache, earlier job of
-			// this process, long data phase): checked again just before proc_open, without running it; the path goes
-			// to the event log only, and the state is forgotten for the next jobs of this process
+			// the program may have changed since the cached state or during a long data phase
 			if (Engine::missing($engine, 'render', $jobKey) !== null) {
 				Engine::reset();
 				self::fail($row, 'ENGINE_MISSING', I18n::t('error.ENGINE_MISSING'), $engine['version'] ?? null);
@@ -491,7 +432,6 @@ final class Jobs
 		EventLog::sys('print.server.cancel', 'PDF job cancelled', ['job' => $row['job_key'], 'labels_done' => $labelsDone]);
 	}
 
-	/** Cancellation by its creator. */
 	public static function cancel(string $jobKey, int $userId): bool
 	{
 		$row = self::row($jobKey);
@@ -505,7 +445,7 @@ final class Jobs
 		return true;
 	}
 
-	/** Job of openapi.yaml. @param array<string, mixed> $row @return array<string, mixed> */
+	/** @param array<string, mixed> $row @return array<string, mixed> */
 	public static function toApi(array $row): array
 	{
 		$error = null;
@@ -534,15 +474,11 @@ final class Jobs
 		];
 	}
 
-	/**
-	 * Purges (§ c) and recovery of stalled jobs (§ i.8, 6): at the start of
-	 * POST Jobs and POST Selection, and in hookPeriodicTask.
-	 */
+	/** Purges expired data and requeues stalled jobs. */
 	public static function housekeeping(): void
 	{
 		$db = self::db();
 		$now = time();
-		// expired files
 		$res = $db->query("SELECT job_id, file_path FROM labelstudio_jobs WHERE status = 'done' AND expires_on IS NOT NULL AND expires_on < ?", [$now]);
 		while ($res && $res->nextRow()) {
 			$path = (string)$res->get('file_path');
@@ -554,7 +490,6 @@ final class Jobs
 		$retention = 3600 * (int)Settings::get('pdfRetentionHours');
 		$db->query("DELETE FROM labelstudio_jobs WHERE status IN ('expired','error','cancelled') AND created_on < ?", [$now - $retention]);
 		$db->query('DELETE FROM labelstudio_selections WHERE created_on < ?', [$now - 3600 * (int)Settings::get('selectionRetentionHours')]);
-		// stalled jobs: running without a heartbeat for 120 s
 		$res = $db->query("SELECT * FROM labelstudio_jobs WHERE status = 'running' AND heartbeat_on < ?", [$now - self::STALL_SECONDS]);
 		while ($res && $res->nextRow()) {
 			$row = $res->getRow();
@@ -576,17 +511,10 @@ final class Jobs
 		}
 	}
 
-	/** Tests only: another root than /proc for mayKillEngine(). */
+	/** Tests only: replaces /proc. */
 	public static ?string $procRoot = null;
 
-	/**
-	 * May housekeeping send SIGKILL to this process identifier, read from the
-	 * database? Only when it is a wkhtmltopdf process (its command line) that
-	 * belongs to the user of this PHP process (plan P3): real or effective
-	 * user of /proc/<pid>/status, or owner of /proc/<pid> when the status
-	 * cannot be read. An identifier reused by another program or another
-	 * account is never killed. False without the POSIX extension or /proc.
-	 */
+	/** The pid comes from the database and may have been reused: only kill a wkhtmltopdf of our own user. */
 	public static function mayKillEngine(int $pid): bool
 	{
 		if ($pid <= 1 || !function_exists('posix_kill') || !function_exists('posix_geteuid')) {
@@ -606,10 +534,6 @@ final class Jobs
 		return $owner !== false && $owner === $me;
 	}
 
-	/**
-	 * After the 202 response (§ i.8, 1): releases the client, then processes the
-	 * queue in the same process.
-	 */
 	public static function continueInBackground(): void
 	{
 		if (function_exists('fastcgi_finish_request')) {

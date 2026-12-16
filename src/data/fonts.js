@@ -1,6 +1,4 @@
-// Catalogue of the fonts offered in the editor. The files are those of the plugin (fonts/ttf, declared by
-// LabelStudioPrint.injectFontFaces): `css` names the ls-… family of the rendering engine. A weight missing
-// from a family is replaced by the nearest one (CONTRAT.md § i.3).
+// Fonts of the plugin (fonts/ttf); css: ls-… family of the rendering engine. The nearest weight replaces a missing one
 import { t } from '../lib/i18n.js'
 
 export const FONTS = [

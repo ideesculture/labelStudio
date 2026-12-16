@@ -1,5 +1,4 @@
-// Accents removed through Unicode decomposition (NFD): the combining marks U+0300–U+036F are written as escapes
-// in the regular expressions, never as literal characters, which editors and reviews do not show.
+// Combining marks (U+0300–U+036F) must be written as escapes: editors and reviews do not show the literal characters
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,7 +8,7 @@ import { norm } from '../src/lib/text.js'
 
 const SRC = path.resolve(__dirname, '../src')
 const COMBINING = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']')
-// "é" written as "e" followed by the combining acute accent (U+0301), as some systems give file names
+// "e" followed by U+0301, as some systems write file names
 const decomposedE = 'e' + String.fromCharCode(0x301)
 
 function files(dir) {

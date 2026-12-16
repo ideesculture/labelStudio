@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 
 require_once dirname(__DIR__) . '/lib/Autoload.php';
@@ -34,45 +27,27 @@ use LabelStudio\TemplateValidator;
 use LabelStudio\Print\Engine;
 use LabelStudio\Print\SheetGrid;
 
-/**
- * JSON API of the plugin (CONTRAT.md § e, openapi.yaml).
- *
- * Batch L1: Status, Migrate, EngineCheck, Settings and SettingsSave.
- * Batch L2: catalogue (Tables, Fields, FieldsSave, FieldPreview), templates
- * (Groups, Templates, Template, TemplateSave, TemplateDelete,
- * TemplateDuplicate), selections and data (Selection, Records), PDF jobs
- * (Jobs, Job, JobFile, JobCancel) and browser log (Log).
- */
+/** JSON API of the plugin: one action per route. */
 class LsApiController extends ActionController
 {
-	/** Maximum number of preview records requested without a selection (Records, sample key). */
 	private const MAX_SAMPLE = 50;
 
-	/**
-	 * POST actions that read many records, limited per user and per minute
-	 * (security plan 1.6): max_reads_per_minute of conf/labelstudio.conf, one
-	 * counter per action.
-	 */
+	/** POST actions that read many records, rate limited per user. */
 	private const READ_LIMITED = ['Records', 'Selection', 'FieldPreview'];
 
-	/** Default limits of conf/labelstudio.conf (security plan 1.6): [default, min, max]. */
+	/** Limits read from conf/labelstudio.conf: [default, min, max]. */
 	public const QUOTAS = [
 		'max_reads_per_minute' => [120, 10, 6000],
 		'max_active_jobs_per_user' => [3, 1, 50],
 		'max_jobs_per_minute' => [20, 1, 600],
 	];
 
-	/** Calls of the browser log accepted per user and per minute. */
 	private const LOG_PER_MINUTE = 60;
 
-	/** Seconds suggested to a user whose PDF jobs fill the quota. */
+	/** Retry-After, in seconds, when the active jobs of a user reach the quota. */
 	private const ACTIVE_JOBS_RETRY = 15;
 
-	/**
-	 * Route table: methods, right, schema required, write access,
-	 * route allowed when the engine is missing, implemented.
-	 * @var array<string, array{methods: list<string>, right: string, schema: bool, write: bool, engineFree: bool, impl: bool}>
-	 */
+	/** @var array<string, array{methods: list<string>, right: string, schema: bool, write: bool, engineFree: bool, impl: bool}> */
 	private const ROUTES = [
 		'Status' => ['methods' => ['GET'], 'right' => 'print', 'schema' => false, 'write' => false, 'engineFree' => true, 'impl' => true],
 		'EngineCheck' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => false, 'write' => false, 'engineFree' => true, 'impl' => true],
@@ -101,13 +76,11 @@ class LsApiController extends ActionController
 	/** @var array<string, mixed>|null */
 	private ?array $body = null;
 
-	/** True once the CSRF token of a POST has been accepted (and so spent, on recent Providence versions). */
+	/** The token of this POST was accepted, so Providence may have spent it. */
 	private bool $csrfAccepted = false;
 
-	/** New CSRF token of the answer, generated once per request. */
 	private ?string $renewedToken = null;
 
-	// ------------------------------------------------------------------ routes
 	public function Status(): void { $this->route('Status'); }
 	public function EngineCheck(): void { $this->route('EngineCheck'); }
 	public function Migrate(): void { $this->route('Migrate'); }
@@ -131,13 +104,11 @@ class LsApiController extends ActionController
 	public function Settings(): void { $this->route('Settings'); }
 	public function SettingsSave(): void { $this->route('SettingsSave'); }
 
-	/** Unknown action: 404 in the API format. */
 	public function __call($method, $args)
 	{
 		$this->send(404, Http::error('NOT_FOUND'));
 	}
 
-	// ------------------------------------------------------------------ common frame
 	private function route(string $action): void
 	{
 		$this->request->isDownload(true);
@@ -154,7 +125,7 @@ class LsApiController extends ActionController
 				return;
 			}
 			if (Http::hasArrayParam($this->request)) {
-				// before any reading of the parameters by the core (see Http::hasArrayParam)
+				// Before the core reads any parameter: getParameter() dies on a wrong type.
 				$this->fail('BAD_REQUEST');
 				return;
 			}
@@ -165,22 +136,18 @@ class LsApiController extends ActionController
 				return;
 			}
 			if ($method === 'POST') {
-				// security plan 2.5: a body declared as JSON, checked before the CSRF token. The order matters: the
-				// core accepts a token once (caValidateCSRFToken records it as used), and a request refused here
-				// never spends it, so the client may send it again with the right type. Nothing is read or done.
+				// Checked before the CSRF token: the core accepts a token only once, and a refused
+				// request must not spend it.
 				if (!Http::isJsonContentType()) {
 					$this->fail('UNSUPPORTED_MEDIA_TYPE');
 					return;
 				}
 				$token = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-				// refused before any effect and before the body is read; no new token in the answer. A request that
-				// the browser marks as coming from another site, or from another origin, is refused before the token
-				// is checked (and so spent)
+				// Cross-site requests are refused before the token is checked, for the same reason.
 				if ($token === '' || Http::crossSiteFetch() || !Http::originAllowed() || caValidateCSRFToken($this->request, $token) !== true) {
 					$this->fail('CSRF_INVALID');
 					return;
 				}
-				// from here on, every answer carries a new token (send)
 				$this->csrfAccepted = true;
 				$err = null;
 				$this->body = Http::readJsonBody($err);
@@ -200,11 +167,9 @@ class LsApiController extends ActionController
 				$this->fail('FORBIDDEN', null, ['requiredRight' => $right]);
 				return;
 			}
-			// order of priority: plugin disabled, engine, schema (§ i.2)
 			if (!$def['engineFree']) {
 				$engine = Engine::state();
-				// creation of a PDF job: the program must still be there (removed or replaced since the last check
-				// or the cached state). Its path and the reason go to the event log, never to the user
+				// The program may have been removed since the cached check.
 				if ($action === 'Jobs' && Engine::missing($engine, 'create') !== null) {
 					$this->fail('ENGINE_MISSING');
 					return;
@@ -231,7 +196,6 @@ class LsApiController extends ActionController
 				$this->fail('NOT_IMPLEMENTED');
 				return;
 			}
-			// after the CSRF check and the rights: the answer carries the new token like any answer to a POST
 			if ($method === 'POST' && in_array($action, self::READ_LIMITED, true)) {
 				$wait = RateLimit::hit('read_' . $action, (int)$user->getPrimaryKey(), self::quota('max_reads_per_minute'));
 				if ($wait !== null) {
@@ -253,14 +217,12 @@ class LsApiController extends ActionController
 		}
 	}
 
-	/** Limit of conf/labelstudio.conf (QUOTAS), within its bounds. */
 	public static function quota(string $key): int
 	{
 		[$default, $min, $max] = self::QUOTAS[$key];
 		return Plugin::confInt($key, $default, $min, $max);
 	}
 
-	/** 429 RATE_LIMITED with Retry-After (seconds) and details.retryAfter. */
 	private function rateLimited(int $seconds, string $message): void
 	{
 		$this->response->addHeader('Retry-After', (string)$seconds, true);
@@ -289,11 +251,8 @@ class LsApiController extends ActionController
 	}
 
 	/**
-	 * New CSRF token for the answer to a POST whose token was accepted,
-	 * success or error alike: recent Providence versions accept a token only
-	 * once (caValidateCSRFToken records it as used). Null for the other
-	 * answers (GET, CSRF_INVALID and the refusals before it), and when the
-	 * token store fails: the client then asks Status for one.
+	 * New CSRF token for the answer, since recent Providence versions accept a token only once.
+	 * Null if none was accepted or generated: the client then asks Status for one.
 	 */
 	private function renewedToken(): ?string
 	{
@@ -310,9 +269,7 @@ class LsApiController extends ActionController
 		return $this->renewedToken !== '' ? $this->renewedToken : null;
 	}
 
-	// ------------------------------------------------------------------ L1 implementations
-
-	/** Status of openapi.yaml. @return array<string, mixed> */
+	/** @return array<string, mixed> */
 	public static function statusData(\RequestHTTP $request, ?\ca_users $user): array
 	{
 		$rights = Access::rights($user);
@@ -320,7 +277,7 @@ class LsApiController extends ActionController
 		$settings = Settings::all();
 		$schema = Schema::state();
 		$data = [
-			// security plan 2.1: versions, migrations and their warnings for the configure right only
+			// Versions and migration details are for the configure right only.
 			'pluginVersion' => $rights['configure'] ? Plugin::VERSION : null,
 			'schema' => $rights['configure'] ? $schema : ['state' => (string)($schema['state'] ?? 'error')],
 			'engine' => Engine::publicView($engine, $rights['configure']),
@@ -343,7 +300,7 @@ class LsApiController extends ActionController
 				'schemaRevision' => defined('__CollectiveAccess_Schema_Rev__') ? (int)__CollectiveAccess_Schema_Rev__ : 0,
 				'php' => PHP_VERSION,
 			];
-			// last known direct exposure of the files (plan 1.5): no request to the web server here
+			// Cached result: no request to the web server here.
 			$data['exposure'] = Exposure::state(false);
 		}
 		return $data;
@@ -356,9 +313,8 @@ class LsApiController extends ActionController
 
 	private function doEngineCheck(\ca_users $user): void
 	{
-		// rendering test (in the sandbox, if any) and direct exposure of the files, checked again
 		if (Plugin::conf('wkhtmltopdf_path') !== null) {
-			// the path now comes from the configuration file: the former setting, reported so far, goes
+			// The path comes from the configuration file; drop the legacy setting.
 			Settings::forgetLegacyEnginePath((int)$user->getPrimaryKey());
 		}
 		$engine = Engine::publicView(Engine::checkOnDemand(), true);
@@ -385,8 +341,7 @@ class LsApiController extends ActionController
 			$this->fail('CONFLICT', I18n::t('error.CONFLICT_MIGRATE'));
 			return;
 		} catch (MigrationException $e) {
-			// security plan 2.4: the message of the database stays in the event log (migrate.error, written by
-			// Schema::migrate with the request identifier); the client gets a generic message and requestId
+			// The database message goes to the event log only; the client gets the request id.
 			EventLog::err('api.migrate.failed', 'Migration of the tables failed', ['error' => $e->getMessage()]);
 			$this->fail('INTERNAL_ERROR', I18n::t('api.migrate.failed', ['requestId' => Plugin::requestId()]));
 			return;
@@ -404,7 +359,7 @@ class LsApiController extends ActionController
 		$body = $this->body ?? [];
 		$values = (isset($body['settings']) && is_array($body['settings'])) ? $body['settings'] : $body;
 		if (array_key_exists('allowCrossTableTemplates', $values) && !Access::isAdministrator($user)) {
-			// Q-L2-1: administration setting
+			// Administrators only: this setting opens other tables to custom templates.
 			$this->fail('FORBIDDEN', I18n::t('api.settings.admin_only'), ['requiredRight' => 'administrator']);
 			return;
 		}
@@ -420,17 +375,13 @@ class LsApiController extends ActionController
 		if ($changed) {
 			EventLog::sys('config.settings', 'labelstudio settings changed', ['keys' => $changed]);
 		}
-		// the former wkhtmltopdfPath setting, shown on the installation screen, is removed by the next saving of an
-		// administrator (it was never run since 1.0.0-rc.18)
+		// Drop the legacy wkhtmltopdfPath setting, which is never run.
 		if (Access::isAdministrator($user)) {
 			Settings::forgetLegacyEnginePath((int)$user->getPrimaryKey());
 		}
 		$this->send(200, Http::ok(Settings::all()));
 	}
 
-	// ------------------------------------------------------------------ L2 implementations: helpers
-
-	/** Active table given as a parameter (GET) or in the body, otherwise BAD_REQUEST. */
 	private function tableParam(mixed $value): string
 	{
 		if (!is_string($value) || !FieldCatalog::isActiveTable($value)) {
@@ -441,7 +392,7 @@ class LsApiController extends ActionController
 
 	private function getString(string $name): string
 	{
-		// read without the getParameter() of the core, which ends the request with die() on a wrong type
+		// Not getParameter() of the core, which dies on a wrong type.
 		$value = Http::param($this->request, $name);
 		if ($value === null) {
 			throw new ApiException('BAD_REQUEST', I18n::t('api.invalid_param', ['name' => $name]));
@@ -469,8 +420,6 @@ class LsApiController extends ActionController
 			throw new ApiException('BAD_REQUEST', I18n::t('api.unknown_properties', ['list' => implode(', ', $extra)]));
 		}
 	}
-
-	// ------------------------------------------------------------------ catalogue
 
 	private function doTables(\ca_users $user): void
 	{
@@ -551,7 +500,7 @@ class LsApiController extends ActionController
 		$this->send(200, Http::ok(['id' => $rec['id'], 'title' => $rec['title'], 'value' => (string)(((array)$rec['values'])[$key] ?? '')]));
 	}
 
-	/** Last modified record of the table that the user can read (change log, then highest identifier). */
+	/** Latest record in the change log that the user can read, else the highest readable id. */
 	private function lastReadableRecord(\ca_users $user, string $table): ?int
 	{
 		$db = Schema::db();
@@ -569,10 +518,7 @@ class LsApiController extends ActionController
 		return $ok[0] ?? null;
 	}
 
-	/**
-	 * First records of the table (creation order) that the user can read.
-	 * @return list<int>
-	 */
+	/** @return list<int> */
 	private function firstReadableRecords(\ca_users $user, string $table, int $count): array
 	{
 		$t = \Datamodel::getInstanceByTableName($table, true);
@@ -585,8 +531,6 @@ class LsApiController extends ActionController
 		[$ok] = Access::filterReadable($user, $table, $candidates);
 		return array_slice(array_values($ok), 0, $count);
 	}
-
-	// ------------------------------------------------------------------ templates
 
 	private function doGroups(\ca_users $user): void
 	{
@@ -649,8 +593,6 @@ class LsApiController extends ActionController
 		$this->send(200, Http::ok(TemplateStore::duplicate($user, $this->body ?? [])));
 	}
 
-	// ------------------------------------------------------------------ selections and data
-
 	private function doSelection(\ca_users $user): void
 	{
 		if (strtoupper((string)$this->request->getRequestMethod()) === 'GET') {
@@ -660,10 +602,7 @@ class LsApiController extends ActionController
 		$this->send(200, Http::ok(Selection::create($user, $this->body ?? [], $this->request)));
 	}
 
-	/**
-	 * Requested fields (templateId or fields), allowed according to § e.6.
-	 * @return array{0: array<string, array<string, mixed>>, 1: array<string, string>, 2: array<string, mixed>|null}
-	 */
+	/** @return array{0: array<string, array<string, mixed>>, 1: array<string, string>, 2: array<string, mixed>|null} */
 	private function requestedFields(\ca_users $user, string $table, array $body): array
 	{
 		if (isset($body['templateId']) && isset($body['fields'])) {
@@ -699,7 +638,7 @@ class LsApiController extends ActionController
 			$def = $item['definition'] ?? null;
 			if ($def === null) {
 				if (!isset($catalog[$key])) {
-					// field of a specific type: look it up in all types
+					// Field of a specific type: search all types.
 					foreach (FieldCatalog::typeRows($table) as $tr) {
 						foreach (FieldCatalog::merged($table, $tr['idno']) as $f) {
 							$catalog[$f['key']] ??= FieldCatalog::definitionOf($f);
@@ -727,7 +666,7 @@ class LsApiController extends ActionController
 		$this->checkKeys($body, ['table', 'ids', 'sample', 'templateId', 'fields']);
 		$table = $this->tableParam($body['table'] ?? null);
 		if (isset($body['sample'])) {
-			// preview records of the editor, without a selection: the first readable records of the table
+			// Sample records for the editor, without a selection.
 			if (isset($body['ids']) || !is_int($body['sample']) || $body['sample'] < 1 || $body['sample'] > self::MAX_SAMPLE) {
 				throw new ApiException('BAD_REQUEST', I18n::t('api.records.sample', ['max' => self::MAX_SAMPLE]));
 			}
@@ -770,14 +709,11 @@ class LsApiController extends ActionController
 		]));
 	}
 
-	// ------------------------------------------------------------------ PDF jobs
-
 	private function doJobs(\ca_users $user): void
 	{
 		$body = $this->body ?? [];
 		$this->checkKeys($body, ['templateId', 'revision', 'template', 'table', 'sel', 'ids', 'sheet', 'inputs', 'fileName', 'mode', 'purpose', 'device', 'context']);
 		Jobs::housekeeping();
-		// quotas per user (plan 1.6): jobs queued or running, then creations per minute
 		$userId = (int)$user->getPrimaryKey();
 		$maxActive = self::quota('max_active_jobs_per_user');
 		if (Jobs::activeCount($userId) >= $maxActive) {
@@ -814,7 +750,6 @@ class LsApiController extends ActionController
 		if (isset($body['sel']) && $body['sel'] !== null && (!is_string($body['sel']) || !preg_match('/^[0-9a-f]{32}$/', $body['sel']))) {
 			throw new ApiException('BAD_REQUEST', I18n::t('api.invalid_param', ['name' => 'sel']));
 		}
-		// template: saved and visible, or supplied (not saved)
 		$templateId = $body['templateId'] ?? null;
 		$row = null;
 		if ($templateId !== null) {
@@ -845,7 +780,7 @@ class LsApiController extends ActionController
 		if (($template['table'] ?? null) !== $table) {
 			throw new ApiException('BAD_REQUEST', I18n::t('api.template_other_table'));
 		}
-		// effective sheet: template, then print choices
+		// Effective sheet: template, then print choices.
 		$sheet = (array)($template['sheet'] ?? []);
 		$choices = $body['sheet'] ?? [];
 		if (!is_array($choices)) {
@@ -883,7 +818,6 @@ class LsApiController extends ActionController
 				throw new ApiException('BAD_REQUEST', I18n::t('api.jobs.inputs_too_long'));
 			}
 		}
-		// quotas (§ i.5) on the number of records requested
 		$grid = SheetGrid::count($sheet, (array)($template['label'] ?? []), count($ids));
 		$maxLabels = (int)Settings::get('maxLabelsServer');
 		$maxPages = (int)Settings::get('maxPagesServer');
@@ -910,9 +844,8 @@ class LsApiController extends ActionController
 		RateLimit::add('jobs', $userId);
 		$sync = $purpose === 'preview' || $grid['pages'] <= (int)Settings::get('syncMaxPages') || !function_exists('fastcgi_finish_request');
 		if ($sync) {
-			// only the job of this request before the answer (plan 1.6). Whether it ran or stayed queued (concurrency
-			// limit), a queue that is not empty is never left without a worker: with PHP-FPM this request processes
-			// it after its answer; without FastCGI, each owner's follow-up (GET Job) processes its own job
+			// Run only our own job before answering. The rest of the queue runs after the answer
+			// with PHP-FPM; without it, each owner runs their job through GET Job.
 			Jobs::runOwn($key);
 			if (Jobs::queuedCount() > 0) {
 				Jobs::continueAfterResponse();
@@ -924,13 +857,12 @@ class LsApiController extends ActionController
 		$this->send(202, Http::ok(Jobs::toApi((array)Jobs::row($key)), $fieldErrors ? ['fieldErrors' => $fieldErrors] : null));
 	}
 
-	/** Today's date in the format of the dateFormat setting (dd, MM, yyyy, yy). */
 	public static function formatToday(string $format): string
 	{
 		return strtr($format, ['yyyy' => date('Y'), 'yy' => date('y'), 'MM' => date('m'), 'dd' => date('d')]);
 	}
 
-	/** Job owned by the user, otherwise NOT_FOUND. @return array<string, mixed> */
+	/** Jobs of other users answer NOT_FOUND. @return array<string, mixed> */
 	private function ownJob(\ca_users $user, string $key): array
 	{
 		$row = Jobs::row($key);
@@ -945,8 +877,7 @@ class LsApiController extends ActionController
 		$key = $this->getString('id') ?: $this->getString('job');
 		$row = $this->ownJob($user, $key);
 		if (($row['status'] ?? '') === 'queued') {
-			// a job left queued (concurrency limit) is never left without a worker, even without cron: after the
-			// answer with PHP-FPM; without FastCGI, in this follow-up of its owner, as the synchronous mode does
+			// Queued jobs must progress without cron: after the answer with PHP-FPM, else right here.
 			if (!Jobs::continueAfterResponse() && Jobs::runOwn($key)) {
 				$row = $this->ownJob($user, $key);
 			}
@@ -965,7 +896,7 @@ class LsApiController extends ActionController
 		if ($row['status'] !== 'done' || $path === '' || !is_file($path) || ($row['expires_on'] !== null && (int)$row['expires_on'] < time())) {
 			throw new ApiException($row['status'] === 'done' || $row['status'] === 'expired' ? 'JOB_EXPIRED' : 'NOT_FOUND');
 		}
-		// security plan 2.2: the path read from the database is trusted only inside the temporary directory
+		// Never trust the stored path outside the temporary directory.
 		$real = Plugin::safeTempFile($path);
 		if ($real === null) {
 			EventLog::err('job.file_refused', 'PDF file of a job outside the temporary directory', ['job' => (string)($row['job_key'] ?? $key)]);
@@ -981,9 +912,8 @@ class LsApiController extends ActionController
 		$this->response->addHeader('Cache-Control', 'no-store', true);
 		$this->response->addHeader('Content-Length', (string)$size, true);
 		Http::applySecurityHeaders($this->response, Http::CSP_PDF);
-		// sent in pieces, after the headers above (security plan 2.2): never read whole into memory
 		if (Http::streamFile($this->response, $real) === -1) {
-			// removed between the check and the opening (purge): nothing was sent, the error answer replaces the headers
+			// Purged since the check: nothing was sent yet, so the error can replace the headers.
 			foreach (['Content-Disposition', 'Content-Length'] as $h) {
 				if (method_exists($this->response, 'clearHeader')) {
 					$this->response->clearHeader($h);
@@ -1002,8 +932,6 @@ class LsApiController extends ActionController
 		$this->send(200, Http::ok(Jobs::toApi((array)Jobs::row((string)$row['job_key']))));
 	}
 
-	// ------------------------------------------------------------------ browser log
-
 	private function doLog(\ca_users $user): void
 	{
 		$body = $this->body ?? [];
@@ -1017,7 +945,6 @@ class LsApiController extends ActionController
 			throw new ApiException('BAD_REQUEST', I18n::t('api.log.browser_only'));
 		}
 		$this->checkKeys($data, ['templateId', 'templateName', 'table', 'sel', 'context', 'setId', 'records', 'labels', 'pages', 'copies', 'durationMs', 'device', 'message', 'where']);
-		// at most 60 calls per minute and per user (plugin cache, no session variable)
 		$wait = RateLimit::hit('log', (int)$user->getPrimaryKey(), self::LOG_PER_MINUTE);
 		if ($wait !== null) {
 			$this->rateLimited($wait, I18n::t('api.log.rate_limited'));

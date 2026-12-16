@@ -1,7 +1,5 @@
-// Printing (CONTRAT.md § i.7, decision Q13): the PDF is always produced by wkhtmltopdf on the server
-// (POST Jobs, followed by GET Job, then JobFile), single sheets included. No PDF is built in the
-// browser any more. The setting singlePageEngine = browser keeps browser printing for a
-// single sheet; the server-less demo uses it too. Both paths render with render.js.
+// With the plugin, wkhtmltopdf makes the PDF on the server (Jobs, Job, JobFile). The browser prints in the demo,
+// and single sheets when singlePageEngine = browser. Both paths render with render.js
 import { api, apiMode, boot } from './api'
 import { lsp, defaultFontBase, fontFacesFor, loadPrintScripts, printFileUrl, browserTooOld } from './engine'
 import { t, lang } from './i18n'
@@ -9,19 +7,13 @@ import { todayText } from './fields'
 import { PRINT_SOURCES } from '../data/printSources.js'
 
 /**
- * Following of a server job:
- * - intervalMs: time between two readings;
- * - maxRunMs: longest time a job may stay running (the server stops a PDF after pdfTimeoutSeconds, 1800 s at
- *   most, plus the reading of the records); counted from the first reading that shows it running, and from
- *   zero again if the server puts it back in the queue; past it, the job is cancelled;
- * - maxQueuedMs: safety limit of the wait in the queue, which nothing bounds on the server; past it, the job
- *   is no longer followed but it is NOT cancelled (it keeps its place in the queue);
- * - maxNetworkErrors: network failures tolerated in a row while reading the job;
- * - now: clock of the limits (replaced by the tests).
+ * maxRunMs: above the server limit (pdfTimeoutSeconds, 1800 s at most), restarted if the job is queued again;
+ * past it, the job is cancelled. Past maxQueuedMs, it is only no longer followed and keeps its place.
+ * maxNetworkErrors: in a row. now: replaced by the tests.
  */
 export const JOB_POLLING = { intervalMs: 1000, maxRunMs: 40 * 60 * 1000, maxQueuedMs: 4 * 60 * 60 * 1000, maxNetworkErrors: 5, now: () => Date.now() }
 
-// Waits ms milliseconds, or less when the signal aborts
+// Less when the signal aborts
 function wait(ms, signal) {
   return new Promise((resolve) => {
     if (signal && signal.aborted) {
@@ -38,12 +30,11 @@ function wait(ms, signal) {
   })
 }
 
-// Browser printing: longest wait for the hidden frame to render, interval between two checks, and delay before
-// the frame is removed once the print dialog is done
+// Hidden frame: longest wait for its rendering, interval between two checks, delay before its removal
 const RENDER_TIMEOUT_MS = 30000
 const RENDER_POLL_MS = 50
 const FRAME_REMOVE_DELAY_MS = 1000
-/** Longest wait for the printing frame to be ready (frame loaded, print.css and engine loaded), in ms. */
+/** Longest wait for the frame, print.css and the engine to load. */
 export const FRAME_READY = { timeoutMs: 30000 }
 
 const cancelledError = (job = null) => Object.assign(new Error(t('Printing cancelled.')), { code: 'CANCELLED', job })
@@ -52,22 +43,15 @@ export function singlePageEngine() {
   return (boot && boot.settings && boot.settings.singlePageEngine) || 'server'
 }
 
-/** Printing path for a document of `pages` pages: 'server' or 'browser'. */
 export function engineFor(pages) {
   if (!apiMode) return 'browser'
   return pages <= 1 && singlePageEngine() === 'browser' ? 'browser' : 'server'
 }
 
 /**
- * Print job on the server. req: JobRequest (openapi.yaml). onProgress(job) on every poll.
- * Returns the finished Job (status done). Throws an ApiError when a request fails, or an Error carrying
- * code and job: CANCELLED (signal aborted and cancellation confirmed, or job cancelled on the server),
- * CANCEL_UNCONFIRMED (signal aborted, the server did not answer or the job still runs), TIMEOUT (running for
- * longer than maxRunMs, the job is cancelled), QUEUE_TIMEOUT (queued for longer than maxQueuedMs, no longer
- * followed, not cancelled), or the code of the failed job (already recorded by the server).
- * A job already finished when its cancellation reaches the server ends as any finished job: returned when
- * done (the PDF is delivered), its failure thrown when it failed.
- * A network failure while reading the job is tolerated options.maxNetworkErrors times in a row.
+ * Runs a print job and returns it once done, even when its cancellation came too late.
+ * Throws an ApiError, or an Error with job and code: that of the failed job, CANCELLED, CANCEL_UNCONFIRMED,
+ * TIMEOUT (job cancelled) or QUEUE_TIMEOUT (not cancelled).
  * @param {object} req
  * @param {(job: any) => void} [onProgress]
  * @param {AbortSignal|null} [signal]
@@ -79,7 +63,7 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
   let { data: job } = await api.post('Jobs', req)
   onProgress(job)
   let networkErrors = 0
-  // Start of the current phase: running since, queued since (a job put back in the queue starts again)
+  // Start of the current phase: a job put back in the queue starts again
   /** @type {number | null} */
   let runningSince = null
   /** @type {number | null} */
@@ -94,10 +78,10 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
     }
   }
   track()
-  // Asks the server to cancel the job; returns the job as the server answers it, or null if it did not answer
+  // Returns the job as answered by the server, or null without an answer
   const cancelOnServer = async () => {
     try {
-      // first in the POST queue: a cancellation never waits behind readings (lib/api.js PRIORITIES)
+      // never waits behind readings
       return (await api.post('JobCancel', { id: job.id }, { priority: 'cancel' })).data || null
     } catch {
       return null
@@ -107,8 +91,7 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
   while (job.status === 'queued' || job.status === 'running') {
     if (signal && signal.aborted) {
       const answer = await cancelOnServer()
-      // cancelled, or already finished before the cancellation reached the server (done: the PDF is delivered
-      // like any finished job; error: its failure is reported): handled after the loop
+      // the job may have finished before its cancellation reached the server: handled after the loop
       if (answer && answer.status !== 'queued' && answer.status !== 'running') {
         job = answer
         break
@@ -122,17 +105,17 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
     if (queuedSince !== null && now() - queuedSince >= maxQueuedMs) {
       throw failure(t('The print job has been waiting in the server queue for too long: it is no longer followed here.'), 'QUEUE_TIMEOUT')
     }
-    // after a network failure, the next reading waits longer (2, 4, 8, then 16 intervals)
+    // longer after each network failure: 2, 4, 8, then 16 intervals
     await wait(intervalMs * 2 ** Math.min(networkErrors, 4), signal)
     if (signal && signal.aborted) continue
     try {
-      // the reading is abandoned when the signal aborts: the cancellation is then asked at once (loop start)
+      // abandoned on abort, so that the cancellation is asked at once (loop start)
       job = (await api.get('Job', { id: job.id }, { signal })).data
       networkErrors = 0
       track()
     } catch (e) {
       if (signal && signal.aborted) continue
-      // NETWORK: no answer, or none in time (lib/api.js TIMEOUTS)
+      // NETWORK: no answer, or none in time
       if (e?.code !== 'NETWORK' || ++networkErrors > maxNetworkErrors) throw e
       continue
     }
@@ -146,16 +129,13 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
   return job
 }
 
-/** URL of the PDF of a finished job (inline: opened for printing; attachment: download). */
+/** disposition: 'inline' (opened for printing) or 'attachment' (download). */
 export function jobFileUrl(job, disposition) {
   const base = job.downloadUrl || boot.apiBase.replace(/\/$/, '') + '/JobFile?id=' + encodeURIComponent(job.id)
   return base + (base.includes('?') ? '&' : '?') + 'disposition=' + disposition
 }
 
-/**
- * Opens or downloads the PDF of a finished job. Returns false when the browser blocked the new tab:
- * the job can take several seconds, so the opening is no longer tied to the user's click.
- */
+/** Returns false when the browser blocked the new tab, which a click made several seconds ago no longer allows. */
 export function deliver(job, download) {
   const url = jobFileUrl(job, download ? 'attachment' : 'inline')
   if (download) {
@@ -167,15 +147,14 @@ export function deliver(job, download) {
     a.remove()
     return true
   }
-  // Without the noopener feature, window.open returns null when the pop-up is blocked, which can then be
-  // detected; the link back to this page is cut at once (the URL is the plugin's own JobFile action).
+  // Without noopener, which makes window.open return null even when it succeeds; the link back is cut at once
   const w = window.open(url, '_blank')
   if (!w || w.closed) return false
   try { w.opener = null } catch { /* window already out of reach: nothing to cut */ }
   return true
 }
 
-// Style sheet of a document, resolved once loaded; a sheet that cannot be loaded stops the printing
+// A sheet that cannot be loaded stops the printing
 function linkStylesheet(d, href) {
   return new Promise((resolve, reject) => {
     const link = d.createElement('link')
@@ -187,8 +166,7 @@ function linkStylesheet(d, href) {
   })
 }
 
-// Adds a CSS rule through the CSS object model (constructed style sheet), which a strict Content Security Policy
-// allows, unlike a <style> element. The browser has it (browserTooOld, checked before printing): no fallback.
+// Constructed style sheet: allowed by a strict CSP, unlike a <style> element. Support checked by browserTooOld
 function adoptRule(w, rule) {
   const sheet = new w.CSSStyleSheet()
   sheet.replaceSync(rule)
@@ -196,10 +174,8 @@ function adoptRule(w, rule) {
 }
 
 /**
- * Prepares the printing frame: title, language, print.css, page size, engine, fonts. Plugin: files loaded by URL
- * from the plugin, page size and fonts through the CSS object model and the FontFace API, so that nothing is
- * injected as text (strict CSP). Demo and development server: copies bundled with the application (inline).
- * Resolves the PrintDocument to give to the engine.
+ * Plugin: files by URL, page size through the CSS object model, fonts through the FontFace API, since a strict CSP
+ * forbids injected text. Demo: bundled copies, inline. Resolves the PrintDocument to give to the engine.
  */
 export async function prepareFrame(w, full, paper) {
   const d = w.document
@@ -213,7 +189,7 @@ export async function prepareFrame(w, full, paper) {
     const faces = fontFacesFor(w, full.fontBase)
     if (!faces) throw new Error(browserTooOld(w) || t('The labels could not be rendered.'))
     for (const f of faces) d.fonts.add(f)
-    // fonts declared here: the engine does not write its <style> of @font-face rules
+    // fonts declared here: the engine must not write its <style> of @font-face rules
     const { fontBase, ...withoutFontBase } = full
     return withoutFontBase
   }
@@ -226,16 +202,13 @@ export async function prepareFrame(w, full, paper) {
       s.textContent = code
       d.head.appendChild(s)
     }
-    // demo, development server: the engine writes its @font-face rules itself (fontBase)
+    // demo: the engine writes its @font-face rules (fontBase)
     return full
   }
   throw new Error(t('The print engine could not be loaded.'))
 }
 
-/**
- * Browser printing: document rendered by render.js (screen mode) in a hidden frame,
- * then the browser's print dialog. doc: PrintDocument without fontBase or mode.
- */
+/** Hidden frame rendered by render.js (screen mode), then print dialog. doc: without fontBase or mode. */
 export function browserPrint(doc) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe')
@@ -254,7 +227,7 @@ export function browserPrint(doc) {
       done()
       reject(Object.assign(err instanceof Error ? err : new Error(t('The labels could not be rendered.')), { code: err?.code || 'RENDER' }))
     }
-    // frame, print.css and engine: never an endless wait
+    // never an endless wait
     const readyTimer = setTimeout(() => {
       fail(Object.assign(new Error(t('Printing could not be prepared: reload the page and try again.')), { code: 'FRAME_TIMEOUT' }))
     }, FRAME_READY.timeoutMs)
@@ -281,7 +254,7 @@ export function browserPrint(doc) {
         poll()
       }, fail)
     }
-    // The empty document of the frame is used once loaded (no document.write)
+    // the empty document is used once loaded (no document.write)
     frame.addEventListener('load', start, { once: true })
     frame.src = 'about:blank'
     document.body.appendChild(frame)
@@ -289,19 +262,16 @@ export function browserPrint(doc) {
 }
 
 /**
- * Prints or downloads the labels of the print screen.
  * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, inputs, onProgress, signal,
- *   engine}; engine 'server' (plugin): PDF made by the server even where the browser would print (see browserTooOld)
- * signal (AbortSignal, server path): aborting it cancels the job (error with code CANCELLED).
- * Returns {pages, labels, engine}; server path also {job, blockedUrl}: blockedUrl is the URL of the PDF
- * when the browser blocked its new tab (to offer as a link), otherwise null.
+ *   engine}; engine 'server' forces the PDF of the server; aborting signal cancels the job (error code CANCELLED).
+ * Returns {pages, labels, engine}, and {job, blockedUrl} from the server: PDF whose new tab the browser blocked, or null.
  */
 export async function printLabels(o) {
   const pages = lsp().pageCount({ template: o.template, sheet: o.sheet, records: o.records })
-  // o.engine 'server': PDF made by the server even for a single sheet (browser too old to print by itself)
+  // 'server' is forced when the browser is too old to print
   const engine = o.download || (o.engine === 'server' && apiMode) ? (apiMode ? 'server' : 'browser') : engineFor(pages)
   if (engine === 'browser') {
-    // checked before anything is prepared (the print screens also disable their button, see usePrintSession)
+    // before anything is prepared
     const tooOld = browserTooOld()
     if (tooOld) throw Object.assign(new Error(tooOld), { code: 'BROWSER_TOO_OLD' })
     const t0 = Date.now()
@@ -331,11 +301,11 @@ export async function printLabels(o) {
   else if (o.revision != null) req.revision = o.revision
   const job = await serverJob(req, o.onProgress, o.signal || null)
   const opened = o.purpose === 'preview' || deliver(job, o.download)
-  // blockedUrl: PDF to offer as a link the user clicks, when the browser blocked the new tab
+  // to offer as a link
   return { pages: job.pages, labels: job.labelsTotal, engine, job, blockedUrl: opened ? null : jobFileUrl(job, 'inline') }
 }
 
-// Flat record of the application to the record of a PrintDocument
+// Flat record of the application to a PrintDocument record
 export function toPrintRecord(r) {
   const values = {}
   for (const [k, v] of Object.entries(r || {})) if (k[0] !== '_') values[k] = v

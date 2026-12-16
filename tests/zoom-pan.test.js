@@ -1,4 +1,4 @@
-// useZoomPan (label canvas and sheet preview): zoom steps, fit, panning listeners.
+// useZoomPan: zoom steps, fit, panning listeners
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, ref, h } from 'vue'
 import { nextZoomStep, fitZoom, wheelZoomFactor, useZoomPan, ZOOM_STEPS } from '../src/composables/useZoomPan.js'

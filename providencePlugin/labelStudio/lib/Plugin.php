@@ -1,37 +1,23 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Version, enabled state and paths of the plugin (CONTRAT.md § a, b.1).
- */
+/** Version, enabled state, configuration and paths of the plugin. */
 final class Plugin
 {
-	/** Plugin version (SemVer), distinct from the schema version. */
 	public const VERSION = '1.0.0-rc.20';
 
-	/** Minimum Providence version. */
 	public const MIN_PROVIDENCE = '2.0';
 
-	/** Minimum PHP version. */
 	public const MIN_PHP = '8.1.0';
 
-	/** Source of the ca_eventlog entries. */
 	public const LOG_SOURCE = 'labelstudio';
 
-	/** Supported tables (§ g.1, D13). */
 	public const TABLES = [
 		'ca_objects', 'ca_object_lots', 'ca_entities', 'ca_places', 'ca_occurrences',
 		'ca_collections', 'ca_storage_locations', 'ca_loans', 'ca_movements',
@@ -40,22 +26,18 @@ final class Plugin
 	private static ?bool $enabled = null;
 	private static ?string $disabledReason = null;
 
-	/** Tests only: another root directory for the files of the plugin (null: the plugin directory). */
+	/** Tests only. */
 	public static ?string $dirOverride = null;
 
-	/**
-	 * Tests only: values of conf/labelstudio.conf (null: the file is read).
-	 * @var array<string, mixed>|null
-	 */
+	/** Tests only. @var array<string, mixed>|null */
 	public static ?array $confOverride = null;
 
-	/** Tests only: another configuration file whose safety is checked (null: conf/labelstudio.conf). */
+	/** Tests only. */
 	public static ?string $confFileOverride = null;
 
-	/** Tests only: another temporary directory (null: caGetTempDirPath()/labelstudio). */
+	/** Tests only. */
 	public static ?string $tempOverride = null;
 
-	/** Files written in the temporary directory so that the web server never serves it (plan 1.5). */
 	public const TEMP_HTACCESS = "# labelstudio: job files (PDF, print documents), never served directly.\n"
 		. "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n"
 		. "<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n";
@@ -70,10 +52,6 @@ final class Plugin
 		return self::dir() . '/' . ltrim($relative, '/');
 	}
 
-	/**
-	 * False if conf/labelstudio.conf exists with enabled = 0, or if Providence
-	 * or PHP are too old. The configuration file is optional.
-	 */
 	public static function isEnabled(): bool
 	{
 		if (self::$enabled !== null) {
@@ -97,13 +75,7 @@ final class Plugin
 		return self::$enabled = (self::$disabledReason === null);
 	}
 
-	/**
-	 * Vocabulary of the shared scopes, read from conf/labelstudio.conf
-	 * (optional). Without any setting, the interface uses its own default
-	 * labels (group scope and whole-database scope). Only the keys that are
-	 * set are returned.
-	 * @return array<string, string>
-	 */
+	/** Scope labels set in conf/labelstudio.conf; the interface has defaults for the others. @return array<string, string> */
 	public static function scopeLabels(): array
 	{
 		$keys = [
@@ -129,12 +101,7 @@ final class Plugin
 		return $out;
 	}
 
-	/**
-	 * Value of a key of conf/labelstudio.conf (optional file): string, list,
-	 * or null when the file or the key is missing. Settings that a user of the
-	 * interface must never change (path of wkhtmltopdf, sandbox, quotas) are
-	 * read here only, never from the labelstudio_settings table.
-	 */
+	/** Keys that interface users must never change are read here only, never from labelstudio_settings. */
 	public static function conf(string $key): mixed
 	{
 		if (self::$confOverride !== null) {
@@ -152,13 +119,12 @@ final class Plugin
 		return ($value === null || $value === false || $value === '') ? null : $value;
 	}
 
-	/** Path of the configuration file of the plugin (optional). */
 	public static function confFile(): string
 	{
 		return self::$confFileOverride ?? self::path('conf/labelstudio.conf');
 	}
 
-	/** Whole number of conf/labelstudio.conf within bounds, or the default value. */
+	/** Default value when missing or out of bounds. */
 	public static function confInt(string $key, int $default, int $min, int $max): int
 	{
 		$value = self::conf($key);
@@ -177,12 +143,7 @@ final class Plugin
 		return self::$disabledReason;
 	}
 
-	/**
-	 * Temporary directory of the plugin: caGetTempDirPath()/labelstudio
-	 * (app/tmp/labelstudio by default, inside the web root). On creation, and
-	 * whenever they are missing, a .htaccess that refuses every access
-	 * (Apache 2.4 and 2.2) and an empty index.html are written there (plan 1.5).
-	 */
+	/** Inside the web root by default (app/tmp/labelstudio), hence protectDir(). */
 	public static function tempDir(): string
 	{
 		if (self::$tempOverride !== null) {
@@ -198,12 +159,7 @@ final class Plugin
 		return $dir;
 	}
 
-	/**
-	 * Resolved path of a regular file inside the temporary directory of the
-	 * plugin, or null (security plan 2.2): a path read from the database (PDF
-	 * of a job) is never trusted as it is. Links are resolved by realpath
-	 * before the comparison, so a link pointing outside is refused.
-	 */
+	/** Resolved path of a file of the temporary directory, or null. Paths read from the database are not trusted. */
 	public static function safeTempFile(string $path): ?string
 	{
 		if ($path === '' || str_contains($path, "\0")) {
@@ -217,7 +173,6 @@ final class Plugin
 		return str_starts_with($real, rtrim($base, '/') . '/') ? $real : null;
 	}
 
-	/** Writes the refusal .htaccess and the empty index.html of a directory when they are missing. */
 	public static function protectDir(string $dir): void
 	{
 		if (!is_dir($dir) || is_link($dir)) {
@@ -232,7 +187,6 @@ final class Plugin
 		}
 	}
 
-	/** Root of the Providence URLs (__CA_URL_ROOT__). */
 	public static function urlRoot(): string
 	{
 		return defined('__CA_URL_ROOT__') ? rtrim((string)__CA_URL_ROOT__, '/') : '';
@@ -253,17 +207,12 @@ final class Plugin
 		return self::urlRoot() . '/index.php/labelStudio/LsAssets/Get/' . $dir;
 	}
 
-	/**
-	 * Address of a file of the host/ directory (scripts and styles of the
-	 * plugin pages and of the launcher), with the version of its content:
-	 * LsAssets lets the browser keep it as long as the version matches.
-	 */
+	/** Versioned by content: LsAssets lets the browser cache it. */
 	public static function hostAsset(string $name): string
 	{
 		return self::assetsBase('host') . '/' . $name . '?v=' . self::fileVersion(self::path('host/' . $name));
 	}
 
-	/** Version of the content of a file: start of its SHA-1 ('' when unreadable). */
 	public static function fileVersion(string $file): string
 	{
 		static $cache = [];
@@ -274,7 +223,7 @@ final class Plugin
 		return $cache[$file];
 	}
 
-	/** Request identifier, repeated in the errors and in the log. */
+	/** Repeated in the errors and in the event log. */
 	public static function requestId(): string
 	{
 		static $id = null;
@@ -284,7 +233,6 @@ final class Plugin
 		return $id;
 	}
 
-	/** ISO 8601 date with time zone, or null. */
 	public static function isoDate(?int $timestamp): ?string
 	{
 		if (!$timestamp) {

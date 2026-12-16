@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-// The plugin log is replaced by a spy (in the demo, logClientError does nothing)
+// In the demo, logClientError does nothing: replaced by a spy
 vi.mock('../src/lib/api.js', async (importOriginal) => ({ ...(await importOriginal()), logClientError: vi.fn() }))
 
 let errors
@@ -68,7 +68,7 @@ describe('errors.js', () => {
     })
     const firefox = Object.assign(new Error('m'), { stack: 'save@https://h/app.js:1:2\nrun@https://h/app.js:3:4\n' })
     expect(errors.stackFrames(chromium)).toBe('at save (app.js:1:2) | at run (app.js:3:4)')
-    // addresses reduced to the file name (no host, path or query)
+    // file name only: no host, path or query
     expect(errors.stackFrames(firefox)).toBe('save@app.js:1:2 | run@app.js:3:4')
   })
 

@@ -1,5 +1,4 @@
-// Pointer drag of the label canvas (composables/usePointerDrag.js): window listeners only during a drag,
-// history paused for the whole drag and always resumed, whatever ends it.
+// usePointerDrag: window listeners only during a drag, history always resumed
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp, h } from 'vue'
 

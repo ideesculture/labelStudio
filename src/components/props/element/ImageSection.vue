@@ -1,5 +1,4 @@
 <script setup>
-// Fit of an image in its box.
 import { selectedEl as el } from '../../../store'
 import Segmented from '../../Segmented.vue'
 import Section from '../../Section.vue'

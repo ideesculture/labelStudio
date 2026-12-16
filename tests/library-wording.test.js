@@ -1,5 +1,4 @@
-// Plugin build opened without LABELSTUDIO_BOOT (no API, demo data absent): the library falls back on the
-// generic vocabulary of the shared scopes instead of failing.
+// Plugin build opened without LABELSTUDIO_BOOT: the library falls back on the generic vocabulary
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../src/data/demo.js', () => import('../src/data/demo.greffon.js'))

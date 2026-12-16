@@ -1,18 +1,17 @@
-// First record of the selection for the thumbnails (lib/selection.js readSample, TemplateThumb), in plugin mode:
-// one request per template, answers kept within a limit, no request made by a rendering.
+// readSample: one request per template, answers kept within a limit, none made by a rendering
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, h, ref, nextTick } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 let mod
 let requests
 const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 0))
-// Template with its own field (no library entry): the request key is its list of fields
+// No library entry: the request key is its list of fields
 const tpl = (n) => ({ id: null, label: { width: 70, height: 37 }, elements: [], fields: { ['t_f' + n]: { label: 'F' + n, kind: 'template', template: '^x' } } })
 
 beforeEach(async () => {
@@ -53,7 +52,7 @@ describe('lib/selection readSample', () => {
     expect(requests).toHaveLength(1)
   })
 
-  // POST requests leave one at a time (lib/api.js): they are counted once all have left
+  // POST requests leave one at a time: counted once all have left
   it('keeps the answers of the last 50 templates', async () => {
     await mod.readSample(tpl(0)).promise
     for (let n = 1; n <= 49; n++) mod.readSample(tpl(n))

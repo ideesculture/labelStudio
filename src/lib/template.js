@@ -56,7 +56,7 @@ export function baseElement(type) {
   }
 }
 
-// Creates an element from a palette field key. Codes: source of the demo (plugin: set by the store)
+// Codes: source of the demo (plugin: set by the store)
 export function elementFromField(key) {
   const f = paletteField(key)
   const kind = f?.kind || 'text'
@@ -94,7 +94,7 @@ export function elementFromField(key) {
   return el
 }
 
-// fields: field definitions of the template (real labels); without them, labels of the demo
+// fields: real labels of the template; without them, labels of the demo
 export function elementName(el, fields = null) {
   if (el.name) return el.name
   if (el.type === 'line') return t('Line')
@@ -106,21 +106,19 @@ export function elementName(el, fields = null) {
   return src
 }
 
-// A number read from a file: a finite number, or a string in plain decimal notation ("12.5", "-3") as a
-// hand-edited file may hold; anything else (missing, NaN, Infinity, "0x10", "1e3", "", other text, null) gives
-// the default value
+// Plain decimal notation only, as a hand-edited file may hold: not "0x10", "1e3" or ""
 const DECIMAL = /^-?\d+(\.\d+)?$/
 const finiteOr = (v, def) => {
   const n = typeof v === 'string' && DECIMAL.test(v.trim()) ? Number(v) : v
   return typeof n === 'number' && Number.isFinite(n) ? n : def
 }
-// Copy of obj where every property that is a number in defaults is a finite number
+// Every property that is a number in defaults gets a finite number
 function withNumbers(obj, defaults) {
   const out = { ...defaults, ...obj }
   for (const [k, def] of Object.entries(defaults)) if (typeof def === 'number') out[k] = finiteOr(obj[k], def)
   return out
 }
-// Sizes (label, element, image) must also be positive: 0 or less gives the default size
+// For sizes: 0 or less gives the default
 const positiveOr = (v, def) => {
   const n = finiteOr(v, def)
   return n > 0 ? n : def
@@ -128,7 +126,7 @@ const positiveOr = (v, def) => {
 
 function mergeEl(raw) {
   const el = baseElement(raw.type || 'text')
-  // x and y may be negative or zero (element partly outside the label); width and height are positive
+  // x and y may be negative: element partly outside the label
   const box = { x: finiteOr(raw.x, el.x), y: finiteOr(raw.y, el.y), w: positiveOr(raw.w, el.w), h: positiveOr(raw.h, el.h) }
   return {
     ...el, ...raw, ...box,
@@ -139,26 +137,24 @@ function mergeEl(raw) {
   }
 }
 
-// Scopes of the API (CONTRAT.md § c), used as they are by the interface: global (whole database), group, user.
-// The interface adds 'file': a template read from a file, outside the library, which the API does not know.
+// The interface adds 'file' to the scopes of the API: a template read from a file, outside the library
 export const API_SCOPES = ['global', 'group', 'user']
 const SCOPES_KNOWN = [...API_SCOPES, 'file']
-// Scope names written up to 1.0.0-rc.18 in the editor draft, the demo library and the version 1 files of the
-// first release: read only, never written again.
+// Written up to 1.0.0-rc.18 in drafts, demo libraries and version 1 files: read only
 const LEGACY_SCOPES = { national: 'global', region: 'group', personal: 'user' }
-/** Scope read from a stored or loaded template: an old name is converted; unknown or missing: null. */
+/** Old names are converted; unknown or missing: null. */
 export const readScope = (s) => LEGACY_SCOPES[s] || (SCOPES_KNOWN.includes(s) ? s : null)
-/** Scope sent to the API or written in an exported file: 'file' and anything unknown become 'user'. */
+/** 'file' and anything unknown become 'user'. */
 export const apiScope = (s) => (API_SCOPES.includes(s) ? s : 'user')
 
 const FIELD_KEY = /^(ca_[a-z_]+(\.[A-Za-z0-9_]+){1,4}|t_[a-z0-9_]{1,80})$/
 const SPECIAL = ['free', 'today', 'input']
-/** Field key valid according to the schema (ca_… or t_…). */
+/** ca_… or t_… */
 export const isFieldKey = (k) => typeof k === 'string' && FIELD_KEY.test(k)
-/** Key of the demo catalogue (op_*, ct_*, mo_*, lo_*), unknown to any table. */
+/** op_*, ct_*, mo_*, lo_* */
 export const isDemoKey = (k) => typeof k === 'string' && !!demoField(k) && !isFieldKey(k)
 
-// Embedded image: its pixel size, optional, is kept only when it is a positive number
+// the pixel size, optional, is kept only when positive
 function imageFrom(raw) {
   const image = { ...raw }
   for (const k of ['width', 'height']) {
@@ -170,7 +166,6 @@ function imageFrom(raw) {
   return image
 }
 
-// Label format: numbers checked, width and height positive
 function labelFrom(raw) {
   const label = withNumbers(raw, DEFAULT_LABEL)
   label.width = positiveOr(raw.width, DEFAULT_LABEL.width)
@@ -178,10 +173,7 @@ function labelFrom(raw) {
   return label
 }
 
-// Fills missing properties so older or hand-edited JSON files stay usable: the numbers of the label, the sheet
-// and the elements (position, size, style, stroke) are finite, otherwise replaced by their default value.
-// Reads version 1 (mock-up) and version 2 (CONTRAT.md § d); the returned object keeps, for the interface,
-// id (library) and scope (global, group, user, file; old names converted, see readScope), plus the version 2 properties.
+// Reads versions 1 and 2, and replaces missing or invalid values so that older or hand-edited files stay usable
 /**
  * @param {any} raw
  * @returns {import('../types.js').Template}
@@ -192,8 +184,7 @@ export function normalizeTemplate(raw) {
   const s = raw.sheet || {}
   const fields = raw.fields && typeof raw.fields === 'object' && !Array.isArray(raw.fields) ? { ...raw.fields } : {}
   const elements = (raw.elements || []).map(mergeEl)
-  // A version 2 file produced by the demo names its fields t_<key>, defined by the marker “demo:<key>”: the key
-  // is recovered (without a definition: only for a key of the demo catalogue)
+  // A version 2 file of the demo names its fields t_<key>, defined by the marker “demo:<key>”: the key is recovered
   for (const el of elements) {
     if (typeof el.source === 'string' && el.source.startsWith('t_')) {
       const key = el.source.slice(2)
@@ -207,10 +198,9 @@ export function normalizeTemplate(raw) {
   }
   return {
     schemaVersion: 2,
-    // An object of the interface (schema version 2 too) keeps its library id and scope; a version 2 file has
-    // no id and carries an API scope (global, group, user), which the interface uses as it is
-    id: raw.id || null, // library id (null = not saved yet)
-    // global | group | user | file | null; a version 2 file with an unknown scope is read as a user template
+    // a version 2 file has no id
+    id: raw.id || null, // library id (null: not saved yet)
+    // an unknown scope in a version 2 file is read as a user template
     scope: readScope(raw.scope) || (v2 && raw.scope ? 'user' : null),
     group: raw.group || null,
     name: raw.name || t('Untitled template'),
@@ -220,7 +210,7 @@ export function normalizeTemplate(raw) {
     fields,
     label: labelFrom(raw.label),
     elements,
-    // Embedded JPEG images (logos…), referenced by image elements through imageId
+    // JPEG, referenced by the imageId of image elements
     images: Array.isArray(raw.images) ? raw.images.filter((i) => i && i.id && i.src).map(imageFrom) : [],
     sheet: {
       ...withNumbers(s, DEFAULT_SHEET),
@@ -232,7 +222,7 @@ export function normalizeTemplate(raw) {
   }
 }
 
-/** Fields of the template (sources) that are neither special sources nor described in fields. */
+/** Neither special sources nor described in fields. */
 export function unknownFields(tpl) {
   const out = new Set()
   for (const el of tpl.elements || []) {
@@ -243,9 +233,8 @@ export function unknownFields(tpl) {
 }
 
 /**
- * Version 2 JSON (modele.schema.json): file export and body of TemplateSave.
- * Demo keys become t_<key>, with a definition marked “demo:” that the server rejects:
- * the editor reports them as unknown fields.
+ * File export and body of TemplateSave. Demo keys become t_<key>, with a definition marked “demo:” that the server
+ * rejects: the editor reports them as unknown fields.
  */
 export function toSchemaV2(tpl) {
   const fields = {}
@@ -284,10 +273,8 @@ export function textEl(source, x, y, w, h, style = {}, extra = {}) {
   return { ...el, source, x, y, w, h, style: { ...el.style, ...style }, ...extra }
 }
 
-// Generic default label, 70 × 37 mm (3 × 8 per A4 sheet): record number, label, related people,
-// and the storage location path on a dark band along the bottom edge (inside the safety margin). `keys` gives the field key of
-// each part (a missing key leaves the part out; by default, the fields of the demo), `fields` their definitions
-// (plugin mode, D4).
+// 70 × 37 mm (3 × 8 per A4 sheet), location on a dark band at the bottom. keys: field key of each part (a missing one
+// leaves the part out); fields: their definitions (plugin)
 /**
  * @param {{ table?: string, keys?: { idno?: string|null, label?: string|null, people?: string|null, place?: string|null }, fields?: Record<string, object> }} [options]
  * @returns {import('../types.js').Template}

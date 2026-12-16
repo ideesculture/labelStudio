@@ -1,10 +1,10 @@
-// Tabs and menus: ARIA roles and states, keyboard (arrows, Home, End, Escape), keys kept from the editor shortcuts.
+// Tabs and menus: ARIA roles and states, keyboard, keys kept from the editor shortcuts
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, nextTick } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const { state } = await import('../src/store.js')
@@ -74,7 +74,6 @@ describe('properties panel tabs', () => {
     key(tabs()[2], 'Home')
     expect(state.ui.panelTab).toBe('element')
     expect(reached).toEqual([])
-    // other keys go on
     key(tabs()[0], 'a')
     expect(reached).toEqual(['a'])
   })
@@ -155,7 +154,7 @@ describe('template menu', () => {
     expect(button().getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(button())
     expect(reached).toEqual([])
-    // menu closed: Escape goes on to the editor (selection cleared)
+    // menu closed: Escape goes on to the editor
     key(button(), 'Escape')
     expect(reached).toEqual(['Escape'])
   })

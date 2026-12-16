@@ -1,13 +1,4 @@
-// Start-up of the application (main.js), before the first screen is mounted. Order:
-// 1. device: tablet or computer (address, cookie, user agent), needed by the router;
-// 2. rendering engine: shared script print/render.js, unless the host page has already loaded it;
-// 3. host page: close request of the parent page (iframe);
-// 4. demonstration: administrator switch (data/demo.js, empty in the plugin); plugin: removal of what earlier
-//    versions left in the local storage (lib/storage.js);
-// 5. editor: display preferences, local draft, undo history; plugin: preview records and field catalogue,
-//    which wait for the selection of the host page (read by App.vue once the plugin is usable);
-// 6. router: screen given by the address, then its changes.
-// The selection and the template library are read by App.vue once mounted (start()).
+// Start-up before the first screen is mounted. App.vue reads the selection and the template library once mounted
 import { initDevice } from './lib/device'
 import { initEngine, engineReady } from './lib/engine'
 import { initHost } from './lib/host'
@@ -19,7 +10,7 @@ import { purgeLegacyPluginKeys } from './lib/storage'
 import { initStore } from './store'
 import { initRouter } from './router'
 
-/** Runs the start-up; returns the function that removes the window listeners it added (tests). */
+/** Returns the function that removes the window listeners (tests). */
 export function initApp() {
   initDevice()
   initEngine()
@@ -34,12 +25,11 @@ export function initApp() {
   }
 }
 
-/** Longest wait for the engine loaded by URL (lib/engine.js) before the start-up error screen. */
+/** Longest wait for the engine before the start-up error screen. */
 export const ENGINE_TIMEOUT_MS = 30 * 1000
 
 /**
- * Error screen shown instead of the application when it cannot start: written with text nodes only (no markup
- * built from text), in the element of the application.
+ * Written with text nodes only: no markup built from text.
  * @param {string} message for the user
  * @param {string} [detail] technical reason, shown under the message
  */
@@ -69,9 +59,8 @@ function withTimeout(promise, ms) {
 }
 
 /**
- * Starts the application (main.js): start-up data of the host page checked (lib/hostBoot.js), start-up steps
- * (initApp), then mount once the engine is there. Shows the start-up error screen instead when the start-up data
- * were refused, or when the engine is not loaded within timeoutMs. Resolves true once mounted.
+ * Mounts once the engine is there, or shows the start-up error screen (start-up data refused, engine not loaded in time).
+ * Resolves true once mounted.
  * @param {() => void} mount
  */
 export async function startApp(mount, timeoutMs = ENGINE_TIMEOUT_MS) {

@@ -36,7 +36,7 @@ describe('lib/i18n in English (no dictionary)', () => {
   })
 
   it('keeps the British formats for English whatever the region sent by the host page', async () => {
-    // the host page sends en_US for every user who is not French
+    // the host page sends en_US for every non-French user
     window.LABELSTUDIO_BOOT = { locale: 'en_US' }
     const { lang, intlLocale } = await import('../src/lib/i18n.js')
     expect(lang).toBe('en')
@@ -53,7 +53,7 @@ describe('lib/i18n in French (locale given by the host page)', () => {
     expect(t('Retry')).toBe('Réessayer')
     expect(tn('{n} label', '{n} labels', 0)).toBe('0 étiquette')
     expect(tn('{n} label', '{n} labels', 2)).toBe('2 étiquettes')
-    // plural rules of French (Intl.PluralRules): 0 and 1, and the numbers between them, take the singular
+    // French: 0, 1 and the numbers between them take the singular
     expect(tn('{n} label', '{n} labels', 1)).toBe('1 étiquette')
     expect(tn('one', 'many', 1.5)).toBe('one')
   })
@@ -76,7 +76,7 @@ describe('lib/i18n registry of languages', () => {
   })
 
   it('uses a language added to the registry, with plural forms given by category', async () => {
-    // a language with three plural forms (Polish): the second source string is translated by category
+    // Polish has three plural forms: the second source string is translated by category
     vi.doMock('../src/locale/index.js', () => ({
       DICTIONARIES: {
         pl: {

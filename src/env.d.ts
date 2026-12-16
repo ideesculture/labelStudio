@@ -1,5 +1,4 @@
-// Type declarations for the JavaScript type check (jsconfig.json, checkJs): Vite imports, single-file
-// components and the globals shared with the plugin host page and the rendering engine.
+// Types for checkJs (jsconfig.json): Vite imports, components, globals of the host page and of the engine
 /// <reference types="vite/client" />
 
 declare module '*.vue' {
@@ -9,17 +8,16 @@ declare module '*.vue' {
 }
 
 interface Window {
-  /** Start-up data written by the plugin host page (CONTRAT.md § g); absent in the demo. */
+  /** Written by the plugin host page; absent in the demo. */
   LABELSTUDIO_BOOT?: Record<string, any>
-  /** Shared rendering engine (providencePlugin/labelStudio/print/render.js, ES5 script). */
+  /** print/render.js (ES5 script). */
   LabelStudioPrint?: any
-  /** QR code generator loaded before the engine (print/vendor/qrcode.js). */
   qrcode?: any
-  /** Result written by the engine in the browser printing frame. */
+  /** Written by the engine in the browser printing frame. */
   LS_RESULT?: { ok: boolean; pages?: number; labels?: number; code?: string; message?: string }
 }
 
 interface Navigator {
-  /** User-Agent Client Hints (Chromium only). */
+  /** Chromium only. */
   userAgentData?: { getHighEntropyValues(hints: string[]): Promise<{ model?: string }> }
 }

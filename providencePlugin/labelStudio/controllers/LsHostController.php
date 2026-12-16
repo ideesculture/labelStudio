@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 
 require_once dirname(__DIR__) . '/lib/Autoload.php';
@@ -27,18 +20,14 @@ use LabelStudio\Schema;
 use LabelStudio\Selection;
 
 /**
- * Host page of the Vue application (CONTRAT.md § g.4) and opening through
- * a form (Open, batch L2/L3: selections).
- *
- * The interface is written in Vue (D6), except for the installation screen,
- * rendered by the classic Providence view views/installation_html.php (menu
- * and header kept). Without ui/dist, the other screens show a fallback screen.
+ * Host pages of the Vue application. The installation screen is a Providence view;
+ * without ui/dist, the other screens show a fallback page.
  */
 class LsHostController extends ActionController
 {
 	private const ROUTES = ['imprimer', 'editeur', 'configuration', 'installation'];
 
-	/** Id of the JSON element of the start-up data (src/lib/hostBoot.js, BOOT_ELEMENT_ID). */
+	/** Same value as BOOT_ELEMENT_ID in src/lib/hostBoot.js. */
 	private const BOOT_ELEMENT_ID = 'labelstudio-boot';
 
 	public function Index(): void
@@ -49,9 +38,8 @@ class LsHostController extends ActionController
 			$this->page(404, $this->simplePage(I18n::t('error.PLUGIN_DISABLED')));
 			return;
 		}
-		// parameters read without the getParameter() of the core (die() on a wrong type, see Http::param):
-		// a value of the wrong type or length gives the message page of the plugin, except the return address:
-		// an invalid one is taken as missing (Referer, then the default), the application still opens
+		// Not getParameter() of the core, which dies on a wrong type. An invalid return address
+		// counts as missing; any other invalid value gives a 400 page.
 		$p = [];
 		foreach (['route' => 50, 'ctx' => 50, 'sel' => 50, 'table' => 100, 'find_type' => 100, 'return' => Http::PARAM_MAX] as $name => $max) {
 			$p[$name] = Http::param($this->request, $name, $max);
@@ -60,7 +48,7 @@ class LsHostController extends ActionController
 			$p[$name] = Http::intParam($this->request, $name);
 		}
 		$p['return'] ??= '';
-		// strings: null when invalid; whole numbers: false when invalid (null when missing)
+		// Invalid values: null for strings, false for integers (null when missing).
 		if (in_array(null, array_intersect_key($p, array_flip(['route', 'ctx', 'sel', 'table', 'find_type'])), true) || in_array(false, $p, true)) {
 			$this->page(400, $this->simplePage(I18n::t('error.BAD_REQUEST')));
 			return;
@@ -100,18 +88,16 @@ class LsHostController extends ActionController
 				'findType' => ($ft = (string)$p['find_type']) !== '' && preg_match('/^[a-z_]{1,50}$/', $ft) ? $ft : null,
 			],
 			'route' => $route,
-			// UI language of the interface (Providence locale of the user)
 			'locale' => I18n::locale(),
-			// vocabulary of the shared scopes (conf/labelstudio.conf); empty object: default labels
+			// Cast so that an empty list is encoded as {}.
 			'scopeLabels' => (object)Plugin::scopeLabels(),
 		];
-		// Installation (requested, or imposed by the state of the tables or of the engine): classic
-		// Providence view, with menu and header. In the iframe (embed), the page stays standalone.
+		// Installation, requested or imposed by the schema state. Standalone page in the iframe (embed).
 		$schemaReady = in_array($boot['schema']['state'] ?? '', ['ok', 'newer'], true);
 		if (!$boot['embed'] && ($route === 'installation' || !$schemaReady)) {
 			$this->request->isDownload(false);
 			$this->response->addHeader('Cache-Control', 'no-store', true);
-			// page of Providence (menu, header, its own inline scripts): the policy of the core is kept, completed
+			// Providence page with its own inline scripts: extend the policy of the core, do not replace it.
 			$headers = $this->response->getHeaders();
 			$core = is_array($headers['Content-Security-Policy'] ?? null) ? end($headers['Content-Security-Policy']) : null;
 			Http::applySecurityHeaders($this->response, Http::extendCorePolicy(is_string($core) ? $core : null), false);
@@ -119,9 +105,8 @@ class LsHostController extends ActionController
 				\MetaTagManager::setWindowTitle(I18n::t('host.install_title'));
 			}
 			if (!empty($boot['rights']['configure'])) {
-				// direct exposure of the files (plan 1.5): last result, or a check when there is none
+				// Last result, or a check when there is none.
 				$boot['exposure'] = Exposure::state(true);
-				// fields that item-level access control makes unusable (related, parent, other tables…), with the reason
 				if ($schemaReady) {
 					$boot['aclRefusedFields'] = FieldCatalog::aclRefusedFields();
 				}
@@ -135,7 +120,7 @@ class LsHostController extends ActionController
 		$this->page(200, $html);
 	}
 
-	/** Open: frozen selection, then 303 (batch L2, selections). */
+	/** Freezes the checked records as a selection, then redirects to the host page. */
 	public function Open(): void
 	{
 		$this->request->isDownload(true);
@@ -152,7 +137,6 @@ class LsHostController extends ActionController
 			$this->page(403, $this->simplePage(I18n::t('error.FORBIDDEN')));
 			return;
 		}
-		// form fields read without the getParameter() of the core (see Http::param)
 		$form = fn (string $name, int $max): ?string => Http::param($this->request, $name, $max, ['POST']);
 		$token = (string)$form('csrfToken', 200);
 		if ($token === '' || !Http::originAllowed() || caValidateCSRFToken($this->request, $token) !== true) {
@@ -171,7 +155,6 @@ class LsHostController extends ActionController
 		}
 		$schema = Schema::state();
 		if (!in_array($schema['state'] ?? '', ['ok', 'newer'], true)) {
-			// tables missing or to be upgraded: the host page shows the installation
 			$this->redirect303($params + ['route' => 'installation']);
 			return;
 		}
@@ -194,14 +177,14 @@ class LsHostController extends ActionController
 		$this->redirect303(['sel' => (string)$sel['sel']] + $params + ['route' => 'imprimer']);
 	}
 
-	/** 303 redirect to the host page (§ openapi, LsHost/Open). @param array<string, string|int> $params */
+	/** @param array<string, string|int> $params */
 	private function redirect303(array $params): void
 	{
 		$url = Plugin::hostUrl() . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 		$this->response->setHTTPResponseCode(303, Http::reason(303));
 		$this->response->addHeader('Location', $url, true);
 		$this->response->addHeader('Cache-Control', 'no-store', true);
-		// no Cross-Origin-Opener-Policy: the redirection leads to the page opened by the launcher (see page())
+		// No Cross-Origin-Opener-Policy: see page().
 		Http::applySecurityHeaders($this->response, Http::CSP_DATA, false);
 	}
 
@@ -211,12 +194,7 @@ class LsHostController extends ActionController
 		$this->page(404, $this->simplePage(I18n::t('error.NOT_FOUND')));
 	}
 
-	/**
-	 * Default return address: the Providence page the user comes from (the
-	 * Manage menu, for instance), if it has the same origin and is not a page
-	 * of the plugin. Null otherwise: the application then goes back to the
-	 * Providence home page.
-	 */
+	/** Same-origin Providence page the user comes from, used as the default return address. */
 	private static function refererPath(): ?string
 	{
 		$referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
@@ -236,10 +214,8 @@ class LsHostController extends ActionController
 	}
 
 	/**
-	 * HTML page of the plugin, under its strict policy (plan 1.4). Without
-	 * Cross-Origin-Opener-Policy: the launcher opens these pages in a tab with
-	 * rel="opener", from Providence pages that send no such policy; same-origin
-	 * would cut the link to the opener (closeApp could no longer close the tab).
+	 * No Cross-Origin-Opener-Policy: same-origin would cut the link to the launcher page
+	 * that opened this tab, and closeApp could no longer close it.
 	 */
 	private function page(int $status, string $html): void
 	{
@@ -255,7 +231,6 @@ class LsHostController extends ActionController
 		return htmlspecialchars($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 
-	/** Language code of the page (lang attribute), from the interface language. */
 	private static function lang(): string
 	{
 		return I18n::locale() === 'fr_FR' ? 'fr' : 'en';
@@ -269,7 +244,7 @@ class LsHostController extends ActionController
 			. '<p id="labelstudio-message">' . self::e($message) . '</p></body></html>';
 	}
 
-	/** Page of the Vue application, built from the Vite manifest (§ a). */
+	/** Built from the Vite manifest. */
 	private function vuePage(array $boot, string $manifestFile): string
 	{
 		$manifest = json_decode((string)file_get_contents($manifestFile), true);
@@ -293,8 +268,7 @@ class LsHostController extends ActionController
 		$head .= '<link rel="stylesheet" href="' . self::e($print . '/print.css') . '">' . "\n";
 		$head .= '<script src="' . self::e($print . '/qrcode.js') . '"></script>' . "\n";
 		$head .= '<script src="' . self::e($print . '/render.js') . '"></script>' . "\n";
-		// start-up data: single JSON data element, before any script (src/lib/hostBoot.js); meta charset stays
-		// first, within the first 1,024 bytes of the page
+		// Boot data before any script, but after meta charset, which must be in the first 1024 bytes.
 		return '<!doctype html><html lang="' . self::lang() . '"><head><meta charset="utf-8">'
 			. Http::jsonScript(self::BOOT_ELEMENT_ID, $boot) . "\n"
 			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -303,10 +277,7 @@ class LsHostController extends ActionController
 			. '</head><body><div id="app"></div></body></html>';
 	}
 
-	/**
-	 * Fallback screen without the compiled interface: state, installation of
-	 * the tables (configure right) or "not installed yet" message.
-	 */
+	/** Shown when the interface is not built. */
 	private function fallbackPage(array $boot): string
 	{
 		$schema = $boot['schema'];
@@ -331,7 +302,6 @@ class LsHostController extends ActionController
 				$body .= '<p id="labelstudio-not-installed">' . self::e(I18n::t('host.not_installed')) . '</p>';
 			}
 		} elseif ($rights['configure']) {
-			// the schema version is given to the configure right only (security plan 2.1)
 			$body .= '<p id="labelstudio-schema-ok">' . self::e(I18n::t('host.schema_ok', ['version' => (int)($schema['version'] ?? 0)])) . '</p>';
 		}
 		if ($rights['configure']) {
@@ -343,9 +313,8 @@ class LsHostController extends ActionController
 			}
 			$body .= '<button type="button" id="labelstudio-recheck">' . self::e(I18n::t('host.recheck_button')) . '</button>';
 		}
-		// outcome of the buttons (installation and new check alike): every failure is shown there
 		$body .= '<pre id="labelstudio-result" hidden></pre>';
-		// buttons: host/install.js, as on the installation screen (renewed CSRF token, no inline script)
+		// Buttons handled by host/install.js: no inline script.
 		$conf = [
 			'apiBase' => (string)$boot['apiBase'],
 			'csrfToken' => (string)($boot['csrfToken'] ?? ''),

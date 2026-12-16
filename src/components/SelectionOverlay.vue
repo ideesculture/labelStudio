@@ -1,13 +1,12 @@
 <script setup>
-// Selection shown on top of the label canvas: frame of a multiple selection, resize handles and size of a
-// single element, alignment guides and selection frame during a drag. Positions in mm, scale in px per mm.
+// Positions in mm, scale in px per mm
 import { fmt, pxBox } from '../lib/units'
 
 defineProps({
   scale: { type: Number, required: true },
-  // bounding box of a multiple selection (null: no multiple selection)
+  // bounding box of a multiple selection, else null
   box: { type: Object, default: null },
-  // single element that can be resized (null: none)
+  // single element that can be resized, else null
   element: { type: Object, default: null },
   guides: { type: Array, default: () => [] },
   marquee: { type: Object, default: null },

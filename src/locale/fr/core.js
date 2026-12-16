@@ -1,4 +1,4 @@
-// French translations (core). Keys are the English source strings used in the code.
+// French translations; keys are the English source strings
 export default {
   "Number": "Numéro",
   "Record": "Fiche",
@@ -72,7 +72,7 @@ export default {
   "38 × 99.1 mm": "38 × 99,1 mm",
   "63.5 × 38.1 mm": "63,5 × 38,1 mm",
   "99.1 × 38.1 mm": "99,1 × 38,1 mm",
-  // Error messages (safety net, start-up, actions)
+  // Error messages
   "Something went wrong.": "Une erreur est survenue.",
   "An unexpected error occurred. If it happens again, reload the page.": "Une erreur inattendue est survenue. Si elle se reproduit, rechargez la page.",
   "The template library could not be loaded: {message}": "La bibliothèque de modèles n'a pas pu être chargée : {message}",

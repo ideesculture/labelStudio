@@ -1,20 +1,11 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 /*
- * Stand-ins for the plugin classes that need a database or wkhtmltopdf, used
- * by tests/controllers-unit.php: loaded before the autoloader, which then never
- * loads lib/Schema.php, lib/Jobs.php or lib/Print/Engine.php. Their answers are
- * set by the test through the public static properties.
+ * Stand-ins for the plugin classes that need a database or wkhtmltopdf (tests/controllers-unit.php).
+ * Loaded before the autoloader; the test sets their answers through public static properties.
  */
 declare(strict_types=1);
 
@@ -35,10 +26,10 @@ namespace LabelStudio {
 			return self::$state;
 		}
 
-		/** @var list<string> tables that exist (Settings reads labelstudio_settings through db()) */
+		/** @var list<string> existing tables */
 		public static array $tables = [];
 
-		/** Database stand-in (query() returning rows), or null. */
+		/** query() returning rows, or null. */
 		public static ?object $db = null;
 
 		public static function hasTable(string $table): bool
@@ -51,7 +42,7 @@ namespace LabelStudio {
 			return 1;
 		}
 
-		/** Message of the MigrationException thrown by migrate() (null: the migration succeeds). */
+		/** Message thrown by migrate(), or null. */
 		public static ?string $migrateError = null;
 
 		/** @return array<string, mixed> */
@@ -72,12 +63,10 @@ namespace LabelStudio {
 		}
 	}
 
-	/** Failure of a migration (lib/Schema.php). */
 	final class MigrationException extends \RuntimeException
 	{
 	}
 
-	/** Migration lock already taken (lib/Schema.php). */
 	final class LockException extends \RuntimeException
 	{
 	}
@@ -87,10 +76,10 @@ namespace LabelStudio {
 		/** @var array<string, array<string, mixed>> rows by job key */
 		public static array $rows = [];
 
-		/** Jobs queued or running of the user (quota of plan 1.6). */
+		/** Active jobs of the user. */
 		public static int $active = 0;
 
-		/** Calls that matter to the tests: create, runOwn:<key>, runQueue. @var list<string> */
+		/** @var list<string> create, runOwn:<key>, runQueue */
 		public static array $calls = [];
 
 		/** @return array<string, mixed>|null */
@@ -118,15 +107,15 @@ namespace LabelStudio {
 			return $key;
 		}
 
-		/** Jobs being rendered by other processes; runOwn() fails while it reaches $maxConcurrent. */
+		/** Jobs rendering in other processes; runOwn() fails from $maxConcurrent. */
 		public static int $busy = 0;
 
 		public static int $maxConcurrent = 2;
 
-		/** Mode of the server: true for PHP-FPM (fastcgi_finish_request), false for mod_php. */
+		/** True for PHP-FPM, false for mod_php. */
 		public static bool $fastcgi = false;
 
-		/** Same rules as the real class: claims the job if it is queued and a place is free, renders it (done). */
+		/** Same rules as the real class. */
 		public static function runOwn(string $jobKey): bool
 		{
 			self::$calls[] = 'runOwn:' . $jobKey;
@@ -169,7 +158,6 @@ namespace LabelStudio {
 		}
 	}
 
-	/** Saved templates: one visible template, given by the test. */
 	final class TemplateStore
 	{
 		/** @var array<string, mixed>|null */
@@ -196,7 +184,7 @@ namespace LabelStudio\Print {
 
 	final class Engine
 	{
-		/** When true, checkOnDemand() fails as an unexpected error would. */
+		/** Makes checkOnDemand() fail unexpectedly. */
 		public static bool $fail = false;
 
 		/** @return array<string, mixed> */
@@ -214,10 +202,10 @@ namespace LabelStudio\Print {
 			return ['state' => 'ok'];
 		}
 
-		/** Reason that missing() gives (program removed or refused since the last check), null: still there. */
+		/** Answer of missing(): reason, or null when the program is there. */
 		public static ?string $missing = null;
 
-		/** Stages for which missing() was asked. @var list<string> */
+		/** @var list<string> stages passed to missing() */
 		public static array $missingCalls = [];
 
 		/** @param array<string, mixed> $state */

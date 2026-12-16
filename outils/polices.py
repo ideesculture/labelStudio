@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-# labelstudio : fabrication des polices livrées dans labelStudio/fonts/ttf (lot L4).
-# Copyright (C) 2026 IdéesCulture. Licence GPL v3.
+# labelStudio, CollectiveAccess Providence plugin
+# Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
 #
-# Sources : dépôt google/fonts (Arimo, Tinos, Cousine, Roboto, Roboto Condensed, Open Sans,
-# IBM Plex Mono), versions d'origine d'Adobe (Source Sans 3, TTF statiques) et d'IBM
-# (IBM Plex Sans, TTF statiques), DejaVu Sans du système Debian.
-# Les polices variables sans « Reserved Font Name » sont figées en graisses statiques
-# (fontTools.varLib.instancer) : QtWebKit (wkhtmltopdf) ne lit pas les axes variables.
-# Les polices à nom réservé (Source, Plex) ne sont jamais modifiées : fichiers d'origine. Seules leurs graisses
-# 400, 600 et 700 sont livrées : QtWebKit confond les autres avec la 400 (même famille interne ; vérifié par
-# incorporation dans le PDF).
-# Usage : python3 outils/polices.py <dossier des sources téléchargées> <labelStudio/fonts>
+# Builds the fonts of labelStudio/fonts/ttf.
+# Usage: python3 outils/polices.py <downloaded sources> <labelStudio/fonts>
+# Sources: google/fonts (Arimo, Tinos, Cousine, Roboto, Roboto Condensed, Open Sans, IBM Plex Mono),
+# Adobe (Source Sans 3, static TTF), IBM (IBM Plex Sans, static TTF), Debian (DejaVu Sans).
+# Variable fonts are frozen into static weights: QtWebKit (wkhtmltopdf) does not read variable axes.
+# Fonts with a Reserved Font Name (Source, Plex) must stay unmodified: only 400, 600 and 700 are shipped,
+# as QtWebKit confuses the other weights with 400.
 import json, os, shutil, sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
@@ -30,8 +28,8 @@ def inst(src, dst, wght, extra=None):
         g = instancer.instantiateVariableFont(f, loc, updateFontNames=True)
     except Exception:
         g = instancer.instantiateVariableFont(TTFont(src), loc)
-    # QtWebKit (wkhtmltopdf) range les polices par leur famille interne et confond 400 et 500 : chaque
-    # graisse intermédiaire garde sa propre famille (nameID 1) et perd la famille typographique (16, 17).
+    # QtWebKit groups fonts by internal family and confuses 400 and 500: each intermediate weight gets
+    # its own family (nameID 1) and loses the typographic one (16, 17).
     if wght not in (400, 700):
         for nid in (16, 17):
             g['name'].removeNames(nameID=nid)
@@ -106,7 +104,7 @@ for fam in families:
     for i in fam['ids']:
         fonts[i] = fam['family']
 manifest = {
-    'description': 'Manifeste unique des polices de labelstudio (CONTRAT.md § i.3). fonts : une entrée par famille livrée (id, famille CSS, fichiers de fonts/ttf par graisse et style). aliases : identifiant de police du modèle (style.font) vers id de famille. Une graisse absente est ramenée à la plus proche (weightFallback).',
+    'description': 'Fonts shipped with labelStudio. fonts: one entry per family. aliases: font identifier of a template (style.font) to family id. A missing weight falls back to the closest one.',
     'fonts': [{k: v for k, v in f.items() if k != 'ids'} for f in families],
     'aliases': {i: f['id'] for f in families for i in f['ids']},
     'weightFallback': 'graisse livrée la plus proche ; à égalité, la plus grasse au-dessus de 500, la plus maigre en dessous',
@@ -115,8 +113,7 @@ with open(os.path.join(OUT, 'fonts.json'), 'w', encoding='utf-8') as fh:
     json.dump(manifest, fh, ensure_ascii=False, indent=2)
 print('ok', sum(len(f['files']) for f in families), 'fichiers')
 
-# Recopie du manifeste dans print/render.js (entre FONTS:BEGIN et FONTS:END) : wkhtmltopdf ne peut pas lire
-# fonts.json depuis le document, et la page hôte charge render.js tel quel.
+# Copied into print/render.js: wkhtmltopdf cannot read fonts.json from the document.
 faces = {}
 for fam in families:
     e = {'n': sorted({f['weight'] for f in fam['files'] if f['style'] == 'normal'}),

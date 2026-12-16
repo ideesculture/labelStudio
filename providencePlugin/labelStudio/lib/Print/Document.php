@@ -1,14 +1,7 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
@@ -16,21 +9,13 @@ namespace LabelStudio\Print;
 
 use LabelStudio\Plugin;
 
-/**
- * HTML print document of a PDF (CONTRAT.md § i.3).
- *
- * The server lays nothing out: it assembles the @font-face rules (file://),
- * print/print.css, print/vendor/qrcode.js, print/render.js (lot L4) and the
- * PrintDocument, then calls LabelStudioPrint.run(). Without render.js (copy of
- * the repository under development), tests/fixtures/render-stub.js replaces
- * it; the installation archive ships render.js and leaves tests/ out.
- */
+/** HTML document given to wkhtmltopdf. The layout itself is done in the page by print/render.js. */
 final class Document
 {
-	/** Flags used to embed the JSON in <script> (§ i.3). */
+	/** No value can close the <script> element. */
 	public const JSON_FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 
-	/** File of the rendering engine in use (render.js or, failing that, the test stub). */
+	/** Development checkouts have no render.js: the test stub replaces it. */
 	public static function rendererFile(): string
 	{
 		$render = Plugin::path('print/render.js');
@@ -42,16 +27,14 @@ final class Document
 		return !is_file(Plugin::path('print/render.js'));
 	}
 
-	/** file:// prefix of the fonts. */
 	public static function fontBaseFile(): string
 	{
 		return 'file://' . str_replace('%2F', '/', rawurlencode(Plugin::path('fonts/ttf'))) . '/';
 	}
 
 	/**
-	 * Builds the PrintDocument (pdf mode).
-	 * @param array<string, mixed> $template snapshot of the template (schemaVersion 2)
-	 * @param array<string, mixed> $sheet effective sheet
+	 * @param array<string, mixed> $template
+	 * @param array<string, mixed> $sheet
 	 * @param list<array{id: int, type: ?string, values: array<string, string>}> $records
 	 * @param array<string, string> $inputs
 	 * @return array<string, mixed>
@@ -72,7 +55,6 @@ final class Document
 		];
 	}
 
-	/** @-font-face rules of fonts/fonts.json, as file:// (manifest of lot L4). */
 	public static function fontFaceCss(): string
 	{
 		$manifest = Plugin::path('fonts/fonts.json');
@@ -116,16 +98,13 @@ final class Document
 		return is_file($file) ? (string)file_get_contents($file) : '';
 	}
 
-	/** Neutralises a possible closing tag inside the content of a <style> or <script>. */
+	/** Prevents the content of a <style> or <script> from closing its element. */
 	private static function inline(string $code, string $tag): string
 	{
 		return str_ireplace('</' . $tag, '<\/' . $tag, $code);
 	}
 
-	/**
-	 * Full HTML of the print document.
-	 * @param array<string, mixed> $doc PrintDocument
-	 */
+	/** @param array<string, mixed> $doc PrintDocument */
 	public static function html(array $doc, string $title): string
 	{
 		$json = json_encode($doc, self::JSON_FLAGS | JSON_PRESERVE_ZERO_FRACTION);
@@ -144,13 +123,7 @@ final class Document
 			. "</body></html>\n";
 	}
 
-	/**
-	 * Document of the EngineCheck test (§ i.1): a 30 × 20 mm label,
-	 * a text, a Code 128 and a QR code, from the built-in template below
-	 * (print/selftest.html, a page for testing render.js in a browser, is not
-	 * read and is left out of the installation archive).
-	 * @return array<string, mixed>
-	 */
+	/** One 30 x 20 mm label with a text, a Code 128 and a QR code. @return array<string, mixed> */
 	public static function selftestDocument(): array
 	{
 		$template = [

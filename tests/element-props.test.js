@@ -1,11 +1,10 @@
-// Properties of the selected element (props/ElementProps.vue and its sections in props/element/): sections
-// shown for each type of element, fields bound to the element, change of rendering (setElementType).
+// ElementProps.vue: sections shown for each type of element, fields bound to the element, change of rendering
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createApp, nextTick } from 'vue'
 
-// The test DOM does not run <script> elements: the shared engine is evaluated here (see engine.test.js)
+// The test DOM does not run <script> elements
 new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
 
 const store = await import('../src/store.js')
@@ -19,9 +18,9 @@ function mount() {
   app = createApp(ElementProps)
   app.mount('#app')
 }
-// Titles of the sections, the list of layers (always shown last) left aside
+// Without the list of layers, always shown last
 const titles = () => [...document.querySelectorAll('.sec-toggle span')].map((s) => s.textContent).filter((s) => !s.startsWith('Layers'))
-// An element of the given type, alone in the template and selected
+// Alone in the template and selected
 function only(type, extra = {}) {
   const e = { ...baseElement(type), id: 'e1', x: 2, y: 3, w: 20, h: 10, ...extra }
   state.template.elements = [e]

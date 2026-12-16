@@ -1,4 +1,4 @@
-// Start-up data of the host page (lib/hostBoot.js): JSON data element first (strict CSP), global object otherwise.
+// Start-up data: JSON data element first (strict CSP), global object otherwise
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const element = (text, type = 'application/json') => {

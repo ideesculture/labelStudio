@@ -1,25 +1,13 @@
 <?php
-/* ----------------------------------------------------------------------
- * labelstudio, CollectiveAccess Providence plugin
- * Copyright (C) 2026 IdéesCulture
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation, version 3 of the License. It is distributed in
- * the hope that it will be useful, but WITHOUT ANY WARRANTY. See the LICENSE
- * file or <https://www.gnu.org/licenses/gpl-3.0.html>.
- * ----------------------------------------------------------------------
+/*
+ * labelStudio, CollectiveAccess Providence plugin
+ * Copyright (C) 2026 IdéesCulture. GNU GPL version 3, see LICENSE.
  */
 declare(strict_types=1);
 
 namespace LabelStudio;
 
-/**
- * Validation of templates against modele.schema.json (CONTRAT.md § d), with
- * opis/json-schema 1.x shipped with Providence, then consistency checks
- * (sources, images, sizes). The shipped copy of the schema (schemas/) only
- * differs from L0 by the $schema line (draft-07), as § k provides.
- */
+/** Checks templates against schemas/modele.schema.json, then their sources, images and sizes. */
 final class TemplateValidator
 {
 	public const MAX_TEMPLATE_BYTES = 5242880;
@@ -36,10 +24,7 @@ final class TemplateValidator
 		return self::$schema;
 	}
 
-	/**
-	 * Upgrade from version 1 to 2 (§ d.1). Returns the template unchanged if it
-	 * already carries schemaVersion. Works on the object form (stdClass).
-	 */
+	/** Upgrades a version 1 template, which has no schemaVersion. */
 	public static function upgrade(\stdClass $tpl): \stdClass
 	{
 		if (isset($tpl->schemaVersion)) {
@@ -65,10 +50,7 @@ final class TemplateValidator
 		return $tpl;
 	}
 
-	/**
-	 * Validates a template (object form, as decoded from the JSON received).
-	 * @return list<array{path: string, message: string}>
-	 */
+	/** @return list<array{path: string, message: string}> */
 	public static function validate(mixed $tpl, string $base = '/template'): array
 	{
 		if (!$tpl instanceof \stdClass) {
@@ -90,7 +72,7 @@ final class TemplateValidator
 			}
 			return $errors;
 		}
-		// consistency (§ e.8: source without a field, missing image, unknown table)
+		// Checks that the schema cannot express.
 		$fields = (array)$tpl->fields;
 		$imageIds = [];
 		foreach ((array)$tpl->images as $i => $img) {
@@ -141,10 +123,7 @@ final class TemplateValidator
 		return $errors;
 	}
 
-	/**
-	 * Validates a field definition (FieldDef) given as an array.
-	 * @return list<array{path: string, message: string}>
-	 */
+	/** @return list<array{path: string, message: string}> */
 	public static function validateFieldDef(array $def, string $base): array
 	{
 		$obj = json_decode((string)json_encode($def, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
