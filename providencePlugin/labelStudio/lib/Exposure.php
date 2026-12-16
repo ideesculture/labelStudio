@@ -42,7 +42,9 @@ final class Exposure
 	public static function check(): array
 	{
 		$tmp = Plugin::tempDir();
-		$paths = ['plugin' => self::urlPathOf(Plugin::path(self::PLUGIN_WITNESS)), 'temp' => self::urlPathOf($tmp . '/index.html')];
+		// not Plugin::path(), already resolved when the plugin directory is a link
+		$plugin = (defined('__CA_BASE_DIR__') ? rtrim((string)__CA_BASE_DIR__, '/') : '') . '/app/plugins/labelStudio/' . self::PLUGIN_WITNESS;
+		$paths = ['plugin' => is_file($plugin) ? self::urlPathOf($plugin) : null, 'temp' => self::urlPathOf($tmp . '/index.html')];
 		$base = self::baseUrl();
 		if (is_string($base['error'] ?? null)) {
 			return self::remember(self::result('unverified', [], $base['error'], $paths));

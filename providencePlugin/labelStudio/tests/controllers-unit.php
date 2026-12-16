@@ -860,6 +860,11 @@ try {
 	check('exposure: witness present during the request, removed after', ($asked[2]['witness'] ?? 0) === 1 && !glob($outsideTmp . '/labelstudio/exposure-*'));
 	check('exposure: addresses to check from outside given (curl)', ($x['paths'] ?? []) === ['plugin' => '/app/plugins/labelStudio/fonts/fonts.json', 'temp' => '/app/tmp/labelstudio/index.html']);
 	check('exposure: temporary directory protected by its .htaccess', is_file($base . '/app/tmp/labelstudio/.htaccess'));
+	rename($base . '/app/plugins/labelStudio', $base . '-outside/clone');
+	symlink($base . '-outside/clone', $base . '/app/plugins/labelStudio');
+	Plugin::$dirOverride = $base . '-outside/clone';
+	$x = Exposure::check();
+	check('exposure: plugin directory linked out of the web root still asked through its address', $x['state'] === 'protected' && $x['paths']['plugin'] === '/app/plugins/labelStudio/fonts/fonts.json', json_encode($x));
 	foreach ([[404, 'the page of Providence missing (404)'], [null, 'no answer from the page of Providence'], [500, 'server error on the page of Providence']] as [$status, $label]) {
 		$answers = ['positive' => $status, 'plugin' => 404, 'temp' => 404];
 		$x = Exposure::check();

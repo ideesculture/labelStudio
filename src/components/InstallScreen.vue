@@ -156,5 +156,6 @@ h2 { font-size: 15px; margin: 0 0 12px; }
 .kv .ok { color: #1a7f37; font-weight: 600; }
 .kv .ko { color: var(--danger, #b42318); font-weight: 600; }
 .msg { line-height: 1.5; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .note { display: flex; gap: 8px; align-items: center; }
 </style>

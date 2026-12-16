@@ -32,7 +32,7 @@ export const DEMO_STATUS = {
   schema: { state: 'ok', version: 1, latest: 1, pending: [], missingTables: [] },
   engine: { state: 'ok', name: 'wkhtmltopdf', version: '0.12.6.1', patchedQt: true, path: '/usr/local/bin/wkhtmltopdf', source: 'path' },
   rights: { configure: true },
-  pluginVersion: '1.1.2',
+  pluginVersion: '1.1.3',
 }
 
 export const DEMO_CONFIG_TABLES = [
