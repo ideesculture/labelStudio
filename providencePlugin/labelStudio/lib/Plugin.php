@@ -10,7 +10,7 @@ namespace LabelStudio;
 /** Version, enabled state, configuration and paths of the plugin. */
 final class Plugin
 {
-	public const VERSION = '1.0.0-rc.20';
+	public const VERSION = '1.0.0-rc.21';
 
 	public const MIN_PROVIDENCE = '2.0';
 

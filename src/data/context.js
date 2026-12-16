@@ -6,7 +6,7 @@ export const CONTEXTS = {
     kind: 'set',
     demoMarker: 'ls-demo-context-v1',
     kindLabel: 'Ensemble',
-    title: 'Contenants La Haute Herbretière (exemple fictif)',
+    title: 'Contenants de la rue Henry-Farman (exemple fictif)',
     back: 'Retour à l\'ensemble',
     records: RECORDS.slice(0, 4),
   },
