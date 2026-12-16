@@ -1,0 +1,71 @@
+![labelStudio](logo-labelstudio.png)
+
+# labelStudio
+
+[Français](LISEZMOI.md)
+
+Label design and PDF printing for CollectiveAccess Providence, from records, sets and search results.
+
+## Requirements
+
+- Providence 2.0 or later
+- PHP 8.1 to 8.4, with `proc_open` allowed
+- [wkhtmltopdf 0.12.6.1 "with patched qt"](https://github.com/wkhtmltopdf/packaging/releases) (wkhtmltox package)
+
+The `wkhtmltopdf` package of Debian and Ubuntu lacks the patched Qt and does not work.
+
+## Installation
+
+1. Download `labelStudio-v1.0.zip` from the [releases](https://github.com/ideesculture/labelStudio/releases).
+2. Unzip it in `app/plugins/`. The directory must keep the name `labelStudio`.
+3. As an administrator, open **Manage > Install labelStudio** and click **Install**.
+4. Grant the rights below to your roles.
+
+Print buttons appear once the tables are installed and wkhtmltopdf is working.
+
+## Rights
+
+Any logged-in user can print. The rest is granted in the role editor, under "Plugin actions".
+
+| Action | Grants |
+| --- | --- |
+| `can_edit_labelstudio_templates` | editing personal templates |
+| `can_manage_shared_labelstudio_templates` | managing shared templates |
+| `can_configure_labelstudio` | installation, fields offered, settings |
+
+## Configuration
+
+Nothing is required. For the options below, copy `conf/labelstudio.conf.exemple` to `conf/labelstudio.conf`.
+
+| Option | Use |
+| --- | --- |
+| `enabled = 0` | turns the plugin off |
+| `wkhtmltopdf_path` | path of wkhtmltopdf, if not `/usr/local/bin/wkhtmltopdf` |
+| `scope_group_…`, `scope_global_…` | names of the shared template spaces |
+
+The other options are described in the file itself.
+
+## Troubleshooting
+
+- **PDF engine "Misconfigured"**: the installation screen gives the reason. wkhtmltopdf must belong to root.
+- **Reason "writable by the web server user"**: `chown root:root conf conf/labelstudio.conf`, then **Check again**.
+- **Event log**: `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`.
+- **PDFs stuck in the queue**: run `bin/process-jobs.php` as the web server user, by cron if needed.
+
+## Update
+
+Replace the `labelStudio` directory, keeping `conf/labelstudio.conf`. Then open **Manage > Install labelStudio**.
+
+## Removal
+
+Delete `app/plugins/labelStudio`. Templates stay in the database.
+
+To delete them too, back up the database, then run `migrations/uninstall.sql` first. This cannot be undone.
+
+## Security
+
+Server rules (Apache, nginx, proxy, sandbox) and vulnerability reports: [SECURITY.md](SECURITY.md).
+
+## Licence
+
+GNU GPL version 3, see `LICENSE`. Copyright (C) 2026 [IdéesCulture](https://www.ideesculture.com).

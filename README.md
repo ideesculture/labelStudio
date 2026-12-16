@@ -10,7 +10,7 @@
 
 ### What labelStudio is
 
-labelStudio is a label designer and printing plugin for CollectiveAccess Providence. It is the successor of the labelMaker plugin. With it you can:
+labelStudio is a label designer and printing plugin for CollectiveAccess Providence. With it you can:
 
 - design label templates in a visual editor, with record fields, free text, images, barcodes and QR codes, on single labels or on sheets of labels;
 - print labels as PDF from a record, a set or a page of search results (all results, or only the ticked ones);
@@ -29,21 +29,19 @@ The built interface is committed in this repository (`providencePlugin/labelStud
 
 ### Installation
 
-The plugin installs from a plain copy of this repository, with no build step:
-
-1. Clone this repository, or download a source snapshot of a tag (such as `v1.0.0-rc.20`).
-2. Copy the `providencePlugin/labelStudio` directory into Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
+1. Download `labelStudio-v1.0.zip` from the [releases](https://github.com/ideesculture/labelStudio/releases).
+2. Unzip it in Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
 3. Log in to Providence as an administrator and open **Manage > Install labelStudio**. Then click **Install** to create the tables.
 
-Until the tables are installed, and whenever the PDF engine is unusable, no print button or results block is shown to anyone. Only users who can configure labelStudio see the **Install labelStudio** entry. `outils/INSTALLATION.md` has the full procedure in French.
+Until the tables are installed, and whenever the PDF engine is unusable, no print button or results block is shown to anyone. Only users who can configure labelStudio see the **Install labelStudio** entry. See also the [plugin README](providencePlugin/labelStudio/README.md).
 
-Optionally, `outils/paquet.sh` rebuilds the interface and writes an installation archive (`labelstudio-<version>.tar.gz`, a `.zip` and a `SHA256SUMS` file) to `paquets/`. It needs Node.js, PHP, rsync and zip on the build machine.
+You can also copy `providencePlugin/labelStudio` from a clone of this repository. `outils/paquet.sh v1.0` builds the archive in `paquets/`, from the last commit; it needs Node.js.
 
 To remove the plugin, delete `app/plugins/labelStudio`. Providence keeps working, and the `labelstudio_` tables stay in place, so a reinstall finds the templates again.
 
 ### Configuration and rights
 
-No configuration file is required. The optional `conf/labelstudio.conf` file can rename the two shared-template spaces (by default "Mon groupe" and "Toute la base"). Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If wkhtmltopdf is not in a usual location (`/usr/bin`, `/usr/local/bin`…), set its path in `conf/labelstudio.conf` (`wkhtmltopdf_path`): for security, it can no longer be set from the interface.
+No configuration file is required. The optional `conf/labelstudio.conf` file can rename the two shared-template spaces (by default "Mon groupe" and "Toute la base"). Settings live in the plugin's screen **Manage > Label configuration**: fields offered in the editor for each table and how labelStudio opens (over the page or in a new tab). If wkhtmltopdf is not in a usual location (`/usr/bin`, `/usr/local/bin`…), set its path in `conf/labelstudio.conf` (`wkhtmltopdf_path`): for security, it cannot be set from the interface.
 
 Any logged-in user can print. Everything else is granted through Providence roles (role editor, "Plugin actions"):
 
@@ -82,7 +80,7 @@ IdéesCulture, [https://www.ideesculture.com](https://www.ideesculture.com)
 
 ### Présentation
 
-labelStudio est un plugin de conception et d'impression d'étiquettes pour CollectiveAccess Providence. Il succède au plugin labelMaker. Il permet :
+labelStudio est un plugin de conception et d'impression d'étiquettes pour CollectiveAccess Providence. Il permet :
 
 - de concevoir des modèles d'étiquettes dans un éditeur visuel, avec des champs des fiches, du texte libre, des images, des codes-barres et des QR codes, en étiquette seule ou en planche ;
 - d'imprimer les étiquettes en PDF depuis une fiche, un ensemble ou une page de résultats de recherche (tous les résultats, ou seulement les fiches cochées) ;
@@ -101,21 +99,19 @@ L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelSt
 
 ### Installation
 
-Le plugin s'installe à partir d'une simple copie de ce dépôt, sans étape de construction :
-
-1. Cloner ce dépôt, ou télécharger un instantané des sources d'une étiquette (par exemple `v1.0.0-rc.20`).
-2. Copier le répertoire `providencePlugin/labelStudio` dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
+1. Télécharger `labelStudio-v1.0.zip` depuis les [releases](https://github.com/ideesculture/labelStudio/releases).
+2. Le décompresser dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
 3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables.
 
-Tant que les tables ne sont pas installées, et tant que le moteur PDF n'est pas utilisable, aucun bouton d'impression ni bloc de résultats n'apparaît, pour personne. Seuls les utilisateurs qui peuvent configurer labelStudio voient l'entrée **Installer labelStudio**. Le fichier `outils/INSTALLATION.md` détaille la procédure.
+Tant que les tables ne sont pas installées, et tant que le moteur PDF n'est pas utilisable, aucun bouton d'impression ni bloc de résultats n'apparaît, pour personne. Seuls les utilisateurs qui peuvent configurer labelStudio voient l'entrée **Installer labelStudio**. Voir aussi le [LISEZMOI du plugin](providencePlugin/labelStudio/LISEZMOI.md).
 
-Au besoin, `outils/paquet.sh` reconstruit l'interface et écrit une archive d'installation (`labelstudio-<version>.tar.gz`, un `.zip` et un fichier `SHA256SUMS`) dans `paquets/`. Il demande Node.js, PHP, rsync et zip sur la machine de construction.
+On peut aussi copier `providencePlugin/labelStudio` depuis un clone de ce dépôt. `outils/paquet.sh v1.0` construit l'archive dans `paquets/`, à partir du dernier commit ; il demande Node.js.
 
 Pour retirer le plugin, supprimer `app/plugins/labelStudio`. Providence continue de fonctionner. Les tables `labelstudio_` sont conservées : une réinstallation retrouve les modèles.
 
 ### Configuration et droits
 
-Aucun fichier de configuration n'est nécessaire. Le fichier facultatif `conf/labelstudio.conf` permet de renommer les deux espaces de modèles partagés (par défaut « Mon groupe » et « Toute la base »). Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si wkhtmltopdf n'est pas à un emplacement habituel (`/usr/bin`, `/usr/local/bin`…), son chemin s'indique dans `conf/labelstudio.conf` (`wkhtmltopdf_path`) : par sécurité, il ne se règle plus depuis l'interface.
+Aucun fichier de configuration n'est nécessaire. Le fichier facultatif `conf/labelstudio.conf` permet de renommer les deux espaces de modèles partagés (par défaut « Mon groupe » et « Toute la base »). Les réglages se font dans l'écran du plugin, **Gérer > Configuration des étiquettes** : champs proposés dans l'éditeur pour chaque table, et mode d'ouverture (par-dessus la page ou dans un nouvel onglet). Si wkhtmltopdf n'est pas à un emplacement habituel (`/usr/bin`, `/usr/local/bin`…), son chemin s'indique dans `conf/labelstudio.conf` (`wkhtmltopdf_path`) : par sécurité, il ne se règle pas depuis l'interface.
 
 Tout utilisateur connecté peut imprimer. Le reste s'accorde par les rôles de Providence (éditeur de rôles, rubrique « Plugin actions ») :
 

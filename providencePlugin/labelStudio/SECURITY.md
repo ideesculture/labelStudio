@@ -1,91 +1,152 @@
-# Sécurité de labelStudio
+# labelStudio security
 
-Ce document s'adresse aux exploitants d'une instance CollectiveAccess Providence qui installent labelStudio, et aux équipes qui en font la recette de sécurité (analyse Acunetix ou équivalent). Les chemins sont relatifs au répertoire du plugin.
+[Français](SECURITE.md)
 
-## Signaler une vulnérabilité
+This document is for administrators who install labelStudio on a CollectiveAccess Providence instance, and for teams running its security acceptance tests (Acunetix or equivalent). Paths are relative to the plugin directory.
 
-Passer par le dépôt GitHub du projet (ideesculture/labelStudio), onglet « Security », bouton « Report a vulnerability » : l'avis reste privé entre l'éditeur et la personne qui signale. Ne pas ouvrir de ticket public pour une faille non corrigée.
+## Reporting a vulnerability
 
-Indiquer la version du plugin (`lib/Plugin.php`, constante `VERSION`), la version de Providence et de PHP, la requête ou le parcours qui reproduit le problème, et l'effet observé. L'éditeur accuse réception, confirme ou non le problème, puis publie un correctif et une note de version ; la personne qui signale est créditée si elle le souhaite. Merci de laisser le temps de corriger avant toute publication.
+Use the project's GitHub repository (ideesculture/labelStudio), "Security" tab, "Report a vulnerability" button: the report stays private between the publisher and the reporter. Do not open a public issue for an unfixed flaw.
 
-## Versions suivies
+Give the plugin version (`lib/Plugin.php`, `VERSION` constant), the Providence and PHP versions, the request or steps that reproduce the problem, and the effect observed. The publisher acknowledges the report, confirms the problem or not, then publishes a fix and a release note; the reporter is credited if they wish. Please allow time for a fix before any publication.
 
-- La dernière version publiée de la branche 1.0 reçoit les correctifs de sécurité. Les versions candidates (`1.0.0-rc.N`) sont remplacées par la suivante : mettre à jour plutôt que corriger sur place.
-- Providence 2.0 et suivantes (branches `dev/2.0` et `dev/2.1` du cœur), PHP 8.1 et suivants, MySQL ou MariaDB comme Providence.
-- wkhtmltopdf 0.12.6 « with patched qt » : programme archivé par ses auteurs. Le plugin le lance sans shell, avec un environnement réduit, l'accès aux fichiers locaux limité aux polices et au répertoire du travail, un mandataire réseau fermé, des limites de mémoire et de temps processeur, et peut le placer dans un bac à sable (`sandbox_command`, voir `LISEZMOI.md`, « Durcissement de l'hébergement »).
+## Supported versions
 
-## En-têtes posés par le plugin
+- The latest published version of the 1.0 branch receives security fixes.
+- Providence 2.0 and later (core branches `dev/2.0` and `dev/2.1`), PHP 8.1 and later, MySQL or MariaDB as for Providence.
+- wkhtmltopdf 0.12.6 "with patched qt": archived by its authors. The plugin runs it without a shell, with a reduced environment, local file access limited to the fonts and the job directory, a closed network proxy, and memory and processor time limits. It can also run it in a sandbox (`sandbox_command`, see "Hosting hardening").
 
-Le plugin remplace, pour ses propres réponses, les en-têtes que `index.php` de Providence pose pour toute requête.
+## Headers set by the plugin
 
-| En-tête | Valeur | Raison |
+For its own responses, the plugin replaces the headers that Providence's `index.php` sets on every request.
+
+| Header | Value | Reason |
 |---|---|---|
-| `Content-Security-Policy` (pages de l'application) | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'` | Aucun script ni style en ligne : les données de démarrage sont un élément `application/json`, scripts et styles sont des fichiers servis par `LsAssets`. |
-| `Content-Security-Policy` (JSON, fichiers, redirections) | `default-src 'none'; frame-ancestors 'self'` | Une réponse qui n'est pas une page n'a rien à charger. |
-| `Content-Security-Policy` (PDF) | `default-src 'none'; object-src 'self'; frame-ancestors 'self'` | Les lecteurs PDF intégrés des navigateurs affichent le fichier par un document de greffon régi par `object-src`. |
-| `X-Content-Type-Options` | `nosniff` | Le type déclaré fait foi. |
-| `X-Frame-Options` | `SAMEORIGIN` | L'application s'ouvre dans un cadre plein écran de Providence (mode `iframe`), jamais dans un autre site. |
-| `Referrer-Policy` | `same-origin` | Les adresses de Providence ne sortent pas du site. |
-| `Permissions-Policy` | toutes les fonctions sensibles refusées (caméra, micro, géolocalisation, paiement…) | Le plugin n'en utilise aucune. |
-| `X-XSS-Protection` | `0` | Filtre obsolète des anciens navigateurs, désactivé comme le recommandent les navigateurs actuels. |
-| `Cross-Origin-Resource-Policy` | `same-origin` | Aucune ressource du plugin n'est chargée par un autre site. |
-| `Cross-Origin-Opener-Policy` | `same-origin`, sauf sur les pages que le lanceur ouvre dans un onglet | Voir « Écarts assumés ». |
-| `Cache-Control` | `no-store` (API, PDF, pages) ; `private` (fichiers versionnés de l'interface) | Rien de ce qui est derrière l'authentification n'est gardé par un cache partagé. |
-| `X-CSRF-Token` | jeton neuf dans chaque réponse à un POST accepté | Les versions récentes de Providence n'acceptent un jeton qu'une fois. |
-| `Retry-After` | secondes, avec `429 RATE_LIMITED` | Quotas par utilisateur (travaux PDF, lectures de fiches, journal du navigateur). |
-| `Content-Length` | taille du PDF | Le PDF est envoyé par morceaux, sans être chargé en mémoire. |
+| `Content-Security-Policy` (application pages) | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'` | No inline script or style: start-up data is an `application/json` element, scripts and styles are files served by `LsAssets`. |
+| `Content-Security-Policy` (JSON, files, redirects) | `default-src 'none'; frame-ancestors 'self'` | A response that is not a page has nothing to load. |
+| `Content-Security-Policy` (PDF) | `default-src 'none'; object-src 'self'; frame-ancestors 'self'` | Built-in PDF viewers display the file through a plugin document governed by `object-src`. |
+| `X-Content-Type-Options` | `nosniff` | The declared type is authoritative. |
+| `X-Frame-Options` | `SAMEORIGIN` | The application opens in a full-screen frame of Providence (`iframe` mode), never in another site. |
+| `Referrer-Policy` | `same-origin` | Providence addresses do not leave the site. |
+| `Permissions-Policy` | all sensitive features denied (camera, microphone, geolocation, payment…) | The plugin uses none of them. |
+| `X-XSS-Protection` | `0` | Obsolete filter of old browsers, disabled as current browsers recommend. |
+| `Cross-Origin-Resource-Policy` | `same-origin` | No plugin resource is loaded by another site. |
+| `Cross-Origin-Opener-Policy` | `same-origin`, except on pages the launcher opens in a tab | See "Accepted deviations". |
+| `Cache-Control` | `no-store` (API, PDF, pages); `private` (versioned interface files) | Nothing behind authentication is kept by a shared cache. |
+| `X-CSRF-Token` | new token in each response to an accepted POST | Recent Providence versions accept a token only once. |
+| `Retry-After` | seconds, with `429 RATE_LIMITED` | Per-user quotas (PDF jobs, record reads, browser log). |
+| `Content-Length` | size of the PDF | The PDF is sent in chunks, without being loaded into memory. |
 
-## Contrôles côté serveur
+## Server-side checks
 
-- Toute requête POST de l'API exige `Content-Type: application/json` (sinon `415 UNSUPPORTED_MEDIA_TYPE`), puis un jeton CSRF en en-tête `X-CSRF-Token`, une origine égale à celle du site quand l'en-tête `Origin` est présent, et refuse `Sec-Fetch-Site: cross-site`. Le type est contrôlé avant le jeton : une requête refusée pour son type ne consomme pas le jeton, que le client peut renvoyer correctement. Le corps n'est lu qu'après ces contrôles.
-- `X-Forwarded-Proto` n'est pris en compte que s'il vient d'un mandataire inverse déclaré dans `trusted_proxies` de `conf/labelstudio.conf`. Seule exception, pour le contrôle d'origine des POST : l'origine `https://<hôte de la requête>` (hôte validé) est acceptée en plus de l'origine calculée, pour qu'un mandataire qui termine le HTTPS sans être déclaré ne bloque pas l'interface ; un navigateur n'envoie cette origine que depuis le site lui-même. Le journal reçoit alors une fois `[proxy.undeclared]`.
-- Un gabarit d'affichage libre qui contient une entité HTML (`&#94;`, `&lt;`, `&amp;#94;`…) est refusé : le cœur décode le contenu d'un `<unit>` et le réévalue comme gabarit, ce qui masquerait une lecture d'une autre table à l'analyse.
-- `Status` et les données de démarrage ne donnent les versions (plugin, Providence, PHP, wkhtmltopdf), les migrations appliquées et leurs avertissements qu'au droit `can_configure_labelstudio` ; les autres comptes ne reçoivent que l'état.
-- Les messages d'erreur ne contiennent ni message SQL ni message d'exception : un message générique et un identifiant de requête (`requestId`), que l'on retrouve dans le journal (`ca_eventlog`, source `labelstudio`).
-- Le flux d'erreur de wkhtmltopdf n'est journalisé qu'en partie : lignes `LSOK`, `LSCHECK` et `LSERR` du moteur de rendu (message tronqué) et messages de wkhtmltopdf lui-même ; les messages de la console de la page, qui peuvent contenir des valeurs de fiches, sont retirés et seulement comptés.
-- Le chemin du PDF d'un travail, lu en base, est vérifié par `realpath` sous le répertoire temporaire du plugin avant toute lecture.
+- Every API POST request requires `Content-Type: application/json` (otherwise `415 UNSUPPORTED_MEDIA_TYPE`), then a CSRF token in the `X-CSRF-Token` header and an origin equal to the site's when the `Origin` header is present; `Sec-Fetch-Site: cross-site` is refused. The type is checked before the token: a request refused for its type does not consume the token, which the client can send again correctly. The body is read only after these checks.
+- `X-Forwarded-Proto` is used only when it comes from a reverse proxy declared in `trusted_proxies` in `conf/labelstudio.conf`. Single exception, for the origin check of POST requests: the origin `https://<request host>` (validated host) is accepted in addition to the computed origin, so that an undeclared proxy terminating HTTPS does not block the interface; a browser sends this origin only from the site itself. The event log then receives `[proxy.undeclared]` once.
+- A free display template containing an HTML entity (`&#94;`, `&lt;`, `&amp;#94;`…) is refused: the core decodes the content of a `<unit>` and evaluates it again as a template, which would hide a read of another table from the analysis.
+- `Status` and the start-up data give versions (plugin, Providence, PHP, wkhtmltopdf), applied migrations and their warnings only to the `can_configure_labelstudio` right; other accounts receive only the state.
+- Error messages contain neither SQL nor exception messages: a generic message and a request identifier (`requestId`), which can be found in the event log (`ca_eventlog`, source `labelstudio`).
+- The error stream of wkhtmltopdf is logged only in part: `LSOK`, `LSCHECK` and `LSERR` lines of the rendering engine (truncated message) and messages of wkhtmltopdf itself; messages of the page console, which may contain record values, are removed and only counted.
+- The path of a job's PDF, read from the database, is checked with `realpath` to be under the plugin's temporary directory before any read.
 
-## Écarts assumés
+## Accepted deviations
 
-- **`Cross-Origin-Opener-Policy` absent** sur la page de l'application ouverte dans un onglet par le lanceur. Une page qui pose cet en-tête est coupée de la page qui l'a ouverte, même de même origine : l'application ne pourrait plus se fermer et rendre la main à la page de Providence. Les autres réponses du plugin le posent.
-- **`rel="opener"` sur les liens du lanceur** (`lib/Launcher.php`). Voulu pour la même raison : la cible est une page du plugin, sur le même site, jamais une adresse extérieure ; l'application vérifie que la page qui l'a ouverte est de même origine avant de s'en servir. Le risque de « tabnabbing » inverse visé par les analyseurs suppose une cible d'un autre site.
-- **`'unsafe-inline'` et `'unsafe-eval'` sur l'écran d'installation.** Cet écran est une page de Providence (menu, en-tête) : le plugin garde la politique du cœur, qui exige ces mots-clés pour ses propres scripts, et lui ajoute `object-src 'none'`, `base-uri 'self'` et `frame-ancestors 'self'`. Le plugin n'y place lui-même aucun script ni style en ligne.
-- **Cookie de session.** Il appartient à Providence (`Secure` selon `__CA_SITE_PROTOCOL__`, durée, `SameSite`) : à régler dans la configuration de l'instance.
-- **HSTS, bannière du serveur, `X-Powered-By`, versions de TLS** : configuration du serveur web et de PHP, hors du plugin.
-- **wkhtmltopdf exécute le JavaScript** du document qu'il imprime (`--enable-javascript`) : le document est produit par le plugin, les valeurs des fiches y sont insérées comme texte, jamais comme HTML.
-- **Origin `https://<même hôte>` acceptée sans mandataire déclaré** : voir « Contrôles côté serveur ». Le jeton CSRF reste exigé, et `X-Forwarded-Proto` n'est pas utilisé pour autre chose.
-- **`Sec-Fetch-Site` absent** : la requête est acceptée (anciens navigateurs, clients en ligne de commande) ; le jeton CSRF et le contrôle d'origine s'appliquent.
+- **No `Cross-Origin-Opener-Policy`** on the application page opened in a tab by the launcher. A page that sets this header is cut off from the page that opened it, even on the same origin: the application could no longer close itself and return to the Providence page. The plugin's other responses set it.
+- **`rel="opener"` on the launcher links** (`lib/Launcher.php`). Intended, for the same reason: the target is a plugin page on the same site, never an external address; the application checks that the page that opened it has the same origin before using it. The reverse tabnabbing risk reported by scanners assumes a target on another site.
+- **`'unsafe-inline'` and `'unsafe-eval'` on the installation screen.** This screen is a Providence page (menu, header): the plugin keeps the core's policy, which needs these keywords for its own scripts, and adds `object-src 'none'`, `base-uri 'self'` and `frame-ancestors 'self'`. The plugin itself puts no inline script or style there.
+- **Session cookie.** It belongs to Providence (`Secure` according to `__CA_SITE_PROTOCOL__`, lifetime, `SameSite`): set it in the instance configuration.
+- **HSTS, server banner, `X-Powered-By`, TLS versions**: web server and PHP configuration, outside the plugin.
+- **wkhtmltopdf runs the JavaScript** of the document it prints (`--enable-javascript`): the document is produced by the plugin, and record values are inserted in it as text, never as HTML.
+- **Origin `https://<same host>` accepted without a declared proxy**: see "Server-side checks". The CSRF token is still required, and `X-Forwarded-Proto` is used for nothing else.
+- **`Sec-Fetch-Site` absent**: the request is accepted (old browsers, command-line clients); the CSRF token and the origin check apply.
 
-## Contrôles de recette
+## Hosting hardening
 
-À faire sur l'instance de recette, avec un compte par niveau de droit, avant la passe Acunetix. Remplacer `https://ca.example` par l'adresse de l'instance, et `COOKIE` par le cookie de session d'un compte connecté.
+### Direct access to files
 
-1. Accès direct aux fichiers (403 ou 404 attendu pour chaque ligne) :
+The plugin directory and `app/tmp/` must never be served directly. The `.htaccess` files provided are enough under Apache with `AllowOverride All`. The installation screen checks the result.
+
+Apache with `AllowOverride None`:
+
+```apache
+<Directory /var/www/providence/app/plugins/labelStudio>
+	Require all denied
+</Directory>
+<Directory /var/www/providence/app/tmp>
+	Require all denied
+</Directory>
+```
+
+nginx, in the `server` block, before the other `location` blocks:
+
+```nginx
+location ^~ /app/ {
+	deny all;
+}
+```
+
+If Providence is not at the site root, prefix the path (for example `/ca/app/`). If another plugin serves files from `app/`, restrict the rule to `/app/plugins/labelStudio/` and `/app/tmp/`.
+
+### Programs run by the server
+
+- wkhtmltopdf and its directory belong to root and are writable neither by the web server nor by everyone.
+- The same rule applies to `conf/` and `conf/labelstudio.conf` as soon as that file contains `wkhtmltopdf_path` or `sandbox_command`.
+- Beware of `chown -R www-data` on Providence: the engine then becomes "Misconfigured".
+
+### Reverse proxy
+
+If HTTPS ends on a proxy, declare it in `conf/labelstudio.conf`: `trusted_proxies = [127.0.0.1]`.
+
+### PDF engine sandbox
+
+`sandbox_command` puts `bwrap` or `unshare` in front of wkhtmltopdf. If the isolation fails or leaves the network open, nothing is printed.
+
+Bubblewrap, read-only files and no network:
+
+```
+sandbox_command = [/usr/bin/bwrap, --unshare-all, --die-with-parent, --new-session, --ro-bind, /, /, --dev, /dev, --proc, /proc, --tmpfs, /tmp, --bind, /var/www/providence/app/tmp/labelstudio, /var/www/providence/app/tmp/labelstudio]
+```
+
+`unshare`, no network only:
+
+```
+sandbox_command = [/usr/bin/unshare, --net, --map-root-user]
+```
+
+Both need unprivileged user namespaces, which Ubuntu 24.04 restricts through AppArmor.
+
+### Engine limits
+
+Rendering is limited in memory and processor time by `prlimit`. If a large document fails with `ENGINE_CRASHED`, raise the `jobMemoryLimit` setting or set `engine_limits = 0`.
+
+## Acceptance checks
+
+Run these on the staging instance, with one account per level of rights, before the Acunetix scan. Replace `https://ca.example` with the instance address, and `COOKIE` with the session cookie of a logged-in account.
+
+1. Direct access to files (403 or 404 expected on each line):
 
 ```sh
-for f in app/plugins/labelStudio/fonts/fonts.json app/plugins/labelStudio/LISEZMOI.md app/plugins/labelStudio/SECURITY.md app/plugins/labelStudio/conf/labelstudio.conf.exemple app/plugins/labelStudio/lib/Plugin.php app/tmp/labelstudio/index.html app/tmp/labelstudio/.htaccess; do
+for f in app/plugins/labelStudio/fonts/fonts.json app/plugins/labelStudio/README.md app/plugins/labelStudio/SECURITY.md app/plugins/labelStudio/conf/labelstudio.conf.exemple app/plugins/labelStudio/lib/Plugin.php app/tmp/labelstudio/index.html app/tmp/labelstudio/.htaccess; do
 	printf '%s %s\n' "$(curl -sk -o /dev/null -w '%{http_code}' --max-redirs 0 "https://ca.example/$f")" "$f"
 done
 ```
 
-2. En-têtes de chaque type de réponse (comparer au tableau ci-dessus ; chaque en-tête une seule fois) :
+2. Headers of each type of response (compare with the table above; each header only once):
 
 ```sh
 curl -sk -D - -o /dev/null -H "Cookie: COOKIE" https://ca.example/index.php/labelStudio/LsApi/Status
 curl -sk -D - -o /dev/null -H "Cookie: COOKIE" https://ca.example/index.php/labelStudio/LsHost/Index/route/imprimer
 curl -sk -D - -o /dev/null -H "Cookie: COOKIE" https://ca.example/index.php/labelStudio/LsAssets/Get/host/launcher.js
-curl -sk -D - -o /dev/null -H "Cookie: COOKIE" "https://ca.example/index.php/labelStudio/LsApi/JobFile?id=<travail>"
+curl -sk -D - -o /dev/null -H "Cookie: COOKIE" "https://ca.example/index.php/labelStudio/LsApi/JobFile?id=<job>"
 ```
 
-3. `Status` d'un compte sans le droit de configuration : ni `providence`, ni version du plugin, ni `applied`, ni `warnings` ; `schema` réduit à `state`.
-4. POST de l'API (prendre le jeton `csrfToken` de `Status`) :
-   - sans `Content-Type` ou en `text/plain` : `415`, puis le même jeton en `application/json` : accepté ;
-   - avec `Sec-Fetch-Site: cross-site` ou `Origin: https://autre.example` : `403 CSRF_INVALID` ;
-   - `FieldPreview` (droit de configuration) avec un gabarit `<unit relativeTo="ca_objects">&#94;ca_entities.idno</unit>` : `422` ;
-   - deux POST de suite, le second avec le jeton de la première réponse : acceptés ; le premier jeton rejoué : `403 CSRF_INVALID` (Providence récent) ;
-   - plus de 120 lectures `Records` en une minute : `429` avec `Retry-After` ;
-   - paramètre tableau (`?table[]=x`) : `400` en JSON, jamais une page d'erreur du cœur.
-5. Ressource inconnue ou fichier `.map` sous `LsAssets` : `404` avec les en-têtes du plugin.
-6. Écran d'installation (droit de configuration) : « Accès direct aux fichiers » à « Protégé », moteur « Prêt », bac à sable « réseau coupé » s'il est configuré.
-7. Journal : `SELECT message FROM ca_eventlog WHERE source = 'labelstudio' ORDER BY date_time DESC LIMIT 50` ; aucune valeur de fiche dans les entrées `print.server.error` et `engine.unavailable`.
-8. Passe Acunetix authentifiée avec un compte par niveau de droit (impression seule, édition, modèles partagés, configuration), puis examen des écarts restants au regard de la section « Écarts assumés ».
+3. `Status` of an account without the configuration right: no `providence`, plugin version, `applied` or `warnings`; `schema` reduced to `state`.
+4. API POST requests (take the `csrfToken` from `Status`):
+   - without `Content-Type` or as `text/plain`: `415`, then the same token as `application/json`: accepted;
+   - with `Sec-Fetch-Site: cross-site` or `Origin: https://other.example`: `403 CSRF_INVALID`;
+   - `FieldPreview` (configuration right) with the template `<unit relativeTo="ca_objects">&#94;ca_entities.idno</unit>`: `422`;
+   - two POST requests in a row, the second with the token of the first response: accepted; the first token replayed: `403 CSRF_INVALID` (recent Providence);
+   - more than 120 `Records` reads in one minute: `429` with `Retry-After`;
+   - array parameter (`?table[]=x`): `400` in JSON, never a core error page.
+5. Unknown resource or `.map` file under `LsAssets`: `404` with the plugin's headers.
+6. Installation screen (configuration right): "Direct access to the files" is "Protected", engine is "Running", sandbox shows the network cut off if configured.
+7. Event log: `SELECT message FROM ca_eventlog WHERE source = 'labelstudio' ORDER BY date_time DESC LIMIT 50`; no record value in `print.server.error` and `engine.unavailable` entries.
+8. Authenticated Acunetix scan with one account per level of rights (print only, editing, shared templates, configuration), then review of the remaining findings against "Accepted deviations".
