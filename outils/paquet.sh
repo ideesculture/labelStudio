@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the installation archive: outils/paquet.sh <label> [output directory]
-# Example: outils/paquet.sh v1.0 writes paquets/labelStudio-v1.0.zip, to unzip in app/plugins/ of Providence.
+# Example: outils/paquet.sh v1.1 writes paquets/labelStudio-v1.1.zip, to unzip in app/plugins/ of Providence.
 set -euo pipefail
 
 label=${1:?usage: outils/paquet.sh <label> [output directory]}

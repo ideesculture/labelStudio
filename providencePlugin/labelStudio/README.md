@@ -18,7 +18,7 @@ The `wkhtmltopdf` package of Debian and Ubuntu lacks the patched Qt and does not
 
 ## Installation
 
-1. Download `labelStudio-v1.0.zip` from the [releases](https://github.com/ideesculture/labelStudio/releases).
+1. Download `labelStudio-v1.1.zip` from the [releases](https://github.com/ideesculture/labelStudio/releases).
 2. Unzip it in `app/plugins/`. The directory must keep the name `labelStudio`.
 3. As an administrator, open **Manage > Install labelStudio** and click **Install**.
 4. Grant the rights below to your roles.

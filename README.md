@@ -29,13 +29,13 @@ The built interface is committed in this repository (`providencePlugin/labelStud
 
 ### Installation
 
-1. Download `labelStudio-v1.0.zip` from the [releases](https://github.com/ideesculture/labelStudio/releases).
+1. Download `labelStudio-v1.1.zip` from the [releases](https://github.com/ideesculture/labelStudio/releases).
 2. Unzip it in Providence's `app/plugins/` directory. The directory name must stay exactly `labelStudio`.
 3. Log in to Providence as an administrator and open **Manage > Install labelStudio**. Then click **Install** to create the tables.
 
 Until the tables are installed, and whenever the PDF engine is unusable, no print button or results block is shown to anyone. Only users who can configure labelStudio see the **Install labelStudio** entry. See also the [plugin README](providencePlugin/labelStudio/README.md).
 
-You can also copy `providencePlugin/labelStudio` from a clone of this repository. `outils/paquet.sh v1.0` builds the archive in `paquets/`, from the last commit; it needs Node.js.
+You can also copy `providencePlugin/labelStudio` from a clone of this repository. `outils/paquet.sh v1.1` builds the archive in `paquets/`, from the last commit; it needs Node.js.
 
 To remove the plugin, delete `app/plugins/labelStudio`. Providence keeps working, and the `labelstudio_` tables stay in place, so a reinstall finds the templates again.
 
@@ -99,13 +99,13 @@ L'interface compilée est versionnée dans ce dépôt (`providencePlugin/labelSt
 
 ### Installation
 
-1. Télécharger `labelStudio-v1.0.zip` depuis les [releases](https://github.com/ideesculture/labelStudio/releases).
+1. Télécharger `labelStudio-v1.1.zip` depuis les [releases](https://github.com/ideesculture/labelStudio/releases).
 2. Le décompresser dans `app/plugins/` de Providence. Le répertoire doit garder exactement le nom `labelStudio`.
 3. Se connecter à Providence en administrateur, puis ouvrir **Gérer > Installer labelStudio**. Ensuite, cliquer sur **Installer** pour créer les tables.
 
 Tant que les tables ne sont pas installées, et tant que le moteur PDF n'est pas utilisable, aucun bouton d'impression ni bloc de résultats n'apparaît, pour personne. Seuls les utilisateurs qui peuvent configurer labelStudio voient l'entrée **Installer labelStudio**. Voir aussi le [LISEZMOI du plugin](providencePlugin/labelStudio/LISEZMOI.md).
 
-On peut aussi copier `providencePlugin/labelStudio` depuis un clone de ce dépôt. `outils/paquet.sh v1.0` construit l'archive dans `paquets/`, à partir du dernier commit ; il demande Node.js.
+On peut aussi copier `providencePlugin/labelStudio` depuis un clone de ce dépôt. `outils/paquet.sh v1.1` construit l'archive dans `paquets/`, à partir du dernier commit ; il demande Node.js.
 
 Pour retirer le plugin, supprimer `app/plugins/labelStudio`. Providence continue de fonctionner. Les tables `labelstudio_` sont conservées : une réinstallation retrouve les modèles.
 
