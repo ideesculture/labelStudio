@@ -25,7 +25,7 @@ enabled = 1
 # wkhtmltopdf_path = /usr/local/bin/wkhtmltopdf
 # chromium_path = /usr/bin/chromium
 #
-#    Chromium keeps its own sandbox. 0 turns it off, for a container that forbids user namespaces:
+#    Chromium keeps its own sandbox. 0 turns it off, where namespaces cannot be allowed (see README.md):
 # chromium_sandbox = 0
 
 # 4. Sandbox of the rendering process (off by default): bwrap or unshare, then its arguments.

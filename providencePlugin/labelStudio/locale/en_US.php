@@ -270,6 +270,7 @@ return [
 	'print.error.render' => "Rendering engine error: {code}",
 	'print.error.resource_blocked' => "The document requests a forbidden resource (network or file).",
 	'print.error.engine_failed' => "The PDF engine failed (exit code {code}).",
+	'print.error.sandbox' => "The Chromium sandbox is unavailable on this server. Tell the administrator: the solution is in README.md, under Troubleshooting.",
 	'print.error.crashed' => "The PDF engine stopped abruptly ({signal}).",
 	'print.error.crashed_resources' => "The PDF engine stopped abruptly ({signal}), probably for lack of server resources (open files limit or memory). Try again with fewer labels; if the error persists, tell the administrator.",
 	'print.error.no_confirmation' => "The rendering engine did not confirm the rendering (LSOK missing).",

@@ -54,13 +54,13 @@ Les deux moteurs peuvent placer le texte un peu différemment. Imprimer une plan
 
 - **Moteur PDF « Mal configuré »** : l'écran d'installation donne la raison. Le programme doit appartenir à root.
 - **Raison « writable by the web server user »** : `chown root:root conf conf/labelstudio.conf`, puis **Vérifier de nouveau**.
-- **« Le moteur PDF a échoué (code 1) », avec « No usable sandbox! » dans le journal** : voir ci-dessous.
+- **« Le bac à sable de Chromium est indisponible » (`ENGINE_SANDBOX`)** : voir ci-dessous.
 - **Journal** : `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`.
 - **PDF bloqués en file** : lancer `bin/process-jobs.php` sous l'utilisateur du serveur web, par cron au besoin.
 
-### Chromium : « No usable sandbox! »
+### Bac à sable de Chromium indisponible
 
-Le bac à sable de Chromium a besoin d'espaces de noms, que le serveur interdit. Causes connues : `RestrictNamespaces=true` dans le service php-fpm du dépôt Sury (packages.sury.org), un conteneur, ou AppArmor sous Ubuntu 24.04.
+Le journal contient « No usable sandbox! » ou « Zygote process exited prematurely ». Le bac à sable de Chromium a besoin d'espaces de noms, que le serveur interdit. Causes connues : `RestrictNamespaces=true` dans le service php-fpm du dépôt Sury (packages.sury.org), un conteneur, ou AppArmor sous Ubuntu 24.04.
 
 Pour php-fpm, créer `/etc/systemd/system/php8.2-fpm.service.d/chromium-labelstudio.conf`, en adaptant la version de PHP :
 

@@ -664,6 +664,23 @@ SH);
 		Engine::reset();
 	}
 
+	// sandbox refused by the server, without then with the chromium-sandbox helper
+	if ($asRoot) {
+		$fake = $sys . '/chromium';
+		Plugin::$confOverride = ['pdf_engine' => 'chromium'];
+		foreach (['No usable sandbox!' => 'exit 1', 'Failed to move to new namespace: Operation not permitted' => 'kill -ABRT $$'] as $line => $end) {
+			file_put_contents($fake, "#!/bin/sh\n[ \"\$1\" = --version ] && echo 'Chromium 150.0.1.1' && exit 0\necho '$line' >&2\n$end\n");
+			chmod($fake, 0755);
+			Engine::reset();
+			$state = Engine::check();
+			check('engine check: "' . $line . '" -> failing, ENGINE_SANDBOX', $state['state'] === 'failing' && str_contains((string)$state['reason'], 'ENGINE_SANDBOX'), json_encode($state));
+		}
+		unlink($fake);
+		Plugin::$confOverride = [];
+		Engine::reset();
+	}
+	check('engine check: result cached per SAPI', (new ReflectionClassConstant(Engine::class, 'CACHE_KEY'))->getValue() === 'engine_cli');
+
 	// temporary directory: .htaccess and empty index.html
 	Plugin::$tempOverride = $scratch . '/app/tmp/labelstudio';
 	$tmp = Plugin::tempDir();

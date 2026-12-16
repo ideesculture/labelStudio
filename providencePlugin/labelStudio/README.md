@@ -54,13 +54,13 @@ The two engines may lay text out slightly differently. Print a test sheet after 
 
 - **PDF engine "Misconfigured"**: the installation screen gives the reason. The program must belong to root.
 - **Reason "writable by the web server user"**: `chown root:root conf conf/labelstudio.conf`, then **Check again**.
-- **"The PDF engine failed (exit code 1)", with "No usable sandbox!" in the event log**: see below.
+- **"The Chromium sandbox is unavailable" (`ENGINE_SANDBOX`)**: see below.
 - **Event log**: `SELECT * FROM ca_eventlog WHERE source = 'labelstudio'`.
 - **PDFs stuck in the queue**: run `bin/process-jobs.php` as the web server user, by cron if needed.
 
-### Chromium: "No usable sandbox!"
+### Chromium sandbox unavailable
 
-The Chromium sandbox needs namespaces, which the server forbids. Known causes: `RestrictNamespaces=true` in the php-fpm service of the Sury repository (packages.sury.org), a container, or AppArmor on Ubuntu 24.04.
+The event log holds "No usable sandbox!" or "Zygote process exited prematurely". The Chromium sandbox needs namespaces, which the server forbids. Known causes: `RestrictNamespaces=true` in the php-fpm service of the Sury repository (packages.sury.org), a container, or AppArmor on Ubuntu 24.04.
 
 For php-fpm, create `/etc/systemd/system/php8.2-fpm.service.d/chromium-labelstudio.conf`, with your PHP version:
 

@@ -245,6 +245,12 @@ final class Renderer
 			$out['message'] = I18n::t('print.error.timeout', ['seconds' => $timeoutSeconds]);
 			return $out;
 		}
+		// without and with the chromium-sandbox helper
+		if (Engine::isChromium() && preg_match('/No usable sandbox|Failed to move to new namespace/', $stderr)) {
+			$out['errorCode'] = 'ENGINE_SANDBOX';
+			$out['message'] = I18n::t('print.error.sandbox');
+			return $out;
+		}
 		// exit codes 128 + N: signal reported by a wrapper such as the sandbox
 		$signal = $r['signal'];
 		if ($signal === 0 && in_array($r['exitCode'], [132, 133, 134, 135, 136, 139, 152], true)) {

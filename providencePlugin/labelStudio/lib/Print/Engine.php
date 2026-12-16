@@ -19,7 +19,8 @@ final class Engine
 {
 	public const CHECK_TTL = 86400;
 	public const SELFTEST_TIMEOUT = 20;
-	private const CACHE_KEY = 'engine';
+	/** Per SAPI: php-fpm may forbid what the command line allows. */
+	private const CACHE_KEY = 'engine_' . PHP_SAPI;
 	private const CACHE_NS = 'labelstudio';
 
 	/** @var array<string, mixed>|null */
