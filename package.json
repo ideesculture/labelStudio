@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "test": "vitest run",
-    "typecheck": "tsc -p jsconfig.json --noEmit",
+    "typecheck": "tsc -p jsconfig.json",
     "check": "npm run lint && npm run typecheck && npm run test",
     "format": "prettier --write ."
   },

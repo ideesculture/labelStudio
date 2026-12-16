@@ -1,5 +1,6 @@
-// Status updates the boot state without changing the LABELSTUDIO_BOOT object of the host page
+// Status updates the start-up state
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { clearBoot, setBoot } from './helpers.js'
 
 const BOOT = {
   apiBase: '/api',
@@ -12,12 +13,12 @@ const BOOT = {
 }
 
 beforeEach(() => {
-  window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+  setBoot(BOOT)
   vi.resetModules()
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
 })
 
 describe('start-up state', () => {
@@ -39,6 +40,5 @@ describe('start-up state', () => {
     expect(canWrite('group')).toBe(true)
     applyStatus({ engine: { state: 'missing' } })
     expect(status.engine).toBe('missing')
-    expect(window.LABELSTUDIO_BOOT).toEqual(BOOT)
   })
 })

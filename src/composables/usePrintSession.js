@@ -10,6 +10,9 @@ import { toast } from '../toast'
 import { reportError } from '../errors'
 import { t, tn } from '../lib/i18n'
 
+/** Storage key: id of the last template used for printing. */
+export const LS_LAST = 'labelstudio.print.last'
+
 /**
  * o.template, o.entry: computed template and library entry, null before the choice or (entry) for a file
  * o.fromFile: computed; o.device: 'desktop' or 'tablet'; o.resetCopies: back to 1 when the template changes
@@ -32,12 +35,12 @@ export function usePrintSession(o) {
   const shownCount = computed(() => (apiMode && !tpl.value ? selection.count : recs.value.length))
 
   // Deleted or not readable records. The two counts never overlap: the second reading only covers the readable ones
-  const unavailable = computed(() => (apiMode ? (selection.denied || 0) + (selection.missing || 0) : 0))
+  const unavailable = computed(() => (apiMode ? selection.denied + selection.missing : 0))
   // Not readable by the user: printed empty
   const unreadableFields = computed(() => {
     if (!apiMode || !tpl.value) return []
-    const defs = tpl.value.fields || {}
-    return Object.keys(selection.fieldErrors || {}).map((key) => defs[key]?.label || key)
+    const defs = tpl.value.fields
+    return Object.keys(selection.fieldErrors).map((key) => defs[key]?.label || key)
   })
 
   const copies = ref(1)

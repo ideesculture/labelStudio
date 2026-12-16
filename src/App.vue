@@ -36,9 +36,7 @@ async function start() {
     await initLibrary(apiMode ? selection.table : null)
   } catch (e) {
     console.error(e)
-    // a rejection without a value still shows the error state
-    const message = e instanceof Error ? e.message : e ? String(e) : ''
-    libraryError.value = { message: message || t('unknown error') }
+    libraryError.value = e
   }
 }
 
@@ -75,7 +73,7 @@ watch(usable, (now, before) => { if (apiMode && now && !before && !started.value
 const LIVE = ['polite', 'assertive']
 const liveOf = (toast) => (toast.kind === 'error' ? 'assertive' : 'polite')
 const TITLES = { print: t('Print labels'), editor: t('Label editor'), config: t('labelStudio configuration'), install: t('labelStudio installation') }
-watch(() => route.name, (n) => { document.title = TITLES[n] || t('Labels'); postToParent('title', { title: document.title }) }, { immediate: true })
+watch(() => route.name, (n) => { document.title = TITLES[n]; postToParent('title', { title: document.title }) }, { immediate: true })
 </script>
 
 <template>

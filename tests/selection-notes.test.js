@@ -1,12 +1,9 @@
 // Records left out (denied, missing) and fields printed empty (fieldErrors), shown on both print screens
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
+import { actionOf, clearBoot, json, loadPrintEngine, setBoot } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 5))
 
 let vue
@@ -15,14 +12,14 @@ let selection
 let session
 beforeEach(async () => {
   localStorage.clear()
-  window.LABELSTUDIO_BOOT = {
+  setBoot({
     apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] }, locale: 'en_GB',
     rights: { print: true, editTemplates: true, manageShared: true, configure: true },
     schema: { state: 'ok', version: 1, latest: 1 }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
-  }
+  })
   vi.resetModules()
   vi.stubGlobal('fetch', vi.fn(async (url) => {
-    const action = new URL(String(url), 'http://localhost').pathname.split('/').pop()
+    const action = actionOf(url)
     if (action === 'Records') {
       return json({ ok: true, data: {
         table: 'ca_objects', records: [{ id: 1, type: 'art', title: 'One', values: { 'ca_objects.secret': '' } }],
@@ -39,7 +36,7 @@ afterEach(() => {
   app?.unmount()
   app = null
   vi.unstubAllGlobals()
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
 })
 
 async function withSession() {

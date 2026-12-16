@@ -73,7 +73,6 @@ class LsHostController extends ActionController
 		$boot = LsApiController::statusData($this->request, $user);
 		$boot += [
 			'apiBase' => Plugin::apiBase(),
-			'assetsBase' => Plugin::assetsBase('assets'),
 			'printBase' => Plugin::assetsBase('print'),
 			'fontsBase' => Plugin::assetsBase('fonts'),
 			'caUrlRoot' => Plugin::urlRoot(),

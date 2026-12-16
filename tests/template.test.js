@@ -5,14 +5,12 @@ import {
   createDefaultTemplate,
   isFieldKey,
   apiScope,
-  readScope,
   DEFAULT_LABEL,
 } from '../src/lib/template.js'
 
-const v1 = () => ({
-  version: 1,
+const stored = () => ({
   id: 'm1',
-  scope: 'national',
+  scope: 'global',
   name: 'Container',
   label: { width: 50, height: 30 },
   elements: [
@@ -29,11 +27,10 @@ describe('lib/template normalizeTemplate', () => {
     expect(() => normalizeTemplate({ elements: [] })).toThrow()
   })
 
-  it('fills the missing properties of a version 1 template', () => {
-    const tpl = normalizeTemplate(v1())
+  it('fills the missing properties', () => {
+    const tpl = normalizeTemplate(stored())
     expect(tpl.schemaVersion).toBe(2)
     expect(tpl.id).toBe('m1')
-    // old scope names of version 1 files
     expect(tpl.scope).toBe('global')
     expect(tpl.label).toEqual({ ...DEFAULT_LABEL, width: 50, height: 30 })
     expect(tpl.sheet.margins).toEqual({ top: 3, right: 0, bottom: 0.5, left: 0 })
@@ -45,17 +42,18 @@ describe('lib/template normalizeTemplate', () => {
   })
 
   it('only keeps right-angle rotations', () => {
-    const raw = v1()
+    const raw = stored()
     raw.elements[1].rotation = 90
     const tpl = normalizeTemplate(raw)
     expect(tpl.elements[0].rotation).toBe(0)
     expect(tpl.elements[1].rotation).toBe(90)
   })
 
-  it('reads the API scope of a version 2 file, without library id', () => {
+  it('reads the scope of a file, without library id', () => {
     const tpl = normalizeTemplate({ schemaVersion: 2, scope: 'group', label: { width: 10, height: 10 }, elements: [] })
     expect(tpl.id).toBeNull()
     expect(tpl.scope).toBe('group')
+    expect(normalizeTemplate({ scope: 'other', label: {}, elements: [] }).scope).toBe('user')
   })
 
   it('keeps the library id and tab of a template of the interface (opened in the editor, reloaded)', () => {
@@ -74,7 +72,7 @@ describe('lib/template normalizeTemplate', () => {
 
 describe('lib/template toSchemaV2', () => {
   it('writes the API scope and resets the print settings of the session', () => {
-    const out = toSchemaV2(normalizeTemplate(v1()))
+    const out = toSchemaV2(normalizeTemplate(stored()))
     expect(out.schemaVersion).toBe(2)
     expect(out.scope).toBe('global')
     expect(out.sheet.records).toBeNull()
@@ -83,7 +81,7 @@ describe('lib/template toSchemaV2', () => {
   })
 
   it('turns demo keys into t_ fields marked demo, and drops unknown element properties', () => {
-    const out = toSchemaV2(normalizeTemplate(v1()))
+    const out = toSchemaV2(normalizeTemplate(stored()))
     const [text, qr, line] = out.elements
     expect(text.source).toBe('t_op_nom')
     expect(qr.source).toBe('t_ct_id')
@@ -106,8 +104,8 @@ describe('lib/template toSchemaV2', () => {
     expect(out.fields).toEqual({ 'ca_objects.idno': def })
   })
 
-  it('goes back to the same template through normalizeTemplate (round trip v1 -> v2 -> interface)', () => {
-    const tpl = normalizeTemplate(v1())
+  it('goes back to the same template through normalizeTemplate (export, then import)', () => {
+    const tpl = normalizeTemplate(stored())
     const back = normalizeTemplate(toSchemaV2(tpl))
     expect(back.elements.map((e) => e.source)).toEqual(['op_nom', 'ct_id', null])
     expect(back.fields).toEqual({})
@@ -128,11 +126,9 @@ describe('lib/template helpers', () => {
   })
 
   it('uses the scopes of the API, file and unknown scopes sent as user', () => {
-    for (const s of ['global', 'group', 'user']) expect(readScope(apiScope(s))).toBe(s)
+    for (const s of ['global', 'group', 'user']) expect(apiScope(s)).toBe(s)
     expect(apiScope('file')).toBe('user')
     expect(apiScope('unknown')).toBe('user')
-    expect(readScope('file')).toBe('file')
-    expect(readScope('unknown')).toBeNull()
   })
 
   it('creates a default template without the parts whose key is missing', () => {
@@ -181,7 +177,7 @@ describe('lib/template normalizeTemplate numbers', () => {
   })
 
   it('keeps valid numbers as they are', () => {
-    const tpl = normalizeTemplate(v1())
+    const tpl = normalizeTemplate(stored())
     expect(tpl.label).toMatchObject({ width: 50, height: 30 })
     expect(tpl.elements[0]).toMatchObject({ x: 1, y: 2, w: 20, h: 5 })
     expect(tpl.elements[0].style.size).toBe(9)
@@ -229,7 +225,7 @@ describe('lib/template normalizeTemplate against the server schema', () => {
   })
 
   it('leaves a valid template unchanged', () => {
-    const valid = toSchemaV2(normalizeTemplate(v1()))
+    const valid = toSchemaV2(normalizeTemplate(stored()))
     valid.images = [{ id: 'img1', name: 'logo.jpg', src: 'data:image/jpeg;base64,AAAA', width: 40, height: 20 }]
     valid.elements[2] = { ...valid.elements[2], x: -1, y: 0, shape: { ...valid.elements[2].shape, strokeWidth: 0 } }
     const again = toSchemaV2(normalizeTemplate(JSON.parse(JSON.stringify(valid))))

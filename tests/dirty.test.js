@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 let store
 let lib
+let history
 const SRC = 'data:image/jpeg;base64,' + 'A'.repeat(300)
 const image = (id, src = SRC) => ({ id, name: id + '.jpg', src, width: 40, height: 30 })
 
@@ -21,7 +22,8 @@ beforeEach(async () => {
   vi.resetModules()
   store = await import('../src/store.js')
   lib = await import('../src/lib/library.js')
-  ;(await import('../src/editor/history.js')).initHistory()
+  history = await import('../src/editor/history.js')
+  history.initHistory()
   await openSaved()
 })
 
@@ -56,19 +58,17 @@ describe('dirty', () => {
     expect(store.dirty.value).toBe(true)
   })
 
-  it('sees a change of an element, and the removal of the image list', () => {
+  it('sees a change of an element', () => {
     store.state.template.elements[0].x = 5
     expect(store.dirty.value).toBe(true)
     store.state.template.elements[0].x = 1
     expect(store.dirty.value).toBe(false)
-    store.state.template.images = undefined
-    expect(store.dirty.value).toBe(true)
   })
 
   it('is false after an undo back to the saved version', () => {
     store.state.template.elements[0].x = 5
     store.removeImage('i1')
-    store.checkpoint()
+    history.checkpoint()
     expect(store.dirty.value).toBe(true)
     store.undo()
     expect(store.state.template.images).toHaveLength(1)

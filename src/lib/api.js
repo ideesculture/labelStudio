@@ -19,7 +19,7 @@ export const apiMode = !!(boot && boot.apiBase)
 
 function withoutToken(data) {
   const { csrfToken, ...rest } = data
-  if (typeof csrfToken === 'string') takeToken(csrfToken)
+  takeToken(csrfToken)
   return rest
 }
 
@@ -37,7 +37,7 @@ export class ApiError extends Error {
   }
 }
 
-/** In ms; then ApiError NETWORK with details.timeout. A call may give its own (options.timeoutMs). */
+/** In ms; then ApiError NETWORK with details.timeout. */
 export const TIMEOUTS = {
   default: 60 * 1000,
   Records: 3 * 60 * 1000,
@@ -52,15 +52,14 @@ export const TIMEOUTS = {
 }
 
 // Nothing changes on the server: no doubt about what was done after a timeout
-const READ_ONLY_POSTS = new Set(['Records', 'FieldPreview', 'Log'])
+const READ_ONLY_POSTS = new Set(['Records', 'Log'])
 /** Longest rendering of the server (pdfTimeoutSeconds), plus 60 s to read the records and 60 s of margin. */
 export function jobTimeout() {
   const seconds = Number(boot?.settings?.pdfTimeoutSeconds)
   if (!Number.isInteger(seconds) || seconds <= 0) return TIMEOUTS.Jobs
   return Math.max(TIMEOUTS.default, (seconds + 120) * 1000)
 }
-const timeoutFor = (action, given) =>
-  given > 0 ? given : action === 'Jobs' || action === 'Job' ? jobTimeout() : TIMEOUTS[action] || TIMEOUTS.default
+const timeoutFor = (action) => (action === 'Jobs' || action === 'Job' ? jobTimeout() : TIMEOUTS[action] || TIMEOUTS.default)
 
 let sessionExpired = false
 function expired() {
@@ -72,7 +71,7 @@ function expired() {
 }
 
 const isRedirect = (res) => res.type === 'opaqueredirect' || !!res.redirected
-const contentType = (res) => (res.headers && typeof res.headers.get === 'function' && res.headers.get('Content-Type')) || ''
+const contentType = (res) => res.headers.get('Content-Type') || ''
 const deniedWithoutJson = (res) => (res.status === 401 || res.status === 403) && !contentType(res).includes('application/json')
 
 /**
@@ -80,7 +79,7 @@ const deniedWithoutJson = (res) => (res.status === 401 || res.status === 403) &&
  * the message is then that of the interface.
  */
 function rateLimited(res, details, serverMessage) {
-  const header = res.headers && typeof res.headers.get === 'function' ? res.headers.get('Retry-After') : null
+  const header = res.headers.get('Retry-After')
   const given = Number.isInteger(details?.retryAfter) ? details.retryAfter : /^\d{1,5}$/.test(String(header || '').trim()) ? Number(header) : null
   const seconds = given !== null && given > 0 ? given : null
   const message = serverMessage
@@ -126,19 +125,16 @@ async function notJson(res, signal) {
 }
 
 function takeToken(token) {
-  if (typeof token !== 'string' || !token) return false
-  if (token !== csrf.token) Object.assign(csrf, { token, uses: 0 })
-  return true
+  if (typeof token === 'string' && token && token !== csrf.token) Object.assign(csrf, { token, uses: 0 })
 }
 
 // null if none
 function tokenOf(res, json, action) {
-  const header = res.headers && typeof res.headers.get === 'function' ? res.headers.get('X-CSRF-Token') : null
-  return header || json?.meta?.csrfToken || (action === 'Status' ? json?.data?.csrfToken : null) || null
+  return res.headers.get('X-CSRF-Token') || json?.meta?.csrfToken || (action === 'Status' ? json?.data?.csrfToken : null) || null
 }
 
-async function renewToken(signal) {
-  const answer = await exchange('GET', 'Status', url('Status'), null, signal, timeoutFor('Status'))
+async function renewToken() {
+  const answer = await exchange('GET', 'Status', url('Status'))
   if (answer.json?.ok !== true || !tokenOf(answer.res, answer.json, 'Status')) {
     throw new ApiError('CSRF_INVALID', t('The security token could not be renewed: reload the page.'), answer.res.status || 0)
   }
@@ -147,24 +143,14 @@ async function renewToken(signal) {
 // POST requests leave one at a time, since a token must never be sent by two at once. Waiting ones leave by priority,
 // then in order of arrival. background: readings and logs nobody waits for
 const PRIORITIES = { cancel: 0, user: 1, background: 2 }
-const waiting = [] // { rank, order, start, signal, onAbort }
+const waiting = [] // { rank, order, start }
 let postRunning = false
 let arrivals = 0
-
-function abortedError() {
-  return new ApiError('ABORTED', t('Request cancelled.'), 0)
-}
 
 // The next request starts whatever happens to this one: the queue can never stay blocked
 function runPost(task) {
   postRunning = true
-  let run
-  try {
-    run = Promise.resolve(task())
-  } catch (e) {
-    // thrown at once: never into the queue
-    run = Promise.reject(e)
-  }
+  const run = task()
   run.then(nextPost, nextPost)
   return run
 }
@@ -173,44 +159,32 @@ function nextPost() {
   postRunning = false
   if (!waiting.length) return
   waiting.sort((x, y) => x.rank - y.rank || x.order - y.order)
-  const item = waiting.shift()
-  if (item.signal) item.signal.removeEventListener('abort', item.onAbort)
-  item.start()
+  waiting.shift().start()
 }
 
-function inPostQueue(signal, priority, task) {
-  if (signal && signal.aborted) return Promise.reject(abortedError())
+/** task: async function. */
+function inPostQueue(priority, task) {
   if (!postRunning) return runPost(task)
   return new Promise((resolve, reject) => {
-    const item = { rank: PRIORITIES[priority] ?? PRIORITIES.user, order: arrivals++, signal, onAbort: null,
-      start: () => runPost(task).then(resolve, reject) }
-    if (signal) {
-      item.onAbort = () => {
-        const i = waiting.indexOf(item)
-        if (i >= 0) waiting.splice(i, 1)
-        reject(abortedError())
-      }
-      signal.addEventListener('abort', item.onAbort, { once: true })
-    }
-    waiting.push(item)
+    waiting.push({ rank: PRIORITIES[priority], order: arrivals++, start: () => runPost(task).then(resolve, reject) })
   })
 }
 
-async function sendPost(action, body, signal, timeoutMs) {
-  if (csrf.singleUse && csrf.uses > 0) await renewToken(signal)
+async function sendPost(action, body) {
+  if (csrf.singleUse && csrf.uses > 0) await renewToken()
   // reused: already sent by an earlier POST that got no new token
   const reused = csrf.uses > 0
   csrf.uses++
-  const answer = await exchange('POST', action, url(action), body, signal, timeoutMs, csrf.token)
+  const answer = await exchange('POST', action, url(action), { body, token: csrf.token })
   return { ...answer, reused }
 }
 
-async function post(action, body, signal, timeoutMs) {
-  let answer = await sendPost(action, body, signal, timeoutMs)
+async function post(action, body) {
+  let answer = await sendPost(action, body)
   if (answer.json?.error?.code === 'CSRF_INVALID') {
     if (answer.reused) csrf.singleUse = true
-    await renewToken(signal)
-    answer = await sendPost(action, body, signal, timeoutMs)
+    await renewToken()
+    answer = await sendPost(action, body)
   }
   return answer
 }
@@ -230,26 +204,26 @@ function url(action, query = null) {
  * One request, never retried. Takes the new CSRF token before the next POST leaves. Returns { res, json }, or throws
  * an ApiError (NETWORK, ABORTED, SESSION_EXPIRED, BAD_RESPONSE).
  */
-async function exchange(method, action, target, body, signal, timeoutMs, token = null) {
-  if (signal && signal.aborted) throw abortedError()
+async function exchange(method, action, target, { body = undefined, token = '', signal = null } = {}) {
+  if (signal && signal.aborted) throw failure(false, signal)
   const ctrl = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {
     timedOut = true
     ctrl.abort()
-  }, timeoutMs)
+  }, timeoutFor(action))
   const onAbort = () => ctrl.abort()
   if (signal) signal.addEventListener('abort', onAbort, { once: true })
   const headers = { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' }
   if (method === 'POST') {
     headers['Content-Type'] = 'application/json'
-    headers['X-CSRF-Token'] = token || ''
+    headers['X-CSRF-Token'] = token
   }
   try {
     let res
     try {
       // redirections: see notJson
-      res = await fetch(target, { method, headers, credentials: 'same-origin', redirect: 'manual', body: body === null ? undefined : body, signal: ctrl.signal })
+      res = await fetch(target, { method, headers, credentials: 'same-origin', redirect: 'manual', body, signal: ctrl.signal })
     } catch {
       throw failure(timedOut, signal)
     }
@@ -271,7 +245,7 @@ async function exchange(method, action, target, body, signal, timeoutMs, token =
 
 function failure(timedOut, signal) {
   if (timedOut) return new ApiError('NETWORK', t('The server did not answer in time.'), 0, { timeout: true })
-  if (signal && signal.aborted) return abortedError()
+  if (signal && signal.aborted) return new ApiError('ABORTED', t('Request cancelled.'), 0)
   return new ApiError('NETWORK', t('The server is not responding.'), 0)
 }
 
@@ -282,9 +256,8 @@ function maybeDone(err, action) {
     { timeout: true, maybeDone: true })
 }
 
-async function call(method, action, { query = null, body = null, signal = null, timeoutMs = 0, priority = 'user' } = {}) {
+async function call(method, action, { query = null, body = null, signal = null, priority = 'user' }) {
   if (!apiMode) throw new ApiError('NOT_AVAILABLE', t('Plugin API unavailable (demo).'))
-  const limit = timeoutFor(action, timeoutMs)
   let answer
   if (method === 'POST') {
     // before the queue: a body that cannot be serialized holds no other request
@@ -295,12 +268,12 @@ async function call(method, action, { query = null, body = null, signal = null, 
       throw new ApiError('BAD_REQUEST', t('The data to send could not be prepared.'), 0)
     }
     try {
-      answer = await inPostQueue(signal, priority, () => post(action, text, signal, limit))
+      answer = await inPostQueue(priority, () => post(action, text))
     } catch (e) {
       throw maybeDone(e, action)
     }
   } else {
-    answer = await exchange('GET', action, url(action, query), null, signal, limit)
+    answer = await exchange('GET', action, url(action, query), { signal })
   }
   const { res, json } = answer
   if (!json || json.ok !== true) {
@@ -314,7 +287,7 @@ async function call(method, action, { query = null, body = null, signal = null, 
   return { data: json.data, meta: json.meta || null }
 }
 
-/** options: signal (AbortSignal), timeoutMs (see TIMEOUTS), priority of a POST (see PRIORITIES) */
+/** options: signal of a GET (AbortSignal), priority of a POST (see PRIORITIES) */
 export const api = {
   get: (action, query = null, options = {}) => call('GET', action, { ...options, query }),
   post: (action, body = null, options = {}) => call('POST', action, { ...options, body: body || {} }),

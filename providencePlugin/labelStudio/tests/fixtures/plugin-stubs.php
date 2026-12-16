@@ -18,7 +18,7 @@ namespace LabelStudio {
 	final class Schema
 	{
 		/** @var array<string, mixed> */
-		public static array $state = ['state' => 'ok', 'version' => 1, 'latest' => 1, 'pending' => [], 'missingTables' => [], 'applied' => [], 'warnings' => []];
+		public static array $state = ['state' => 'ok', 'version' => 1, 'latest' => 1, 'pending' => [], 'missingTables' => []];
 
 		/** @return array<string, mixed> */
 		public static function state(): array
@@ -45,13 +45,11 @@ namespace LabelStudio {
 		/** Message thrown by migrate(), or null. */
 		public static ?string $migrateError = null;
 
-		/** @return array<string, mixed> */
-		public static function migrate(int $target, ?int $userId): array
+		public static function migrate(int $target, ?int $userId): void
 		{
 			if (self::$migrateError !== null) {
 				throw new MigrationException(self::$migrateError);
 			}
-			return ['applied' => [], 'schema' => self::$state];
 		}
 
 		public static function db(): object
@@ -79,7 +77,7 @@ namespace LabelStudio {
 		/** Active jobs of the user. */
 		public static int $active = 0;
 
-		/** @var list<string> create, runOwn:<key>, runQueue */
+		/** @var list<string> create, runOwn:<key>, continueAfterResponse */
 		public static array $calls = [];
 
 		/** @return array<string, mixed>|null */
@@ -98,12 +96,12 @@ namespace LabelStudio {
 		}
 
 		/** @param array<string, mixed> $request */
-		public static function create(array $request, int $userId, ?int $templateId, string $templateName, int $tableNum, ?string $selKey, string $purpose): string
+		public static function create(array $request, int $userId, ?int $templateId, string $templateName, int $tableNum, ?string $selKey): string
 		{
 			static $n = 0;
 			$key = sprintf('%032x', 0xa000 + $n++);
 			self::$calls[] = 'create';
-			self::$rows[$key] = ['job_key' => $key, 'status' => 'queued', 'user_id' => $userId, 'purpose' => $purpose];
+			self::$rows[$key] = ['job_key' => $key, 'status' => 'queued', 'user_id' => $userId];
 			return $key;
 		}
 
@@ -140,17 +138,6 @@ namespace LabelStudio {
 			return true;
 		}
 
-		public static function runQueue(int $max = 50): int
-		{
-			self::$calls[] = 'runQueue';
-			return 0;
-		}
-
-		public static function continueInBackground(): void
-		{
-			self::$calls[] = 'continueInBackground';
-		}
-
 		/** @param array<string, mixed> $row @return array<string, mixed> */
 		public static function toApi(array $row): array
 		{
@@ -184,20 +171,20 @@ namespace LabelStudio\Print {
 
 	final class Engine
 	{
-		/** Makes checkOnDemand() fail unexpectedly. */
+		/** Makes check() fail unexpectedly. */
 		public static bool $fail = false;
 
 		/** @return array<string, mixed> */
-		public static function checkOnDemand(): array
+		public static function check(bool $logOk = false): array
 		{
 			if (self::$fail) {
 				throw new \RuntimeException('unexpected failure');
 			}
-			return ['state' => 'ok', 'version' => 'stub'];
+			return ['state' => 'ok'];
 		}
 
 		/** @return array<string, mixed> */
-		public static function state(bool $allowCheck = true): array
+		public static function state(): array
 		{
 			return ['state' => 'ok'];
 		}
@@ -223,7 +210,7 @@ namespace LabelStudio\Print {
 		/** @return array<string, mixed> */
 		public static function publicView(array $state, bool $configure): array
 		{
-			return ['state' => (string)($state['state'] ?? '')];
+			return $state;
 		}
 	}
 }

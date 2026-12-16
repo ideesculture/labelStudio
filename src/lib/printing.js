@@ -6,12 +6,13 @@ import { t, lang } from './i18n'
 import { todayText } from './fields'
 import { PRINT_SOURCES } from '../data/printSources.js'
 
-/**
- * maxRunMs: above the server limit (pdfTimeoutSeconds, 1800 s at most), restarted if the job is queued again;
- * past it, the job is cancelled. Past maxQueuedMs, it is only no longer followed and keeps its place.
- * maxNetworkErrors: in a row. now: replaced by the tests.
- */
-const JOB_POLLING = { intervalMs: 1000, maxRunMs: 40 * 60 * 1000, maxQueuedMs: 4 * 60 * 60 * 1000, maxNetworkErrors: 5, now: () => Date.now() }
+const JOB_POLL_MS = 1000
+// Above the server limit (pdfTimeoutSeconds, 1800 s at most), from zero again if the job is queued again; then cancelled
+const MAX_RUN_MS = 40 * 60 * 1000
+// Then only no longer followed: the job keeps its place
+const MAX_QUEUED_MS = 4 * 60 * 60 * 1000
+// In a row
+const MAX_NETWORK_ERRORS = 5
 
 // Less when the signal aborts
 function wait(ms, signal) {
@@ -34,13 +35,13 @@ function wait(ms, signal) {
 const RENDER_TIMEOUT_MS = 30000
 const RENDER_POLL_MS = 50
 const FRAME_REMOVE_DELAY_MS = 1000
-/** Longest wait for the frame, print.css and the engine to load. */
-export const FRAME_READY = { timeoutMs: 30000 }
+// Longest wait for the frame, print.css and the engine to load
+const FRAME_READY_TIMEOUT_MS = 30000
 
 const cancelledError = (job = null) => Object.assign(new Error(t('Printing cancelled.')), { code: 'CANCELLED', job })
 
 function singlePageEngine() {
-  return (boot && boot.settings && boot.settings.singlePageEngine) || 'server'
+  return boot?.settings?.singlePageEngine || 'server'
 }
 
 export function engineFor(pages) {
@@ -55,10 +56,8 @@ export function engineFor(pages) {
  * @param {object} req
  * @param {(job: any) => void} [onProgress]
  * @param {AbortSignal|null} [signal]
- * @param {Partial<typeof JOB_POLLING>} [options]
  */
-export async function serverJob(req, onProgress = () => {}, signal = null, options = {}) {
-  const { intervalMs, maxRunMs, maxQueuedMs, maxNetworkErrors, now } = { ...JOB_POLLING, ...options }
+export async function serverJob(req, onProgress = () => {}, signal = null) {
   if (signal && signal.aborted) throw cancelledError()
   let { data: job } = await api.post('Jobs', req)
   onProgress(job)
@@ -70,10 +69,10 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
   let queuedSince = null
   const track = () => {
     if (job.status === 'running') {
-      if (runningSince === null) runningSince = now()
+      if (runningSince === null) runningSince = Date.now()
       queuedSince = null
     } else if (job.status === 'queued') {
-      if (queuedSince === null) queuedSince = now()
+      if (queuedSince === null) queuedSince = Date.now()
       runningSince = null
     }
   }
@@ -98,15 +97,15 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
       }
       throw failure(t('The cancellation could not be confirmed: the PDF may still be produced on the server.'), 'CANCEL_UNCONFIRMED')
     }
-    if (runningSince !== null && now() - runningSince >= maxRunMs) {
+    if (runningSince !== null && Date.now() - runningSince >= MAX_RUN_MS) {
       await cancelOnServer()
       throw failure(t('The PDF took too long to produce: the job was stopped.'), 'TIMEOUT')
     }
-    if (queuedSince !== null && now() - queuedSince >= maxQueuedMs) {
+    if (queuedSince !== null && Date.now() - queuedSince >= MAX_QUEUED_MS) {
       throw failure(t('The print job has been waiting in the server queue for too long: it is no longer followed here.'), 'QUEUE_TIMEOUT')
     }
     // longer after each network failure: 2, 4, 8, then 16 intervals
-    await wait(intervalMs * 2 ** Math.min(networkErrors, 4), signal)
+    await wait(JOB_POLL_MS * 2 ** Math.min(networkErrors, 4), signal)
     if (signal && signal.aborted) continue
     try {
       // abandoned on abort, so that the cancellation is asked at once (loop start)
@@ -116,7 +115,7 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
     } catch (e) {
       if (signal && signal.aborted) continue
       // NETWORK: no answer, or none in time
-      if (e?.code !== 'NETWORK' || ++networkErrors > maxNetworkErrors) throw e
+      if (e?.code !== 'NETWORK' || ++networkErrors > MAX_NETWORK_ERRORS) throw e
       continue
     }
     onProgress(job)
@@ -130,10 +129,7 @@ export async function serverJob(req, onProgress = () => {}, signal = null, optio
 }
 
 /** disposition: 'inline' (opened for printing) or 'attachment' (download). */
-function jobFileUrl(job, disposition) {
-  const base = job.downloadUrl || boot.apiBase.replace(/\/$/, '') + '/JobFile?id=' + encodeURIComponent(job.id)
-  return base + (base.includes('?') ? '&' : '?') + 'disposition=' + disposition
-}
+const jobFileUrl = (job, disposition) => job.downloadUrl + '&disposition=' + disposition
 
 /** Returns false when the browser blocked the new tab, which a click made several seconds ago no longer allows. */
 function deliver(job, download) {
@@ -141,7 +137,7 @@ function deliver(job, download) {
   if (download) {
     const a = document.createElement('a')
     a.href = url
-    a.download = job.fileName || t('labels.pdf')
+    a.download = job.fileName
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -182,7 +178,7 @@ export async function prepareFrame(w, full, paper) {
   d.documentElement.lang = lang
   d.title = t('Labels')
   const pageRule = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0; }`
-  const printBase = boot && boot.printBase
+  const printBase = boot?.printBase
   if (printBase) {
     await Promise.all([linkStylesheet(d, printFileUrl(printBase, 'print.css')), loadPrintScripts(d, printBase)])
     adoptRule(w, pageRule)
@@ -205,7 +201,6 @@ export async function prepareFrame(w, full, paper) {
     // demo: the engine writes its @font-face rules (fontBase)
     return full
   }
-  throw new Error(t('The print engine could not be loaded.'))
 }
 
 /** Hidden frame rendered by render.js (screen mode), then print dialog. doc: without fontBase or mode. */
@@ -215,7 +210,7 @@ export function browserPrint(doc) {
     frame.setAttribute('aria-hidden', 'true')
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
     const fontBase = new URL(defaultFontBase(), location.href).href
-    const full = { v: 1, inputs: {}, today: todayText(), pageRange: { from: 1, to: null }, limits: { maxPages: 2000 }, ...doc, mode: 'screen', fontBase }
+    const full = { v: 1, today: todayText(), limits: { maxPages: 2000 }, ...doc, mode: 'screen', fontBase }
     const paper = lsp().paperSize(full.sheet)
     let started = 0
     let settled = false
@@ -230,7 +225,7 @@ export function browserPrint(doc) {
     // never an endless wait
     const readyTimer = setTimeout(() => {
       fail(Object.assign(new Error(t('Printing could not be prepared: reload the page and try again.')), { code: 'FRAME_TIMEOUT' }))
-    }, FRAME_READY.timeoutMs)
+    }, FRAME_READY_TIMEOUT_MS)
     const start = () => {
       const w = frame.contentWindow
       prepareFrame(w, full, paper).then((printDoc) => {
@@ -264,7 +259,7 @@ export function browserPrint(doc) {
 /**
  * o: {template, templateId, revision, sheet, records, table, sel, context, device, download, onProgress, signal,
  *   engine}; engine 'server' forces the PDF of the server; aborting signal cancels the job (error code CANCELLED).
- * Returns {pages, labels, engine}, and {job, blockedUrl} from the server: PDF whose new tab the browser blocked, or null.
+ * Returns {pages, labels, engine}, and {blockedUrl} from the server: PDF whose new tab the browser blocked, or null.
  */
 export async function printLabels(o) {
   const pages = lsp().pageCount({ template: o.template, sheet: o.sheet, records: o.records })
@@ -280,7 +275,7 @@ export async function printLabels(o) {
       api.post('Log', { event: 'print.browser', data: {
         templateId: o.templateId ?? null, templateName: o.template.name || '', table: o.table, sel: o.sel ?? null,
         context: o.context, records: o.records.length, labels: res.labels, pages: res.pages,
-        copies: Math.max(1, o.sheet.copies || 1), durationMs: Date.now() - t0, device: o.device || 'desktop',
+        copies: Math.max(1, o.sheet.copies || 1), durationMs: Date.now() - t0, device: o.device,
       } }, { priority: 'background' }).catch(() => {})
     }
     return { ...res, engine }
@@ -291,8 +286,7 @@ export async function printLabels(o) {
     sel: o.sel ?? null,
     ids: o.records.map((r) => r._id),
     sheet: { copies: o.sheet.copies, start: o.sheet.start, fill: o.sheet.fill, paper: o.sheet.paper, orientation: o.sheet.orientation },
-    mode: 'filled',
-    device: o.device || 'desktop',
+    device: o.device,
     context: o.context,
   }
   if (o.templateId == null) req.template = o.template
@@ -300,7 +294,7 @@ export async function printLabels(o) {
   const job = await serverJob(req, o.onProgress, o.signal || null)
   const opened = deliver(job, o.download)
   // to offer as a link
-  return { pages: job.pages, labels: job.labelsTotal, engine, job, blockedUrl: opened ? null : jobFileUrl(job, 'inline') }
+  return { pages: job.pages, labels: job.labelsTotal, engine, blockedUrl: opened ? null : jobFileUrl(job, 'inline') }
 }
 
 // Flat record of the application to a PrintDocument record

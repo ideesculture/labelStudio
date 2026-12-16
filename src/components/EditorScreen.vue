@@ -1,27 +1,24 @@
 <script setup>
-import { onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import {
-  state, undo, redo, removeSelected, duplicateSelected, nudge, selectAll, printSheet,
+  state, dirty, undo, redo, removeSelected, duplicateSelected, nudge, selectAll, printSheet,
 } from '../store'
-import { ref } from 'vue'
 import Toolbar from './Toolbar.vue'
 import FieldPalette from './FieldPalette.vue'
 import LabelCanvas from './LabelCanvas.vue'
 import SheetPreview from './SheetPreview.vue'
 import PropertiesPanel from './PropertiesPanel.vue'
 import Icon from './Icon.vue'
-import { computed } from 'vue'
 import { apiMode } from '../lib/api'
 import { unknownFields } from '../lib/template'
 import { setCloseGuard } from '../lib/host'
-import { dirty as isDirty } from '../store'
 import { t } from '../lib/i18n'
 import { modalOpen } from '../lib/modals'
 
 // Demo keys, old files: rendered empty
 const unknown = computed(() => (apiMode ? unknownFields(state.template) : []))
 // Close requested by the parent page
-setCloseGuard(() => !isDirty.value || window.confirm(t('The template has unsaved changes. Close anyway?')))
+setCloseGuard(() => !dirty.value || window.confirm(t('The template has unsaved changes. Close anyway?')))
 onBeforeUnmount(() => setCloseGuard(null))
 
 const isTyping = (e) => {

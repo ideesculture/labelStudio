@@ -1,10 +1,10 @@
-// Start-up data of the host page: JSON data element (allowed by a strict CSP), or window.LABELSTUDIO_BOOT of older host
-// pages. Its addresses must be of the page origin, so that the CSRF token cannot leave for another one. The element is
-// protected from DOM clobbering, and refused when its id is duplicated
+// Start-up data of the host page: JSON data element, allowed by a strict CSP. Its addresses must be of the page origin, so
+// that the CSRF token cannot leave for another one. The element is protected from DOM clobbering, and refused when its id
+// is duplicated
 
 const BOOT_ELEMENT_ID = 'labelstudio-boot'
 
-const SAME_ORIGIN_KEYS = ['apiBase', 'assetsBase', 'printBase', 'fontsBase', 'returnUrl', 'caUrlRoot']
+const SAME_ORIGIN_KEYS = ['apiBase', 'printBase', 'fontsBase', 'returnUrl', 'caUrlRoot']
 
 class BootError extends Error {}
 
@@ -47,14 +47,8 @@ function checkOrigins(data) {
 
 /** { boot, error }. boot: null in the demo or when refused; error: technical reason of the refusal, else null. */
 export function loadHostBoot() {
-  if (typeof document === 'undefined' || typeof location === 'undefined') return { boot: null, error: null }
   try {
-    let data = readElement()
-    if (!data) {
-      const legacy = typeof window !== 'undefined' ? window.LABELSTUDIO_BOOT : undefined
-      if (legacy !== undefined && legacy !== null && !isPlainObject(legacy)) throw new BootError('window.LABELSTUDIO_BOOT is not an object')
-      data = legacy || null
-    }
+    const data = readElement()
     if (!data) {
       if (import.meta.env.MODE === 'production') throw new BootError('no start-up data from the host page')
       return { boot: null, error: null }

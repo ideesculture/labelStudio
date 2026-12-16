@@ -1,11 +1,9 @@
 // The undo history paused by a drag is always resumed (release, pointercancel, unmount)
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp, h, ref } from 'vue'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 vi.mock('../src/store.js', async (importOriginal) => {
   const m = await importOriginal()

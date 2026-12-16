@@ -1,10 +1,8 @@
 // NumField.vue: comma or point accepted in every language, a number always emitted, accessible name
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 let app
 // ?lang= forces the language in the demo only

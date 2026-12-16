@@ -60,13 +60,13 @@ final class Wkhtmltopdf
 		return ['as' => max(self::MIN_ADDRESS_SPACE, self::ADDRESS_SPACE_FACTOR * $bytes), 'cpuSoft' => $cpuSoft, 'cpuHard' => $cpuSoft + 30];
 	}
 
-	/** @return array{version: ?string, patchedQt: bool, raw: string} */
+	/** @return array{version: ?string, patchedQt: bool} */
 	public static function version(string $binary): array
 	{
 		// same limits and sandbox as a rendering
 		$sandbox = Engine::sandbox();
 		if ($sandbox['error'] !== null) {
-			return ['version' => null, 'patchedQt' => false, 'raw' => ''];
+			return ['version' => null, 'patchedQt' => false];
 		}
 		$args = [$binary, '--version'];
 		$plain = array_merge($sandbox['command'], $args);
@@ -75,12 +75,12 @@ final class Wkhtmltopdf
 		if ($limited !== $plain && $r['exitCode'] !== 0 && preg_match('/^prlimit: /m', $r['stderr'])) {
 			$r = self::run($plain, sys_get_temp_dir(), self::VERSION_TIMEOUT);
 		}
-		$raw = trim($r['stdout'] . "\n" . $r['stderr']);
+		$raw = $r['stdout'] . "\n" . $r['stderr'];
 		$version = null;
 		if (preg_match('/wkhtmltopdf\s+(\d+\.\d+\.\d+(?:\.\d+)?)/i', $raw, $m)) {
 			$version = $m[1];
 		}
-		return ['version' => $version, 'patchedQt' => (bool)preg_match('/with patched qt/i', $raw), 'raw' => mb_substr($raw, 0, 200)];
+		return ['version' => $version, 'patchedQt' => (bool)preg_match('/with patched qt/i', $raw)];
 	}
 
 	/** @return list<string> */
@@ -203,7 +203,7 @@ final class Wkhtmltopdf
 	 * @param callable(int $page, int $pages, int $pid): void|null $onProgress
 	 * @param callable(): bool|null $shouldCancel
 	 * @return array{ok: bool, errorCode: ?string, message: ?string, renderCode: ?string, pages: int, labels: int,
-	 *               exitCode: int, signal: int, durationMs: int, stderrTail: string, pdf: string, bytes: int, pid: int}
+	 *               exitCode: int, signal: int, durationMs: int, stderrTail: string, pdf: string, bytes: int}
 	 */
 	public static function render(
 		string $binary,
@@ -237,7 +237,7 @@ final class Wkhtmltopdf
 			return [
 				'ok' => false, 'errorCode' => 'ENGINE_FAILED', 'message' => $sandbox['error'], 'renderCode' => null,
 				'pages' => 0, 'labels' => 0, 'exitCode' => -1, 'signal' => 0, 'durationMs' => 0,
-				'stderrTail' => '', 'pdf' => $pdf, 'bytes' => 0, 'pid' => 0,
+				'stderrTail' => '', 'pdf' => $pdf, 'bytes' => 0,
 			];
 		}
 		$plain = array_merge($sandbox['command'], $args);
@@ -254,7 +254,7 @@ final class Wkhtmltopdf
 		$out = [
 			'ok' => false, 'errorCode' => null, 'message' => null, 'renderCode' => null,
 			'pages' => 0, 'labels' => 0, 'exitCode' => $r['exitCode'], 'signal' => $r['signal'], 'durationMs' => $r['durationMs'],
-			'stderrTail' => self::logExcerpt($stderr), 'pdf' => $pdf, 'bytes' => 0, 'pid' => $r['pid'],
+			'stderrTail' => self::logExcerpt($stderr), 'pdf' => $pdf, 'bytes' => 0,
 		];
 		if ($r['cancelled']) {
 			$out['errorCode'] = 'CANCELLED';
@@ -325,7 +325,7 @@ final class Wkhtmltopdf
 	}
 
 	/** Stderr without the page console messages, which may hold record values. Keeps LS* lines and engine messages. */
-	public static function logExcerpt(string $stderr, int $max = self::STDERR_TAIL): string
+	public static function logExcerpt(string $stderr): string
 	{
 		$out = [];
 		$left = 0;
@@ -335,9 +335,8 @@ final class Wkhtmltopdf
 				// progress bars
 				continue;
 			}
-			if (preg_match('/(LSOK:\d+:\d+|LSCHECK:[A-Za-z0-9_.-]{1,40}:(?:ok|ko))/', $line, $m)) {
-				// the rest of an LSCHECK line may hold record values
-				$out[] = $m[1];
+			if (preg_match('/LSOK:\d+:\d+/', $line, $m)) {
+				$out[] = $m[0];
 				continue;
 			}
 			if (preg_match('/LSERR:([A-Z0-9_]{1,40}):?(.*)$/', $line, $m)) {
@@ -354,11 +353,7 @@ final class Wkhtmltopdf
 		if ($left > 0) {
 			$out[] = '[' . $left . ' message(s) of the page script left out]';
 		}
-		$text = implode("\n", $out);
-		if (mb_strlen($text) > $max) {
-			$text = mb_substr($text, -$max);
-		}
-		return $text;
+		return mb_substr(implode("\n", $out), -self::STDERR_TAIL);
 	}
 
 	/** Enough for wkhtmltopdf, which writes no object streams. */

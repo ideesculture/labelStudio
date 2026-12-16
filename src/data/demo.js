@@ -29,8 +29,8 @@ export const DEMO_WORDING = {
 export const DEMO_STATUS = {
   // outils/paquet.sh refuses a plugin build that contains this marker (also in data/context.js)
   demoMarker: 'ls-demo-context-v1',
-  schema: { state: 'ok', version: 1, latest: 1, pending: [], missingTables: [], history: [{ version: 1, name: 'initial', appliedOn: '2026-12-09T10:00:00+01:00', appliedBy: 'administrator' }] },
-  engine: { state: 'ok', name: 'wkhtmltopdf', version: '0.12.6.1', patchedQt: true, path: '/usr/local/bin/wkhtmltopdf', source: 'path', reason: null },
+  schema: { state: 'ok', version: 1, latest: 1, pending: [], missingTables: [] },
+  engine: { state: 'ok', version: '0.12.6.1', patchedQt: true, path: '/usr/local/bin/wkhtmltopdf', source: 'path' },
   rights: { configure: true },
   pluginVersion: '1.0.0',
 }
@@ -46,7 +46,7 @@ export function demoConfigFields() {
   let rank = 0
   return GROUPS.flatMap((g) => g.fields.map((f) => ({
     key: 't_' + f.key, label: f.label, group: g.label, kind: 'template', template: 'demo:' + f.key,
-    enabled: !/poids|volume|classe/.test(f.key), rank: rank++, source: 'default', typeCode: null,
+    enabled: !/poids|volume|classe/.test(f.key), rank: rank++, source: 'default',
   })))
 }
 

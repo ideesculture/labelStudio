@@ -51,11 +51,9 @@ final class TemplateValidator
 	}
 
 	/** @return list<array{path: string, message: string}> */
-	public static function validate(mixed $tpl, string $base = '/template'): array
+	public static function validate(\stdClass $tpl): array
 	{
-		if (!$tpl instanceof \stdClass) {
-			return [['path' => $base, 'message' => I18n::t('template.error.json_object_expected')]];
-		}
+		$base = '/template';
 		$raw = json_encode($tpl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		if (!is_string($raw)) {
 			return [['path' => $base, 'message' => I18n::t('template.error.unreadable')]];

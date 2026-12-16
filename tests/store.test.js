@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { state, canon, align, distribute, reorder, bbox, openTemplate, saveAs, renameCurrent, dirty } from '../src/store.js'
+import { state, align, distribute, reorder, bbox, openTemplate, saveAs, renameCurrent, dirty } from '../src/store.js'
+import { canon } from '../src/editor/snapshot.js'
 import { createDefaultTemplate } from '../src/lib/template.js'
 import { saveToLibrary, getEntry } from '../src/lib/library.js'
 

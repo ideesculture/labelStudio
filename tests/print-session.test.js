@@ -1,11 +1,9 @@
 // usePrintSession in the demo, with a stub for printing
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp, ref, computed, nextTick } from 'vue'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 vi.mock('../src/lib/printing.js', () => ({ printLabels: vi.fn(), engineFor: () => 'browser' }))
 

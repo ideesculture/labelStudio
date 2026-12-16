@@ -1,11 +1,9 @@
 // ElementProps.vue: sections shown for each type of element, fields bound to the element, change of rendering
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp, nextTick } from 'vue'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 const store = await import('../src/store.js')
 const { baseElement } = await import('../src/lib/template.js')

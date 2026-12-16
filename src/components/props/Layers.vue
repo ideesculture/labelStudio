@@ -6,7 +6,6 @@ import Icon from '../Icon.vue'
 import Section from '../Section.vue'
 import { t } from '../../lib/i18n'
 
-const TYPE_ICON = { text: 'text', barcode: 'barcode', qr: 'qr', line: 'line', rect: 'rect', image: 'image' }
 // Top-most element first
 const items = computed(() => state.template.elements.map((el, i) => ({ el, i })).reverse())
 
@@ -83,7 +82,7 @@ function stop(e) {
         :class="{ sel: state.ui.selected.includes(el.id), hidden: el.hidden, 'drop-before': dropGap === v, 'drop-after': dropGap === v + 1 && v === items.length - 1 }"
         draggable="true" @dragstart="onDragStart(i, $event)" @dragover.prevent="onDragOver(v, $event)" @drop.prevent="onDrop"
         @dragend="onDragEnd" @click="pick(el, $event)">
-        <Icon :name="TYPE_ICON[el.type]" :size="13" class="ti" />
+        <Icon :name="el.type" :size="13" class="ti" />
         <span class="nm" role="button" tabindex="0" :aria-pressed="state.ui.selected.includes(el.id)" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           @keydown="onLayerKey(el, v, $event)">{{ elementName(el, state.template.fields) }}</span>
         <button class="icon-btn sm" :class="{ act: el.locked }" :title="el.locked ? t('Unlock') : t('Lock')" :aria-label="el.locked ? t('Unlock') : t('Lock')"

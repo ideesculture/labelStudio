@@ -108,11 +108,10 @@ final class Http
 	}
 
 	/**
-	 * @param string|null $csp null: left to the caller
 	 * @param bool $isolate false for pages opened in a tab by Providence: COOP would set window.opener to null
 	 * @return array<string, string>
 	 */
-	public static function securityHeaders(?string $csp, bool $isolate = true): array
+	public static function securityHeaders(string $csp, bool $isolate = true): array
 	{
 		$headers = [
 			'X-Content-Type-Options' => 'nosniff',
@@ -121,10 +120,8 @@ final class Http
 			'Permissions-Policy' => self::PERMISSIONS_POLICY,
 			'X-XSS-Protection' => '0',
 			'Cross-Origin-Resource-Policy' => 'same-origin',
+			'Content-Security-Policy' => $csp,
 		];
-		if ($csp !== null) {
-			$headers['Content-Security-Policy'] = $csp;
-		}
 		if ($isolate) {
 			$headers['Cross-Origin-Opener-Policy'] = 'same-origin';
 		}
@@ -132,17 +129,15 @@ final class Http
 	}
 
 	/** Replaces the headers set by index.php of Providence. */
-	public static function applySecurityHeaders(object $response, ?string $csp, bool $isolate = true): void
+	public static function applySecurityHeaders(object $response, string $csp, bool $isolate = true): void
 	{
 		foreach (self::securityHeaders($csp, $isolate) as $name => $value) {
 			$response->addHeader($name, $value, true);
 		}
-		if (method_exists($response, 'clearHeader')) {
-			// legacy Internet Explorer header of Providence, with a permissive policy
-			$response->clearHeader('X-Content-Security-Policy');
-			if (!$isolate) {
-				$response->clearHeader('Cross-Origin-Opener-Policy');
-			}
+		// legacy Internet Explorer header of Providence, with a permissive policy
+		$response->clearHeader('X-Content-Security-Policy');
+		if (!$isolate) {
+			$response->clearHeader('Cross-Origin-Opener-Policy');
 		}
 	}
 
@@ -183,7 +178,7 @@ final class Http
 		$value = null;
 		$from = null;
 		foreach ($sources as $source) {
-			$set = method_exists($request, 'getParameters') ? $request->getParameters([$source]) : [];
+			$set = $request->getParameters([$source]);
 			if (is_array($set) && isset($set[$name])) {
 				$value = $set[$name];
 				$from = $source;
@@ -206,14 +201,11 @@ final class Http
 		return $value;
 	}
 
-	/**
-	 * Array parameters (?x[]=1) make ResultContext of Providence end the request with die().
-	 * @param list<string> $sources
-	 */
-	public static function hasArrayParam(object $request, array $sources = ['GET', 'POST', 'PATH']): bool
+	/** Array parameters (?x[]=1) make ResultContext of Providence end the request with die(). */
+	public static function hasArrayParam(object $request): bool
 	{
-		foreach ($sources as $source) {
-			$set = method_exists($request, 'getParameters') ? $request->getParameters([$source]) : [];
+		foreach (['GET', 'POST', 'PATH'] as $source) {
+			$set = $request->getParameters([$source]);
 			foreach (is_array($set) ? $set : [] as $value) {
 				if (is_array($value)) {
 					return true;
@@ -350,9 +342,7 @@ final class Http
 		if ($fh === false) {
 			return -1;
 		}
-		if (method_exists($response, 'sendHeaders')) {
-			$response->sendHeaders();
-		}
+		$response->sendHeaders();
 		$sent = 0;
 		try {
 			while (!feof($fh)) {

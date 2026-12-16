@@ -18,18 +18,6 @@ final class Jobs
 	public const CHUNK = 1000;
 	public const STALL_SECONDS = 120;
 	public const MAX_RECOVERIES = 2;
-	public const PREVIEW_RETENTION = 3600;
-
-	/**
-	 * Default: RecordData::forJob().
-	 * @var (callable(int, list<int>, array<string, mixed>, int, array<string, mixed>): list<array<string, mixed>>)|null
-	 */
-	private static $dataProvider = null;
-
-	public static function setDataProvider(?callable $provider): void
-	{
-		self::$dataProvider = $provider;
-	}
 
 	private static function db(): \Db
 	{
@@ -50,21 +38,15 @@ final class Jobs
 	 * The caller has already checked rights, template, quotas and engine.
 	 * @param array<string, mixed> $request
 	 */
-	public static function create(array $request, int $userId, ?int $templateId, string $templateName, int $tableNum, ?string $selKey, string $purpose): string
+	public static function create(array $request, int $userId, ?int $templateId, string $templateName, int $tableNum, ?string $selKey): string
 	{
-		if (!in_array($purpose, ['print', 'preview'], true)) {
-			throw new \InvalidArgumentException('purpose');
-		}
-		$template = (array)($request['template'] ?? []);
-		$grid = SheetGrid::count((array)($request['sheet'] ?? []), (array)($template['label'] ?? []), count((array)($request['ids'] ?? $request['records'] ?? [])));
+		$grid = SheetGrid::count($request['sheet'], (array)($request['template']['label'] ?? []), count($request['ids']));
 		$jobKey = bin2hex(random_bytes(16));
 		$ok = self::db()->query(
 			'INSERT INTO labelstudio_jobs (job_key, user_id, template_id, template_name, table_num, sel_key, request, purpose, status, progress, labels_total, pages, created_on)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)',
 			[$jobKey, $userId, $templateId, mb_substr($templateName, 0, 255), $tableNum, $selKey,
-				json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $purpose, 'queued',
-				$purpose === 'preview' ? min($grid['labels'], $grid['perPage']) : $grid['labels'],
-				$purpose === 'preview' ? min(1, $grid['pages']) : $grid['pages'], time()]
+				json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'print', 'queued', $grid['labels'], $grid['pages'], time()]
 		);
 		if (!$ok) {
 			throw new \RuntimeException('Unable to store the job.');
@@ -124,6 +106,9 @@ final class Jobs
 
 	public const CLAIM_LOCK = 'labelstudio_claim';
 
+	/** Seconds. */
+	private const CLAIM_LOCK_WAIT = 5;
+
 	/** MySQL named locks are server-wide (64 characters at most): the database name separates the instances. */
 	public static function claimLockName(?string $database = null): string
 	{
@@ -134,7 +119,6 @@ final class Jobs
 		$suffix = (strlen($database) <= 46 && preg_match('/^[A-Za-z0-9_$-]+$/D', $database)) ? $database : substr(sha1($database), 0, 16);
 		return self::CLAIM_LOCK . '_' . $suffix;
 	}
-	public const CLAIM_LOCK_WAIT = 5;
 
 	/**
 	 * True if this process got the job.
@@ -277,38 +261,27 @@ final class Jobs
 				return;
 			}
 			$request = json_decode((string)$row['request'], true);
-			if (!is_array($request) || !isset($request['template'], $request['sheet'])) {
+			if (!is_array($request) || !isset($request['template'], $request['sheet'], $request['ids'], $request['fields'])) {
 				self::fail($row, 'ENGINE_FAILED', I18n::t('jobs.error.request_unreadable'), $engine['version']);
 				return;
 			}
 			$template = (array)$request['template'];
 			$sheet = (array)$request['sheet'];
-			$preview = ($row['purpose'] === 'preview');
 
 			$memory = (string)Settings::get('jobMemoryLimit');
 			@ini_set('memory_limit', $memory);
 			$records = [];
-			$provider = self::$dataProvider;
-			if ($provider === null && isset($request['ids'], $request['fields'])) {
-				// with the rights of the requester
-				$provider = static fn (int $tableNum, array $ids, array $tpl, int $userId = 0, array $req = []): array => RecordData::forJob($tableNum, $ids, $userId, $req);
-			}
-			if ($provider !== null && isset($request['ids'])) {
-				$ids = array_values(array_map('intval', (array)$request['ids']));
-				$chunks = array_chunk($ids, self::CHUNK);
-				foreach ($chunks as $i => $chunk) {
-					if (self::status($jobId) === 'cancelled') {
-						self::cancelled($row);
-						return;
-					}
-					foreach ($provider((int)$row['table_num'], $chunk, $template, (int)$row['user_id'], $request) as $rec) {
-						$records[] = $rec;
-					}
-					self::update($jobId, ['progress' => (int)floor(50 * ($i + 1) / max(1, count($chunks))), 'heartbeat_on' => time()]);
+			$chunks = array_chunk(array_map('intval', (array)$request['ids']), self::CHUNK);
+			foreach ($chunks as $i => $chunk) {
+				if (self::status($jobId) === 'cancelled') {
+					self::cancelled($row);
+					return;
 				}
-			} else {
-				$records = array_values((array)($request['records'] ?? []));
-				self::update($jobId, ['progress' => 50, 'heartbeat_on' => time()]);
+				// with the rights of the requester
+				foreach (RecordData::forJob((int)$row['table_num'], $chunk, (int)$row['user_id'], $request) as $rec) {
+					$records[] = $rec;
+				}
+				self::update($jobId, ['progress' => (int)floor(50 * ($i + 1) / count($chunks)), 'heartbeat_on' => time()]);
 			}
 
 			self::update($jobId, ['phase' => 'render', 'engine_version' => $engine['version'], 'heartbeat_on' => time()]);
@@ -316,8 +289,7 @@ final class Jobs
 				throw new \RuntimeException('unable to create the job directory');
 			}
 			$doc = Document::printDocument(
-				$template, $sheet, $records, (array)($request['inputs'] ?? []), (string)($request['today'] ?? date('d/m/Y')),
-				(int)Settings::get('maxPagesServer'), $preview ? 1 : null
+				$template, $sheet, $records, (string)($request['today'] ?? date('d/m/Y')), (int)Settings::get('maxPagesServer')
 			);
 			$name = (string)($row['template_name'] ?: ($template['name'] ?? 'labelstudio'));
 			file_put_contents($dir . '/document.html', Document::html($doc, $name));
@@ -359,21 +331,21 @@ final class Jobs
 			self::update($jobId, [
 				'status' => 'done', 'progress' => 100, 'labels_done' => $r['labels'], 'pages' => $r['pages'],
 				'file_name' => $fileName, 'file_path' => $final, 'file_size' => $r['bytes'], 'finished_on' => $now,
-				'heartbeat_on' => $now, 'expires_on' => $now + ($preview ? self::PREVIEW_RETENTION : 3600 * (int)Settings::get('pdfRetentionHours')),
+				'heartbeat_on' => $now, 'expires_on' => $now + 3600 * (int)Settings::get('pdfRetentionHours'),
 			]);
-			if (!$preview) {
-				EventLog::sys('print.server', sprintf('%s printed %d labels (%s, template "%s", %d pages)',
-					self::userName((int)$row['user_id']), $r['labels'], self::tableName((int)$row['table_num']), $name, $r['pages']), [
-					'user_id' => (int)$row['user_id'], 'user' => self::userName((int)$row['user_id']),
-					'template_id' => $row['template_id'] !== null ? (int)$row['template_id'] : null, 'template' => $name,
-					'revision' => $request['revision'] ?? null, 'table' => self::tableName((int)$row['table_num']),
-					'context' => $request['context'] ?? null, 'set_id' => $request['set_id'] ?? null,
-					'records' => count($records), 'labels' => $r['labels'], 'pages' => $r['pages'],
-					'copies' => (int)($sheet['copies'] ?? 1), 'device' => $request['device'] ?? null,
-					'duration_ms' => (int)round((microtime(true) - $t0) * 1000), 'job' => $jobKey, 'bytes' => $r['bytes'],
-					'engine_version' => $engine['version'],
-				]);
-			}
+			$table = (string)\Datamodel::getTableName((int)$row['table_num']);
+			$user = self::userName((int)$row['user_id']);
+			EventLog::sys('print.server', sprintf('%s printed %d labels (%s, template "%s", %d pages)',
+				$user, $r['labels'], $table, $name, $r['pages']), [
+				'user_id' => (int)$row['user_id'], 'user' => $user,
+				'template_id' => $row['template_id'] !== null ? (int)$row['template_id'] : null, 'template' => $name,
+				'revision' => $request['revision'] ?? null, 'table' => $table,
+				'context' => $request['context'] ?? null, 'set_id' => $request['set_id'] ?? null,
+				'records' => count($records), 'labels' => $r['labels'], 'pages' => $r['pages'],
+				'copies' => (int)($sheet['copies'] ?? 1), 'device' => $request['device'] ?? null,
+				'duration_ms' => (int)round((microtime(true) - $t0) * 1000), 'job' => $jobKey, 'bytes' => $r['bytes'],
+				'engine_version' => $engine['version'],
+			]);
 		} catch (\Throwable $e) {
 			self::fail($row, 'ENGINE_FAILED', I18n::t('jobs.error.pdf_failed'), null, $e->getMessage());
 		} finally {
@@ -387,24 +359,10 @@ final class Jobs
 		return 'etiquettes_' . ($slug !== '' ? mb_substr($slug, 0, 60) : 'modele') . '_' . date('Y-m-d', $ts) . '.pdf';
 	}
 
-	private static function tableName(int $tableNum): ?string
-	{
-		if (class_exists('\Datamodel')) {
-			$n = \Datamodel::getTableName($tableNum);
-			return is_string($n) ? $n : null;
-		}
-		return null;
-	}
-
 	private static function userName(int $userId): string
 	{
-		if (class_exists('\ca_users')) {
-			$u = new \ca_users($userId);
-			if ($u->getPrimaryKey()) {
-				return (string)$u->get('user_name');
-			}
-		}
-		return 'user ' . $userId;
+		$u = new \ca_users($userId);
+		return $u->getPrimaryKey() ? (string)$u->get('user_name') : 'user ' . $userId;
 	}
 
 	/** @param array<string, mixed> $row */
@@ -432,17 +390,16 @@ final class Jobs
 		EventLog::sys('print.server.cancel', 'PDF job cancelled', ['job' => $row['job_key'], 'labels_done' => 0]);
 	}
 
-	public static function cancel(string $jobKey, int $userId): bool
+	public static function cancel(string $jobKey, int $userId): void
 	{
 		$row = self::row($jobKey);
 		if (!$row || (int)$row['user_id'] !== $userId || !in_array($row['status'], ['queued', 'running'], true)) {
-			return false;
+			return;
 		}
 		self::update((int)$row['job_id'], ['status' => 'cancelled', 'finished_on' => time()]);
 		if ($row['status'] === 'queued') {
 			EventLog::sys('print.server.cancel', 'PDF job cancelled', ['job' => $jobKey, 'labels_done' => 0]);
 		}
-		return true;
 	}
 
 	/** @param array<string, mixed> $row @return array<string, mixed> */
@@ -457,20 +414,13 @@ final class Jobs
 		return [
 			'id' => (string)$row['job_key'],
 			'status' => (string)$row['status'],
-			'purpose' => (string)$row['purpose'],
-			'phase' => $row['phase'] !== null ? (string)$row['phase'] : null,
 			'progress' => (int)$row['progress'],
 			'labelsTotal' => (int)$row['labels_total'],
-			'labelsDone' => (int)$row['labels_done'],
 			'pages' => (int)$row['pages'],
 			'queuePosition' => self::queuePosition($row),
 			'fileName' => $done ? (string)$row['file_name'] : null,
-			'fileSize' => $done ? (int)$row['file_size'] : null,
 			'downloadUrl' => $done ? Plugin::apiBase() . '/JobFile?id=' . $row['job_key'] : null,
 			'error' => $error,
-			'createdOn' => (string)Plugin::isoDate((int)$row['created_on']),
-			'finishedOn' => Plugin::isoDate($row['finished_on'] !== null ? (int)$row['finished_on'] : null),
-			'expiresOn' => Plugin::isoDate($row['expires_on'] !== null ? (int)$row['expires_on'] : null),
 		];
 	}
 

@@ -61,7 +61,7 @@ export function loadDraft() {
     const foreign = saved && (saved.user !== own.user || saved.instance !== own.instance)
     if (raw && !foreign) {
       const tpl = normalizeTemplate(JSON.parse(raw))
-      // Detached without a known origin (old drafts); initLibrary checks that the entry still exists
+      // Detached without a known origin; initLibrary checks that the entry still exists
       if (tpl.id && saved && saved.id === tpl.id) Object.assign(origin, { id: saved.id, serverId: saved.serverId ?? null, revision: saved.revision ?? null })
       else detach(tpl)
       state.template = tpl

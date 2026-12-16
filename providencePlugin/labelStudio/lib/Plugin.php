@@ -63,13 +63,9 @@ final class Plugin
 		} elseif (version_compare(PHP_VERSION, self::MIN_PHP, '<')) {
 			self::$disabledReason = I18n::t('plugin.requires_php');
 		} else {
-			$conf = self::path('conf/labelstudio.conf');
-			if (is_file($conf) && class_exists('\Configuration')) {
-				$config = \Configuration::load($conf);
-				$value = $config->get('enabled');
-				if ($value !== null && $value !== '' && !(bool)(int)$value) {
-					self::$disabledReason = I18n::t('plugin.disabled_by_conf');
-				}
+			$value = self::conf('enabled');
+			if ($value !== null && !(bool)(int)$value) {
+				self::$disabledReason = I18n::t('plugin.disabled_by_conf');
 			}
 		}
 		return self::$enabled = (self::$disabledReason === null);
@@ -83,20 +79,11 @@ final class Plugin
 			'all' => 'scope_global_label', 'allBadge' => 'scope_global_badge', 'allHint' => 'scope_global_hint',
 		];
 		$out = [];
-		$conf = self::path('conf/labelstudio.conf');
-		if (!is_file($conf) || !class_exists('\Configuration')) {
-			return $out;
-		}
-		try {
-			$config = \Configuration::load($conf);
-			foreach ($keys as $name => $key) {
-				$value = $config->get($key);
-				if (is_string($value) && trim($value) !== '') {
-					$out[$name] = mb_substr(trim(strip_tags($value)), 0, 80);
-				}
+		foreach ($keys as $name => $key) {
+			$value = self::conf($key);
+			if (is_string($value) && trim($value) !== '') {
+				$out[$name] = mb_substr(trim(strip_tags($value)), 0, 80);
 			}
-		} catch (\Throwable $e) {
-			return [];
 		}
 		return $out;
 	}
@@ -202,7 +189,7 @@ final class Plugin
 		return self::urlRoot() . '/index.php/labelStudio/LsHost/Index';
 	}
 
-	public static function assetsBase(string $dir = 'assets'): string
+	public static function assetsBase(string $dir): string
 	{
 		return self::urlRoot() . '/index.php/labelStudio/LsAssets/Get/' . $dir;
 	}
@@ -231,13 +218,5 @@ final class Plugin
 			$id = bin2hex(random_bytes(8));
 		}
 		return $id;
-	}
-
-	public static function isoDate(?int $timestamp): ?string
-	{
-		if (!$timestamp) {
-			return null;
-		}
-		return date('c', $timestamp);
 	}
 }

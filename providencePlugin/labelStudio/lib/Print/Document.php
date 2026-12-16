@@ -24,10 +24,9 @@ final class Document
 	 * @param array<string, mixed> $template
 	 * @param array<string, mixed> $sheet
 	 * @param list<array{id: int, type: ?string, values: array<string, string>}> $records
-	 * @param array<string, string> $inputs
 	 * @return array<string, mixed>
 	 */
-	public static function printDocument(array $template, array $sheet, array $records, array $inputs, string $today, int $maxPages, ?int $to = null): array
+	public static function printDocument(array $template, array $sheet, array $records, string $today, int $maxPages): array
 	{
 		return [
 			'v' => 1,
@@ -35,10 +34,8 @@ final class Document
 			'template' => $template,
 			'sheet' => $sheet,
 			'records' => $records,
-			'inputs' => (object)$inputs,
 			'today' => $today,
 			'fontBase' => self::fontBaseFile(),
-			'pageRange' => ['from' => 1, 'to' => $to],
 			'limits' => ['maxPages' => max(1, $maxPages)],
 		];
 	}
@@ -132,6 +129,6 @@ final class Document
 			'images' => [], 'origin' => null,
 		];
 		$records = [['id' => 1, 'type' => null, 'values' => ['ca_objects.idno' => 'LS-2026-0001']]];
-		return self::printDocument($template, $template['sheet'], $records, [], date('d/m/Y'), 1);
+		return self::printDocument($template, $template['sheet'], $records, date('d/m/Y'), 1);
 	}
 }

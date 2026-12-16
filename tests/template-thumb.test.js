@@ -1,6 +1,7 @@
 // TemplateThumb in plugin mode: a late answer for the previous template is not shown
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp, h, ref, nextTick } from 'vue'
+import { clearBoot, json, setBoot } from './helpers.js'
 
 // The rendering is replaced by the record it receives
 vi.mock('../src/components/LabelRender.vue', async () => {
@@ -9,13 +10,12 @@ vi.mock('../src/components/LabelRender.vue', async () => {
 })
 
 let requests // Records requests waiting for their answer: { key, resolve }
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const tpl = (n) => ({ id: null, label: { width: 70, height: 37 }, elements: [], fields: { ['t_f' + n]: { label: 'F' + n, kind: 'template', template: '^x' } } })
 const answer = (title) => json({ ok: true, data: { records: [{ id: 1, type: 'obj', title, values: {} }] } })
 
 beforeEach(async () => {
-  window.LABELSTUDIO_BOOT = { apiBase: '/api', csrfToken: 'x', context: {} }
+  setBoot({ apiBase: '/api', csrfToken: 'x', context: {} })
   vi.resetModules()
   requests = []
   vi.stubGlobal('fetch', vi.fn((url, init) => new Promise((resolve) => requests.push({ key: JSON.parse(init.body).fields[0].key, resolve }))))
@@ -24,7 +24,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
 })
 

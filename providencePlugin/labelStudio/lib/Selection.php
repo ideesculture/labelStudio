@@ -86,12 +86,6 @@ final class Selection
 		} elseif ($kind === 'ids') {
 			$title = I18n::t('selection.title.checked', ['count' => count($ids)]);
 		}
-		$types = [];
-		$codes = FieldCatalog::typeCodeMap($table);
-		foreach (FieldCatalog::typeIdsOf($table, $allowed) as $tid) {
-			$code = $tid !== null ? ($codes[$tid] ?? '') : '';
-			$types[$code] = ($types[$code] ?? 0) + 1;
-		}
 		$key = bin2hex(random_bytes(16));
 		$now = time();
 		Schema::db()->query(
@@ -128,7 +122,7 @@ final class Selection
 	}
 
 	/** @return array<string, mixed> */
-	public static function toApi(array $row, ?array $ids = null): array
+	private static function toApi(array $row, ?array $ids = null): array
 	{
 		$table = (string)\Datamodel::getTableName((int)$row['table_num']);
 		$ids = $ids ?? array_map('intval', (array)json_decode((string)$row['ids'], true));
@@ -147,9 +141,7 @@ final class Selection
 			'denied' => (int)$row['denied_count'],
 			'ids' => $ids,
 			'types' => $types ?: new \stdClass(),
-			'setId' => $row['set_id'] !== null ? (int)$row['set_id'] : null,
 			'returnUrl' => $row['return_url'] !== null ? (string)$row['return_url'] : null,
-			'createdOn' => Plugin::isoDate((int)$row['created_on']),
 		];
 	}
 
@@ -192,7 +184,7 @@ final class Selection
 		return [array_map('intval', array_values($list)), mb_substr($title, 0, 255), $findType !== null && $findType !== '' ? (string)$findType : null];
 	}
 
-	public static function purge(): void
+	private static function purge(): void
 	{
 		$ttl = 3600 * (int)Settings::get('selectionRetentionHours');
 		Schema::db()->query('DELETE FROM labelstudio_selections WHERE created_on < ?', [time() - $ttl]);

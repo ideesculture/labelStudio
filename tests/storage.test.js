@@ -1,55 +1,40 @@
-// Local storage in the plugin: legacy keys purged, draft removed on closing, every access protected
+// Local storage in the plugin: draft removed on closing, every access protected
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { clearBoot, json, setBoot, trackListeners } from './helpers.js'
 
 const PLUGIN_BOOT = {
   apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] },
   rights: { print: true, editTemplates: true, manageShared: false, configure: false },
   schema: { state: 'ok' }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
 }
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
-let stopApp
+let stopListeners
 
 beforeEach(() => {
   localStorage.clear()
+  stopListeners = trackListeners()
   vi.resetModules()
   history.replaceState(null, '', location.pathname)
   vi.stubGlobal('fetch', vi.fn(async () => json({ ok: true, data: { fields: [], groups: [], records: [] } })))
 })
 
 afterEach(() => {
-  stopApp?.()
-  stopApp = null
+  stopListeners()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
 })
 
 const draftKeys = () => ['labelstudio.template.v1', 'labelstudio.template.origin.v1'].filter((k) => localStorage.getItem(k) !== null)
 
 describe('local storage of the plugin', () => {
-  it('removes the copy of the server library left by earlier versions', async () => {
-    localStorage.setItem('labelstudio.library.v1', JSON.stringify([{ id: 's1', name: 'Shared template' }]))
-    window.LABELSTUDIO_BOOT = structuredClone(PLUGIN_BOOT)
-    const { initApp } = await import('../src/startup.js')
-    stopApp = initApp()
-    expect(localStorage.getItem('labelstudio.library.v1')).toBeNull()
-  })
-
-  it('leaves the library of the demo alone', async () => {
-    localStorage.setItem('labelstudio.library.v1', '[]')
-    const { initApp } = await import('../src/startup.js')
-    stopApp = initApp()
-    expect(localStorage.getItem('labelstudio.library.v1')).toBe('[]')
-  })
-
   // Template opened from the library without unsaved change, its draft written
   async function pluginWithSavedTemplate() {
-    window.LABELSTUDIO_BOOT = structuredClone(PLUGIN_BOOT)
+    setBoot(PLUGIN_BOOT)
     const { initApp } = await import('../src/startup.js')
     const store = await import('../src/store.js')
     const { writeDraft } = await import('../src/editor/draft.js')
     const { createDefaultTemplate } = await import('../src/lib/template.js')
-    stopApp = initApp()
+    initApp()
     store.openTemplate({ ...createDefaultTemplate(), id: 's1', name: 'Saved template' })
     writeDraft(JSON.stringify(store.state.template))
     expect(store.dirty.value).toBe(false)
@@ -63,7 +48,7 @@ describe('local storage of the plugin', () => {
     fetch.mockImplementation(async () => ({ status: 401, headers: new Headers({ 'Content-Type': 'text/html' }) }))
     await expect(api.get('Templates')).rejects.toMatchObject({ code: 'SESSION_EXPIRED' })
     expect(draftKeys()).toHaveLength(2)
-    await host.closeApp()
+    host.closeApp()
     expect(draftKeys()).toEqual([])
   })
 
@@ -79,7 +64,7 @@ describe('local storage of the plugin', () => {
     store.state.template.name = 'Changed, not saved'
     writeDraft(JSON.stringify(store.state.template))
     expect(store.dirty.value).toBe(true)
-    expect(await host.closeApp()).toBe(true)
+    host.closeApp()
     expect(draftKeys()).toHaveLength(2)
     host.navigateTo('/index.php')
     expect(draftKeys()).toHaveLength(2)
@@ -87,27 +72,28 @@ describe('local storage of the plugin', () => {
   })
 
   it('keeps the draft when the closing is cancelled, and in the demo', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(PLUGIN_BOOT)
+    setBoot(PLUGIN_BOOT)
     const { initApp } = await import('../src/startup.js')
     const { writeDraft } = await import('../src/editor/draft.js')
     const { closeApp, setCloseGuard } = await import('../src/lib/host.js')
-    stopApp = initApp()
+    initApp()
     vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() })
     writeDraft('{}')
     setCloseGuard(() => false)
-    expect(await closeApp()).toBe(false)
+    closeApp()
     expect(draftKeys()).toHaveLength(2)
     setCloseGuard(null)
 
-    stopApp()
-    delete window.LABELSTUDIO_BOOT
+    stopListeners()
+    stopListeners = trackListeners()
+    clearBoot()
     vi.resetModules()
     const demo = await import('../src/startup.js')
     const demoDraft = await import('../src/editor/draft.js')
     const demoHost = await import('../src/lib/host.js')
-    stopApp = demo.initApp()
+    demo.initApp()
     demoDraft.writeDraft('{}')
-    await demoHost.closeApp()
+    demoHost.closeApp()
     expect(draftKeys()).toHaveLength(2)
   })
 
@@ -119,10 +105,10 @@ describe('local storage of the plugin', () => {
     expect(storage.readItem('k')).toBeNull()
     const { initApp } = await import('../src/startup.js')
     const { state } = await import('../src/store.js')
-    expect(() => { stopApp = initApp() }).not.toThrow()
+    expect(initApp).not.toThrow()
     state.ui.view = 'sheet'
     await Promise.resolve()
-    const library = await import('../src/lib/library.js')
-    await expect(library.localStorageAdapter.writeAll([])).rejects.toThrow(/storage full or unavailable/)
+    const { saveToLibrary } = await import('../src/lib/library.js')
+    await expect(saveToLibrary(state.template, 'user')).rejects.toThrow(/storage full or unavailable/)
   })
 })

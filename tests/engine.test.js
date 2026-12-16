@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements: the engine is evaluated before lib/engine.js looks for it
-const renderJs = fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')
-new Function(renderJs).call(window)
+// before lib/engine.js looks for it
+loadPrintEngine()
 const { lsp, computeLayout, paginate, pageCount, labelCount } = await import('../src/lib/engine.js')
 
 const label = { width: 70, height: 37 }

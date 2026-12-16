@@ -7,9 +7,8 @@ const props = defineProps({
   stroke: { type: [Number, String], default: 1.75 },
 })
 
-// 24 x 24 stroke icons: lists of path definitions
+// 24 x 24 stroke icons: lists of path definitions. An element type is also the name of its icon
 const ICONS = {
-  close: ['M6 6l12 12', 'M18 6 6 18'],
   refresh: ['M20 11a8 8 0 0 0-14.9-3.9L4 8', 'M4 4v4h4', 'M4 13a8 8 0 0 0 14.9 3.9L20 16', 'M20 20v-4h-4'],
   clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M12 7v5l3 2'],
   globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M3 12h18', 'M12 3a14 14 0 0 1 0 18', 'M12 3a14 14 0 0 0 0 18'],

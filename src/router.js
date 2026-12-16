@@ -16,7 +16,7 @@ const NAMES = { imprimer: 'print', editeur: 'editor', configuration: 'config', i
 const PATHS = { print: 'imprimer', editor: 'editeur', config: 'configuration', install: 'installation' }
 
 // From the start-up state, which the installation screen refreshes; the demo allows everything
-const ALL_RIGHTS = { print: true, editTemplates: true, manageShared: true, configure: true }
+const ALL_RIGHTS = { editTemplates: true, manageShared: true, configure: true }
 export const status = reactive({
   schema: computed(() => (apiMode ? (boot.schema && boot.schema.state) || 'error' : 'ok')),
   engine: computed(() => (apiMode ? (boot.engine && boot.engine.state) || 'missing' : 'ok')),
@@ -50,19 +50,18 @@ function parse() {
   if (device.tablet && (route.name === 'editor' || route.name === 'config')) return redirect('print', t('Templates can only be edited on a computer'))
   if (route.name === 'editor' && !editAllowed()) return redirect('print', t('You are not allowed to edit templates'))
 }
-/** Also follows the changes of the address; returns the function that stops following them. */
+/** Also follows the changes of the address. */
 export function initRouter() {
   // demo only: the plugin has a real selection
   const from = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('from') : null
   Object.assign(ctx, { from: CONTEXTS[from] ? from : 'set', fromUrl: !!CONTEXTS[from] })
   parse()
   window.addEventListener('hashchange', parse)
-  return () => window.removeEventListener('hashchange', parse)
 }
 
 /** param: template id (print, editor) or table (configuration). */
 export function go(name, param = null) {
-  const target = '#/' + (PATHS[name] || 'imprimer') + (param ? '/' + param : '')
+  const target = '#/' + PATHS[name] + (param ? '/' + param : '')
   if (location.hash === target) parse()
   else location.hash = target
 }

@@ -33,7 +33,7 @@ class LsApiController extends ActionController
 	private const MAX_SAMPLE = 50;
 
 	/** POST actions that read many records, rate limited per user. */
-	private const READ_LIMITED = ['Records', 'Selection', 'FieldPreview'];
+	private const READ_LIMITED = ['Records', 'Selection'];
 
 	/** Limits read from conf/labelstudio.conf: [default, min, max]. */
 	public const QUOTAS = [
@@ -55,10 +55,7 @@ class LsApiController extends ActionController
 		'Tables' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
 		'Fields' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
 		'FieldsSave' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => true, 'engineFree' => false],
-		'FieldPreview' => ['methods' => ['POST'], 'right' => 'configure', 'schema' => true, 'write' => false, 'engineFree' => false],
-		'Groups' => ['methods' => ['GET'], 'right' => 'manageShared', 'schema' => true, 'write' => false, 'engineFree' => false],
 		'Templates' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
-		'Template' => ['methods' => ['GET'], 'right' => 'print', 'schema' => true, 'write' => false, 'engineFree' => false],
 		'TemplateSave' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false],
 		'TemplateDelete' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false],
 		'TemplateDuplicate' => ['methods' => ['POST'], 'right' => 'editTemplates', 'schema' => true, 'write' => true, 'engineFree' => false],
@@ -87,10 +84,7 @@ class LsApiController extends ActionController
 	public function Tables(): void { $this->route('Tables'); }
 	public function Fields(): void { $this->route('Fields'); }
 	public function FieldsSave(): void { $this->route('FieldsSave'); }
-	public function FieldPreview(): void { $this->route('FieldPreview'); }
-	public function Groups(): void { $this->route('Groups'); }
 	public function Templates(): void { $this->route('Templates'); }
-	public function Template(): void { $this->route('Template'); }
 	public function TemplateSave(): void { $this->route('TemplateSave'); }
 	public function TemplateDelete(): void { $this->route('TemplateDelete'); }
 	public function TemplateDuplicate(): void { $this->route('TemplateDuplicate'); }
@@ -270,7 +264,6 @@ class LsApiController extends ActionController
 	{
 		$rights = Access::rights($user);
 		$engine = Engine::state();
-		$settings = Settings::all();
 		$schema = Schema::state();
 		$data = [
 			// Versions and migration details are for the configure right only.
@@ -281,21 +274,9 @@ class LsApiController extends ActionController
 			'rights' => $rights,
 			'csrfToken' => caGenerateCSRFToken($request),
 			'settings' => Settings::publicSettings(),
-			'limits' => [
-				'recordsPerRequest' => 1000,
-				'maxSelection' => (int)$settings['maxSelection'],
-				'maxLabelsServer' => (int)$settings['maxLabelsServer'],
-				'maxPagesServer' => (int)$settings['maxPagesServer'],
-				'templateMaxBytes' => 5242880,
-				'imageMaxBytes' => 204800,
-			],
+			'limits' => ['recordsPerRequest' => RecordData::MAX_IDS],
 		];
 		if ($rights['configure']) {
-			$data['providence'] = [
-				'version' => defined('__CollectiveAccess__') ? (string)__CollectiveAccess__ : '',
-				'schemaRevision' => defined('__CollectiveAccess_Schema_Rev__') ? (int)__CollectiveAccess_Schema_Rev__ : 0,
-				'php' => PHP_VERSION,
-			];
 			// Cached result: no request to the web server here.
 			$data['exposure'] = Exposure::state(false);
 		}
@@ -309,7 +290,7 @@ class LsApiController extends ActionController
 
 	private function doEngineCheck(\ca_users $user): void
 	{
-		$engine = Engine::publicView(Engine::checkOnDemand(), true);
+		$engine = Engine::publicView(Engine::check(true), true);
 		$engine['exposure'] = Exposure::check();
 		$this->send(200, Http::ok($engine));
 	}
@@ -328,7 +309,7 @@ class LsApiController extends ActionController
 			return;
 		}
 		try {
-			$res = Schema::migrate($latest, (int)$user->getPrimaryKey());
+			Schema::migrate($latest, (int)$user->getPrimaryKey());
 		} catch (LockException $e) {
 			$this->fail('CONFLICT', I18n::t('error.CONFLICT_MIGRATE'));
 			return;
@@ -338,7 +319,7 @@ class LsApiController extends ActionController
 			$this->fail('INTERNAL_ERROR', I18n::t('api.migrate.failed', ['requestId' => Plugin::requestId()]));
 			return;
 		}
-		$this->send(200, Http::ok($res));
+		$this->send(200, Http::ok(null));
 	}
 
 	private function doSettings(\ca_users $user): void
@@ -366,7 +347,7 @@ class LsApiController extends ActionController
 		if ($changed) {
 			EventLog::sys('config.settings', 'labelstudio settings changed', ['keys' => $changed]);
 		}
-		$this->send(200, Http::ok(Settings::all()));
+		$this->send(200, Http::ok(null));
 	}
 
 	private function tableParam(mixed $value): string
@@ -387,7 +368,7 @@ class LsApiController extends ActionController
 		return trim($value);
 	}
 
-	private function getInt(string $name, ?int $default = null): ?int
+	private function getInt(string $name, int $default): int
 	{
 		$v = $this->getString($name);
 		if ($v === '') {
@@ -426,7 +407,7 @@ class LsApiController extends ActionController
 			throw new ApiException('BAD_REQUEST', I18n::t('api.fields.mode'));
 		}
 		$fields = $mode === 'config' ? FieldCatalog::merged($table, $type) : FieldCatalog::forEditor($user, $table, $type);
-		$this->send(200, Http::ok(['table' => $table, 'type' => $type, 'fields' => $fields]));
+		$this->send(200, Http::ok(['fields' => $fields]));
 	}
 
 	private function doFieldsSave(\ca_users $user): void
@@ -442,67 +423,13 @@ class LsApiController extends ActionController
 		if ($errors) {
 			throw new ApiException('VALIDATION_FAILED', null, ['errors' => $errors]);
 		}
-		$merged = FieldCatalog::merged($table, $type);
 		$enabled = count(array_filter($body['fields'], static fn ($f): bool => !empty($f['enabled'])));
-		$custom = count(array_filter($merged, static fn (array $f): bool => $f['source'] === 'custom' && ($f['typeCode'] ?? null) === $type));
+		// Only added fields have a definition.
+		$custom = count(array_filter($body['fields'], static fn (array $f): bool => isset($f['definition'])));
 		EventLog::sys('config.fields', sprintf('Fields of %s (%s) saved', $table, $type ?? 'all types'), [
 			'table' => $table, 'type' => $type, 'enabled' => $enabled, 'disabled' => count($body['fields']) - $enabled, 'custom' => $custom,
 		]);
-		$this->send(200, Http::ok(['fields' => $merged]));
-	}
-
-	private function doFieldPreview(\ca_users $user): void
-	{
-		$body = $this->body ?? [];
-		$this->checkKeys($body, ['table', 'definition', 'id']);
-		$table = $this->tableParam($body['table'] ?? null);
-		$def = $body['definition'] ?? null;
-		if (!is_array($def)) {
-			throw new ApiException('BAD_REQUEST', I18n::t('api.preview.definition_expected'));
-		}
-		$errors = TemplateValidator::validateFieldDef($def, '/definition');
-		if ($errors) {
-			throw new ApiException('VALIDATION_FAILED', null, ['errors' => $errors]);
-		}
-		if (($def['kind'] ?? '') === 'bundle' && strpos((string)$def['bundle'], $table . '.') !== 0) {
-			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/definition/bundle', 'message' => I18n::t('api.preview.bundle_prefix', ['table' => $table])]]]);
-		}
-		if (($msg = FieldCatalog::freeTemplateRefusal($table, $def)) !== null) {
-			throw new ApiException('VALIDATION_FAILED', $msg, ['errors' => [['path' => '/definition/template', 'message' => $msg]]]);
-		}
-		if (isset($body['id'])) {
-			if (!is_int($body['id'])) {
-				throw new ApiException('BAD_REQUEST', I18n::t('api.id_integer'));
-			}
-			$id = $body['id'];
-		} else {
-			$id = $this->lastReadableRecord($user, $table);
-		}
-		$key = ($def['kind'] === 'bundle') ? (string)$def['bundle'] : 't_essai';
-		$res = $id ? RecordData::fetch($user, $table, [$id], [$key => $def]) : ['records' => []];
-		if (!$res['records']) {
-			throw new ApiException('NOT_FOUND', I18n::t('api.preview.record_not_found'));
-		}
-		$rec = $res['records'][0];
-		$this->send(200, Http::ok(['id' => $rec['id'], 'title' => $rec['title'], 'value' => (string)(((array)$rec['values'])[$key] ?? '')]));
-	}
-
-	/** Latest record in the change log that the user can read, else the highest readable id. */
-	private function lastReadableRecord(\ca_users $user, string $table): ?int
-	{
-		$db = Schema::db();
-		$candidates = [];
-		$res = $db->query('SELECT logged_row_id FROM ca_change_log WHERE logged_table_num = ? ORDER BY log_id DESC LIMIT 200', [(int)\Datamodel::getTableNum($table)]);
-		while ($res && $res->nextRow()) {
-			$candidates[] = (int)$res->get('logged_row_id');
-		}
-		$t = \Datamodel::getInstanceByTableName($table, true);
-		$res = $db->query('SELECT ' . $t->primaryKey() . ' AS id FROM ' . $table . ($t->hasField('deleted') ? ' WHERE deleted = 0' : '') . ' ORDER BY ' . $t->primaryKey() . ' DESC LIMIT 200');
-		while ($res && $res->nextRow()) {
-			$candidates[] = (int)$res->get('id');
-		}
-		[$ok] = Access::filterReadable($user, $table, array_values(array_unique($candidates)));
-		return $ok[0] ?? null;
+		$this->send(200, Http::ok(['fields' => FieldCatalog::merged($table, $type)]));
 	}
 
 	/** @return list<int> */
@@ -519,46 +446,19 @@ class LsApiController extends ActionController
 		return array_slice(array_values($ok), 0, $count);
 	}
 
-	private function doGroups(\ca_users $user): void
-	{
-		$this->send(200, Http::ok(TemplateStore::groupsFor($user)));
-	}
-
 	private function doTemplates(\ca_users $user): void
 	{
 		$table = $this->getString('table');
 		if ($table !== '') {
 			$this->tableParam($table);
 		}
-		$scope = $this->getString('scope');
-		if ($scope !== '' && !in_array($scope, ['user', 'group', 'global'], true)) {
-			throw new ApiException('BAD_REQUEST', I18n::t('api.templates.scope'));
-		}
-		$q = $this->getString('q');
-		if (mb_strlen($q) > 100) {
-			throw new ApiException('BAD_REQUEST', I18n::t('api.templates.q_too_long'));
-		}
 		$offset = $this->getInt('offset', 0);
 		$limit = $this->getInt('limit', TemplateStore::LIST_DEFAULT);
 		if ($offset < 0 || $limit < 1 || $limit > TemplateStore::LIST_MAX) {
 			throw new ApiException('BAD_REQUEST', I18n::t('api.templates.paging'));
 		}
-		$types = $this->getString('types');
-		[$list, $total] = TemplateStore::listVisible($user, [
-			'table' => $table, 'scope' => $scope, 'q' => $q, 'withJson' => $this->getString('withJson') === '1',
-			'types' => $types !== '' ? array_map('trim', explode(',', $types)) : [], 'offset' => $offset, 'limit' => $limit,
-		]);
-		$this->send(200, Http::ok($list, ['total' => $total, 'offset' => $offset, 'limit' => $limit]));
-	}
-
-	private function doTemplate(\ca_users $user): void
-	{
-		$id = $this->getInt('id');
-		if ($id === null) {
-			throw new ApiException('BAD_REQUEST', I18n::t('api.id_expected'));
-		}
-		$row = TemplateStore::getVisible($user, $id);
-		$this->send(200, Http::ok(TemplateStore::toApi($user, $row, true)));
+		[$list, $total] = TemplateStore::listVisible($user, $table, $offset, $limit);
+		$this->send(200, Http::ok($list, ['total' => $total]));
 	}
 
 	private function doTemplateSave(\ca_users $user): void
@@ -572,7 +472,8 @@ class LsApiController extends ActionController
 
 	private function doTemplateDelete(\ca_users $user): void
 	{
-		$this->send(200, Http::ok(['id' => TemplateStore::delete($user, $this->body ?? [])]));
+		TemplateStore::delete($user, $this->body ?? []);
+		$this->send(200, Http::ok(null));
 	}
 
 	private function doTemplateDuplicate(\ca_users $user): void
@@ -589,7 +490,7 @@ class LsApiController extends ActionController
 		$this->send(200, Http::ok(Selection::create($user, $this->body ?? [], $this->request)));
 	}
 
-	/** @return array{0: array<string, array<string, mixed>>, 1: array<string, string>, 2: array<string, mixed>|null} */
+	/** @return array{0: array<string, array<string, mixed>>, 1: array<string, string>} [authorised, errors] */
 	private function requestedFields(\ca_users $user, string $table, array $body): array
 	{
 		if (isset($body['templateId']) && isset($body['fields'])) {
@@ -604,16 +505,11 @@ class LsApiController extends ActionController
 				throw new ApiException('BAD_REQUEST', I18n::t('api.template_other_table'));
 			}
 			$fields = TemplateStore::fieldsOf($row);
-			[$ok, $errors] = RecordData::authorize($user, $table, $fields, $fields);
-			return [$ok, $errors, $row];
+			return RecordData::authorize($user, $table, $fields, $fields);
 		}
 		$list = $body['fields'] ?? [];
 		if (!is_array($list) || count($list) > RecordData::MAX_FIELDS) {
 			throw new ApiException(is_array($list) ? 'TOO_LARGE' : 'BAD_REQUEST', I18n::t('api.fields.too_many'), ['limit' => RecordData::MAX_FIELDS]);
-		}
-		$catalog = [];
-		foreach (FieldCatalog::merged($table, null) as $f) {
-			$catalog[$f['key']] = FieldCatalog::definitionOf($f);
 		}
 		$fields = [];
 		$errors = [];
@@ -623,28 +519,14 @@ class LsApiController extends ActionController
 				throw new ApiException('BAD_REQUEST', I18n::t('api.fields.invalid_key', ['index' => $i]));
 			}
 			$def = $item['definition'] ?? null;
-			if ($def === null) {
-				if (!isset($catalog[$key])) {
-					// Field of a specific type: search all types.
-					foreach (FieldCatalog::typeRows($table) as $tr) {
-						foreach (FieldCatalog::merged($table, $tr['idno']) as $f) {
-							$catalog[$f['key']] ??= FieldCatalog::definitionOf($f);
-						}
-					}
-				}
-				if (!isset($catalog[$key])) {
-					$errors[$key] = I18n::t('api.fields.unknown_field');
-					continue;
-				}
-				$def = $catalog[$key];
-			} elseif (!is_array($def) || TemplateValidator::validateFieldDef($def, '/fields/' . $i . '/definition')) {
+			if (!is_array($def) || TemplateValidator::validateFieldDef($def, '/fields/' . $i . '/definition')) {
 				$errors[$key] = I18n::t('api.fields.invalid_definition');
 				continue;
 			}
 			$fields[$key] = $def;
 		}
 		[$ok, $authErrors] = RecordData::authorize($user, $table, $fields, null);
-		return [$ok, $errors + $authErrors, null];
+		return [$ok, $errors + $authErrors];
 	}
 
 	private function doRecords(\ca_users $user): void
@@ -661,7 +543,7 @@ class LsApiController extends ActionController
 			if (!$ids) {
 				[, $fieldErrors] = $this->requestedFields($user, $table, $body);
 				$this->send(200, Http::ok([
-					'table' => $table, 'records' => [], 'denied' => [], 'missing' => [],
+					'records' => [], 'denied' => [], 'missing' => [],
 					'fieldErrors' => $fieldErrors ?: new \stdClass(),
 				]));
 				return;
@@ -691,7 +573,7 @@ class LsApiController extends ActionController
 		}
 		unset($rec);
 		$this->send(200, Http::ok([
-			'table' => $table, 'records' => $res['records'], 'denied' => $res['denied'], 'missing' => $res['missing'],
+			'records' => $res['records'], 'denied' => $res['denied'], 'missing' => $res['missing'],
 			'fieldErrors' => $fieldErrors ?: new \stdClass(),
 		]));
 	}
@@ -699,7 +581,7 @@ class LsApiController extends ActionController
 	private function doJobs(\ca_users $user): void
 	{
 		$body = $this->body ?? [];
-		$this->checkKeys($body, ['templateId', 'revision', 'template', 'table', 'sel', 'ids', 'sheet', 'inputs', 'mode', 'purpose', 'device', 'context']);
+		$this->checkKeys($body, ['templateId', 'revision', 'template', 'table', 'sel', 'ids', 'sheet', 'device', 'context']);
 		Jobs::housekeeping();
 		$userId = (int)$user->getPrimaryKey();
 		$maxActive = self::quota('max_active_jobs_per_user');
@@ -725,16 +607,12 @@ class LsApiController extends ActionController
 				throw new ApiException('BAD_REQUEST', I18n::t('api.ids_integers'));
 			}
 		}
-		$purpose = $body['purpose'] ?? 'print';
-		if (!in_array($purpose, ['print', 'preview'], true) || (($body['mode'] ?? 'filled') !== 'filled')) {
-			throw new ApiException('BAD_REQUEST', I18n::t('api.jobs.purpose_mode'));
-		}
 		foreach (['device' => ['desktop', 'tablet'], 'context' => ['record', 'ids', 'set', 'find', 'editor', 'file']] as $k => $allowed) {
 			if (isset($body[$k]) && !in_array($body[$k], $allowed, true)) {
 				throw new ApiException('BAD_REQUEST', I18n::t('api.invalid_param', ['name' => $k]));
 			}
 		}
-		if (isset($body['sel']) && $body['sel'] !== null && (!is_string($body['sel']) || !preg_match('/^[0-9a-f]{32}$/', $body['sel']))) {
+		if (isset($body['sel']) && (!is_string($body['sel']) || !preg_match('/^[0-9a-f]{32}$/', $body['sel']))) {
 			throw new ApiException('BAD_REQUEST', I18n::t('api.invalid_param', ['name' => 'sel']));
 		}
 		$templateId = $body['templateId'] ?? null;
@@ -796,30 +674,21 @@ class LsApiController extends ActionController
 				$sheet['orientation'] = $choices['orientation'];
 			}
 		}
-		$inputs = $body['inputs'] ?? [];
-		if (!is_array($inputs)) {
-			throw new ApiException('BAD_REQUEST', I18n::t('api.jobs.inputs_object'));
-		}
-		foreach ($inputs as $k => $v) {
-			if (!is_string($v) || mb_strlen($v) > 2000) {
-				throw new ApiException('BAD_REQUEST', I18n::t('api.jobs.inputs_too_long'));
-			}
-		}
 		$grid = SheetGrid::count($sheet, (array)($template['label'] ?? []), count($ids));
 		$maxLabels = (int)Settings::get('maxLabelsServer');
 		$maxPages = (int)Settings::get('maxPagesServer');
-		if ($purpose === 'print' && ($grid['labels'] > $maxLabels || $grid['pages'] > $maxPages)) {
+		if ($grid['labels'] > $maxLabels || $grid['pages'] > $maxPages) {
 			throw new ApiException('TOO_LARGE', I18n::t('api.jobs.too_large', ['labels' => (int)$grid['labels'], 'pages' => (int)$grid['pages'], 'maxLabels' => $maxLabels, 'maxPages' => $maxPages]),
 				['limit' => $grid['labels'] > $maxLabels ? $maxLabels : $maxPages]);
 		}
 		$request = [
-			'template' => $template, 'sheet' => $sheet, 'ids' => array_values($ids), 'inputs' => $inputs,
+			'template' => $template, 'sheet' => $sheet, 'ids' => array_values($ids),
 			'today' => self::formatToday((string)Settings::get('dateFormat')),
 			'table' => $table, 'context' => $body['context'] ?? null, 'device' => $body['device'] ?? null,
 			'revision' => $row ? (int)$row['revision'] : null,
 			'set_id' => null, 'fields' => $okFields, 'emptyFields' => array_keys($fieldErrors),
 		];
-		if (isset($body['sel']) && is_string($body['sel'])) {
+		if (isset($body['sel'])) {
 			$selRow = Selection::row($body['sel']);
 			if ($selRow && (int)$selRow['user_id'] === (int)$user->getPrimaryKey() && $selRow['set_id'] !== null) {
 				$request['set_id'] = (int)$selRow['set_id'];
@@ -827,9 +696,9 @@ class LsApiController extends ActionController
 		}
 		$name = (string)($row['name'] ?? ($template['name'] ?? 'labelstudio'));
 		$key = Jobs::create($request, (int)$user->getPrimaryKey(), $row ? (int)$row['template_id'] : null, $name,
-			(int)\Datamodel::getTableNum($table), isset($body['sel']) && is_string($body['sel']) ? $body['sel'] : null, $purpose);
+			(int)\Datamodel::getTableNum($table), $body['sel'] ?? null);
 		RateLimit::add('jobs', $userId);
-		$sync = $purpose === 'preview' || $grid['pages'] <= (int)Settings::get('syncMaxPages') || !function_exists('fastcgi_finish_request');
+		$sync = $grid['pages'] <= (int)Settings::get('syncMaxPages') || !function_exists('fastcgi_finish_request');
 		if ($sync) {
 			// Run only our own job before answering. The rest of the queue runs after the answer
 			// with PHP-FPM; without it, each owner runs their job through GET Job.
@@ -837,11 +706,11 @@ class LsApiController extends ActionController
 			if (Jobs::queuedCount() > 0) {
 				Jobs::continueAfterResponse();
 			}
-			$this->send(200, Http::ok(Jobs::toApi((array)Jobs::row($key)), $fieldErrors ? ['fieldErrors' => $fieldErrors] : null));
+			$this->send(200, Http::ok(Jobs::toApi((array)Jobs::row($key))));
 			return;
 		}
 		Jobs::continueAfterResponse();
-		$this->send(202, Http::ok(Jobs::toApi((array)Jobs::row($key)), $fieldErrors ? ['fieldErrors' => $fieldErrors] : null));
+		$this->send(202, Http::ok(Jobs::toApi((array)Jobs::row($key))));
 	}
 
 	public static function formatToday(string $format): string
@@ -902,9 +771,7 @@ class LsApiController extends ActionController
 		if (Http::streamFile($this->response, $real) === -1) {
 			// Purged since the check: nothing was sent yet, so the error can replace the headers.
 			foreach (['Content-Disposition', 'Content-Length'] as $h) {
-				if (method_exists($this->response, 'clearHeader')) {
-					$this->response->clearHeader($h);
-				}
+				$this->response->clearHeader($h);
 			}
 			throw new ApiException('JOB_EXPIRED');
 		}
@@ -931,7 +798,7 @@ class LsApiController extends ActionController
 		if ($event === 'print.browser' && Settings::get('singlePageEngine') !== 'browser') {
 			throw new ApiException('BAD_REQUEST', I18n::t('api.log.browser_only'));
 		}
-		$this->checkKeys($data, ['templateId', 'templateName', 'table', 'sel', 'context', 'setId', 'records', 'labels', 'pages', 'copies', 'durationMs', 'device', 'message', 'where']);
+		$this->checkKeys($data, ['templateId', 'templateName', 'table', 'sel', 'context', 'records', 'labels', 'pages', 'copies', 'durationMs', 'device', 'message', 'where']);
 		$wait = RateLimit::hit('log', (int)$user->getPrimaryKey(), self::LOG_PER_MINUTE);
 		if ($wait !== null) {
 			$this->rateLimited($wait, I18n::t('api.log.rate_limited'));
@@ -955,12 +822,12 @@ class LsApiController extends ActionController
 			EventLog::sys('print.browser', sprintf('%s printed %d labels in the browser (%s, template "%s")',
 				(string)$user->get('user_name'), (int)($int($data['labels'] ?? null) ?? 0), $table ?? '?', $templateName ?? '?'), [
 				'template_id' => $int($data['templateId'] ?? null), 'template' => $templateName, 'table' => $table,
-				'context' => $str($data['context'] ?? null, 20), 'set_id' => $int($data['setId'] ?? null),
+				'context' => $str($data['context'] ?? null, 20),
 				'records' => $int($data['records'] ?? null), 'labels' => $int($data['labels'] ?? null), 'pages' => $int($data['pages'] ?? null),
 				'copies' => $int($data['copies'] ?? null), 'device' => $str($data['device'] ?? null, 20), 'duration_ms' => $int($data['durationMs'] ?? null),
 				'mode' => 'browser',
 			]);
 		}
-		$this->send(200, Http::ok(['logged' => true]));
+		$this->send(200, Http::ok(null));
 	}
 }

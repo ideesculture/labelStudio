@@ -1,7 +1,7 @@
 // The rendering engine (print/render.js) is shared by the editor preview, the print screen and the wkhtmltopdf PDF
 import { ref } from 'vue'
 import { PRINT_SOURCES } from '../data/printSources.js'
-import { boot } from './api.js'
+import { boot, apiMode } from './api.js'
 import { t } from './i18n.js'
 import '../../providencePlugin/labelStudio/print/print.css'
 
@@ -14,7 +14,7 @@ function inlineScript(code, id) {
   document.head.appendChild(s)
 }
 
-/** base: LABELSTUDIO_BOOT.printBase */
+/** base: printBase of the start-up data */
 export function printFileUrl(base, name) {
   return new URL(String(base).replace(/\/?$/, '/') + name, location.href).href
 }
@@ -41,7 +41,7 @@ let engineLoad = Promise.resolve()
 /** Keeps the engine loaded by the host page; otherwise loads it by URL (plugin) or runs the bundled copy (demo). */
 export function initEngine() {
   if (window.LabelStudioPrint) return
-  if (boot && boot.printBase) {
+  if (boot?.printBase) {
     engineLoad = loadPrintScripts(document, boot.printBase)
   } else if (PRINT_SOURCES) {
     if (!window.qrcode) inlineScript(PRINT_SOURCES.qrcode, 'ls-qrcode')
@@ -61,9 +61,9 @@ let fontsRequested = false
 // Past it, text is measured with whatever has loaded
 const FONTS_TIMEOUT_MS = 8000
 
-/** LABELSTUDIO_BOOT.fontsBase, or the fonts of the demo. */
+/** fontsBase of the start-up data, or the fonts of the demo. */
 export function defaultFontBase() {
-  if (boot && boot.fontsBase) return boot.fontsBase.replace(/\/?$/, '/')
+  if (boot?.fontsBase) return boot.fontsBase.replace(/\/?$/, '/')
   return import.meta.env.BASE_URL + 'fonts/ttf/'
 }
 
@@ -92,7 +92,7 @@ export function fontFacesFor(win, base) {
  * @param {Window} [win]
  */
 export function browserTooOld(win = window) {
-  if (!(boot && boot.apiBase)) return null
+  if (!apiMode) return null
   const w = /** @type {any} */ (win)
   const ok = typeof w.CSSStyleSheet === 'function' && typeof w.CSSStyleSheet.prototype.replaceSync === 'function'
     && typeof w.Document === 'function' && 'adoptedStyleSheets' in w.Document.prototype
@@ -110,7 +110,7 @@ export function initFonts() {
   if (fontFaces) {
     for (const f of fontFaces) document.fonts.add(f)
   } else if (!tooOld) {
-    lsp().injectFontFaces(base, [])
+    lsp().injectFontFaces(base)
   }
   const faces = []
   for (const fam of Object.keys(lsp().fontFaces)) {

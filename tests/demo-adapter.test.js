@@ -13,10 +13,14 @@ describe('demonstration adapter', () => {
     })
   }
 
-  it('gives the installation screen of the demo a schema and an engine in service', async () => {
-    const { DEMO_STATUS } = await import('../src/data/demo.js')
-    expect(DEMO_STATUS.schema.state).toBe('ok')
-    expect(DEMO_STATUS.engine.state).toBe('ok')
+  it('shows an engine in service on the installation screen of the demo', async () => {
+    const { createApp } = await import('vue')
+    const { default: InstallScreen } = await import('../src/components/InstallScreen.vue')
+    const el = document.createElement('div')
+    const app = createApp(InstallScreen)
+    app.mount(el)
+    expect(el.querySelector('.kv dd').className).toBe('ok')
+    app.unmount()
   })
 
   it('leaves the plugin build without fields, examples or vocabulary of the demo', async () => {

@@ -1,9 +1,7 @@
 // In the plugin, no script or style is given as text: a strict CSP must allow the printing frame
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
+import { clearBoot, loadPrintEngine, setBoot } from './helpers.js'
 
-const renderJs = fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')
 
 // Records what is added to it; scripts and style sheets "load" at once
 function fakeWindow({ withQrcode = false, fontFace = true } = {}) {
@@ -27,11 +25,11 @@ const BOOT = { apiBase: '/api', csrfToken: 'x', printBase: '/ca/index.php/labelS
 
 beforeEach(() => {
   vi.resetModules()
-  new Function(renderJs).call(window)
+  loadPrintEngine()
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
 })
 
 describe('engine loaded by URL', () => {
@@ -55,7 +53,7 @@ describe('engine loaded by URL', () => {
   })
 
   it('prepares the printing frame of the plugin without inline script or style', async () => {
-    window.LABELSTUDIO_BOOT = BOOT
+    setBoot(BOOT)
     const { prepareFrame } = await import('../src/lib/printing.js')
     const { win, doc, added } = fakeWindow()
     const full = { v: 1, mode: 'screen', fontBase: 'https://h/fonts/', sheet: {} }
@@ -72,7 +70,7 @@ describe('engine loaded by URL', () => {
   })
 
   it('never falls back on a <style> of fonts in the plugin', async () => {
-    window.LABELSTUDIO_BOOT = BOOT
+    setBoot(BOOT)
     const { prepareFrame } = await import('../src/lib/printing.js')
     const { win, added } = fakeWindow({ fontFace: false })
     await expect(prepareFrame(win, { v: 1, fontBase: 'https://h/fonts/' }, { w: 100, h: 50 })).rejects.toThrow(/too old/)
@@ -81,7 +79,7 @@ describe('engine loaded by URL', () => {
 
   it('loads the engine by URL at start-up when the host page has not', async () => {
     delete window.LabelStudioPrint
-    window.LABELSTUDIO_BOOT = BOOT
+    setBoot(BOOT)
     const appended = []
     const spy = vi.spyOn(document.head, 'appendChild').mockImplementation((el) => {
       appended.push(el)

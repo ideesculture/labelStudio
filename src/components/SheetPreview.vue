@@ -45,8 +45,6 @@ const { zoomTo, stepZoom, fit, onWheel, startPan, panning, zoomCommands } = useZ
 })
 // for the shortcuts of EditorScreen
 defineExpose(zoomCommands)
-// Space bar or middle button
-const onDown = (e) => startPan(e)
 
 function setStart(pageIndex, cell) {
   if (pageIndex !== 0 || state.ui.spaceDown) return
@@ -58,7 +56,7 @@ const mm = (v) => v + 'mm'
 
 <template>
   <div class="sheetview" :class="{ space: state.ui.spaceDown, panning }">
-    <div ref="vp" class="viewport scroll" data-space-pan @wheel="onWheel" @pointerdown="onDown">
+    <div ref="vp" class="viewport scroll" data-space-pan @wheel="onWheel" @pointerdown="startPan">
       <div class="pages">
         <div v-if="!layout.perPage" class="empty">
           <Icon name="warning" :size="18" />

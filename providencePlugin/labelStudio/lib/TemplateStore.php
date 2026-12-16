@@ -12,21 +12,6 @@ final class TemplateStore
 {
 	public const LIST_DEFAULT = 200;
 	public const LIST_MAX = 500;
-	public const PREVIEW_MAX = 60000;
-
-	private const PREVIEW_SIGNATURES = ['png' => "\x89PNG\r\n\x1A\n", 'jpeg' => "\xFF\xD8\xFF"];
-
-	/** PNG or JPEG data: URI in strict base64, whose content matches the declared type. */
-	public static function isValidPreview(mixed $preview): bool
-	{
-		if (!is_string($preview) || strlen($preview) > self::PREVIEW_MAX
-			|| !preg_match('#^data:image/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$#D', $preview, $m) || strlen($m[2]) % 4 !== 0) {
-			return false;
-		}
-		$bin = base64_decode($m[2], true);
-		$signature = self::PREVIEW_SIGNATURES[$m[1]];
-		return is_string($bin) && strncmp($bin, $signature, strlen($signature)) === 0;
-	}
 
 	private static function db(): \Db
 	{
@@ -85,27 +70,19 @@ final class TemplateStore
 	}
 
 	/**
-	 * @param array<string, mixed> $f table, types (list of codes), scope, q, withJson, offset, limit
+	 * @param string $table '' for all active tables
 	 * @return array{0: list<array<string, mixed>>, 1: int}
 	 */
-	public static function listVisible(\ca_users $user, array $f): array
+	public static function listVisible(\ca_users $user, string $table, int $offset, int $limit): array
 	{
 		$where = ['deleted = 0'];
 		$params = [];
-		if (!empty($f['table'])) {
+		if ($table !== '') {
 			$where[] = 'table_num = ?';
-			$params[] = (int)\Datamodel::getTableNum((string)$f['table']);
+			$params[] = (int)\Datamodel::getTableNum($table);
 		} else {
 			$nums = array_map(static fn (string $t): int => (int)\Datamodel::getTableNum($t), FieldCatalog::activeTables());
 			$where[] = $nums ? 'table_num IN (' . implode(',', $nums) . ')' : '1 = 0';
-		}
-		if (!empty($f['scope'])) {
-			$where[] = 'scope = ?';
-			$params[] = (string)$f['scope'];
-		}
-		if (isset($f['q']) && $f['q'] !== '') {
-			$where[] = 'name LIKE ?';
-			$params[] = '%' . addcslashes((string)$f['q'], '%_\\') . '%';
 		}
 		// Same rules as isVisible(), in SQL.
 		$uid = (int)$user->getPrimaryKey();
@@ -118,33 +95,17 @@ final class TemplateStore
 			}
 			$where[] = '(' . implode(' OR ', $vis) . ')';
 		}
-		$cols = 'template_id, table_num, type_codes, name, description, scope, user_id, group_id, revision, origin_kind, origin_key, created_on, updated_on, updated_by, deleted'
-			. (!empty($f['withJson']) ? ', json, preview' : ', preview');
 		$res = self::db()->query(
-			'SELECT ' . $cols . ' FROM labelstudio_templates WHERE ' . implode(' AND ', $where)
+			'SELECT template_id, table_num, name, scope, user_id, group_id, revision, json FROM labelstudio_templates WHERE ' . implode(' AND ', $where)
 			. " ORDER BY FIELD(scope, 'global', 'group', 'user'), name, template_id",
 			$params
 		);
 		$rows = [];
-		$types = isset($f['types']) && is_array($f['types']) ? array_values(array_filter($f['types'], 'strlen')) : [];
 		while ($res && $res->nextRow()) {
-			$row = $res->getRow();
-			if ($types) {
-				$codes = json_decode((string)$row['type_codes'], true);
-				if (is_array($codes) && $codes && !array_intersect($codes, $types)) {
-					continue;
-				}
-			}
-			$rows[] = $row;
+			$rows[] = $res->getRow();
 		}
-		$total = count($rows);
-		$offset = max(0, (int)($f['offset'] ?? 0));
-		$limit = min(self::LIST_MAX, max(1, (int)($f['limit'] ?? self::LIST_DEFAULT)));
-		$out = [];
-		foreach (array_slice($rows, $offset, $limit) as $row) {
-			$out[] = self::toApi($user, $row, !empty($f['withJson']));
-		}
-		return [$out, $total];
+		$out = array_map([self::class, 'toApi'], array_slice($rows, $offset, $limit));
+		return [$out, count($rows)];
 	}
 
 	/** Hidden and missing templates give the same NOT_FOUND. @return array<string, mixed> */
@@ -165,41 +126,22 @@ final class TemplateStore
 	}
 
 	/** @return array<string, mixed> */
-	public static function toApi(\ca_users $user, array $row, bool $withJson): array
+	private static function toApi(array $row): array
 	{
 		$group = null;
 		if ($row['scope'] === 'group' && $row['group_id'] !== null) {
-			$g = self::groupInfo((int)$row['group_id']);
-			$group = $g
-				? ['id' => (int)$row['group_id'], 'code' => $g['code'], 'name' => $g['name'], 'member' => in_array((int)$row['group_id'], Access::groupIds($user), true)]
-				: ['id' => (int)$row['group_id'], 'code' => '', 'name' => I18n::t('template.deleted_group'), 'member' => false];
+			$id = (int)$row['group_id'];
+			$group = ['id' => $id, 'name' => self::groupInfo($id)['name'] ?? I18n::t('template.deleted_group')];
 		}
-		$out = [
+		return [
 			'id' => (int)$row['template_id'],
 			'name' => (string)$row['name'],
-			'description' => (string)($row['description'] ?? ''),
 			'table' => (string)\Datamodel::getTableName((int)$row['table_num']),
-			'types' => (array)(json_decode((string)$row['type_codes'], true) ?: []),
 			'scope' => (string)$row['scope'],
 			'group' => $group,
-			'owner' => ['id' => (int)$row['user_id'], 'name' => self::userName((int)$row['user_id'])],
 			'revision' => (int)$row['revision'],
-			'editable' => self::isEditable($user, $row),
-			'origin' => $row['origin_kind'] !== null ? ['kind' => (string)$row['origin_kind'], 'key' => (string)$row['origin_key']] : null,
-			'createdOn' => Plugin::isoDate((int)$row['created_on']),
-			'updatedOn' => Plugin::isoDate((int)$row['updated_on']),
-			'updatedBy' => self::userName((int)$row['updated_by']),
-			// Thumbnails stored before the strict check may be invalid.
-			'preview' => isset($row['preview']) && $row['preview'] !== '' && self::isValidPreview((string)$row['preview']) ? (string)$row['preview'] : null,
+			'template' => json_decode((string)$row['json']),
 		];
-		if ($withJson && isset($row['json'])) {
-			$tpl = json_decode((string)$row['json']);
-			if ($tpl instanceof \stdClass && isset($tpl->origin) && is_object($tpl->origin)) {
-				$out['origin'] = $tpl->origin;
-			}
-			$out['template'] = $tpl;
-		}
-		return $out;
 	}
 
 	/** @return array{code: string, name: string}|null */
@@ -213,32 +155,6 @@ final class TemplateStore
 		return $cache[$groupId];
 	}
 
-	public static function userName(int $userId): string
-	{
-		static $cache = [];
-		if (!array_key_exists($userId, $cache)) {
-			$res = self::db()->query('SELECT user_name FROM ca_users WHERE user_id = ?', [$userId]);
-			$cache[$userId] = ($res && $res->nextRow()) ? (string)$res->get('user_name') : I18n::t('template.deleted_user');
-		}
-		return $cache[$userId];
-	}
-
-	/** Own groups, or all of them for an administrator. @return list<array<string, mixed>> */
-	public static function groupsFor(\ca_users $user): array
-	{
-		$mine = Access::groupIds($user);
-		$sql = 'SELECT group_id, code, name FROM ca_user_groups';
-		if (!Access::isAdministrator($user)) {
-			$sql .= $mine ? ' WHERE group_id IN (' . implode(',', $mine) . ')' : ' WHERE 1 = 0';
-		}
-		$res = self::db()->query($sql . ' ORDER BY name');
-		$out = [];
-		while ($res && $res->nextRow()) {
-			$out[] = ['id' => (int)$res->get('group_id'), 'code' => (string)$res->get('code'), 'name' => (string)$res->get('name'), 'member' => in_array((int)$res->get('group_id'), $mine, true)];
-		}
-		return $out;
-	}
-
 	/**
 	 * @param array<string, mixed> $body
 	 * @param mixed $template object form of the JSON received
@@ -247,7 +163,7 @@ final class TemplateStore
 	public static function save(\ca_users $user, array $body, mixed $template): array
 	{
 		$uid = (int)$user->getPrimaryKey();
-		$extra = array_diff(array_keys($body), ['id', 'revision', 'scope', 'groupId', 'template', 'preview']);
+		$extra = array_diff(array_keys($body), ['id', 'revision', 'scope', 'groupId', 'template']);
 		if ($extra) {
 			throw new ApiException('BAD_REQUEST', I18n::t('template.error.unknown_properties', ['names' => implode(', ', $extra)]));
 		}
@@ -265,11 +181,7 @@ final class TemplateStore
 				throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/groupId', 'message' => I18n::t('template.error.unknown_group')]]]);
 			}
 		}
-		$preview = $body['preview'] ?? null;
-		if ($preview !== null && !self::isValidPreview($preview)) {
-			throw new ApiException('VALIDATION_FAILED', null, ['errors' => [['path' => '/preview', 'message' => I18n::t('template.error.preview_invalid')]]]);
-		}
-		$id = isset($body['id']) && $body['id'] !== null ? $body['id'] : null;
+		$id = $body['id'] ?? null;
 		if ($id !== null && !is_int($id)) {
 			throw new ApiException('BAD_REQUEST', I18n::t('template.error.id_integer'));
 		}
@@ -354,19 +266,19 @@ final class TemplateStore
 		$db = self::db();
 		if (!$old) {
 			$db->query(
-				'INSERT INTO labelstudio_templates (table_num, type_codes, name, description, scope, user_id, group_id, json, json_version, preview, revision, created_on, created_by, updated_on, updated_by, deleted)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 2, ?, 1, ?, ?, ?, ?, 0)',
-				[$tableNum, $types, $name, $desc, $scope, $uid, $groupId, $json, $preview, $now, $uid, $now, $uid]
+				'INSERT INTO labelstudio_templates (table_num, type_codes, name, description, scope, user_id, group_id, json, json_version, revision, created_on, created_by, updated_on, updated_by, deleted)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 2, 1, ?, ?, ?, ?, 0)',
+				[$tableNum, $types, $name, $desc, $scope, $uid, $groupId, $json, $now, $uid, $now, $uid]
 			);
 			$newId = (int)$db->getLastInsertID();
 			$row = self::row($newId);
 			EventLog::sys('template.create', sprintf('Template "%s" created (%s, scope %s)', $name, $table, $scope), self::logData($row));
-			return self::toApi($user, $row, true);
+			return self::toApi($row);
 		}
 		$db->query(
 			'UPDATE labelstudio_templates SET table_num = ?, type_codes = ?, name = ?, description = ?, scope = ?, group_id = ?, json = ?, json_version = 2,
-			 preview = ?, revision = revision + 1, updated_on = ?, updated_by = ? WHERE template_id = ? AND revision = ? AND deleted = 0',
-			[$tableNum, $types, $name, $desc, $scope, $groupId, $json, $preview, $now, $uid, (int)$old['template_id'], (int)$old['revision']]
+			 revision = revision + 1, updated_on = ?, updated_by = ? WHERE template_id = ? AND revision = ? AND deleted = 0',
+			[$tableNum, $types, $name, $desc, $scope, $groupId, $json, $now, $uid, (int)$old['template_id'], (int)$old['revision']]
 		);
 		$row = self::row((int)$old['template_id']);
 		if (!$row || (int)$row['revision'] !== (int)$old['revision'] + 1) {
@@ -379,10 +291,10 @@ final class TemplateStore
 				'group' => $template->group,
 			]);
 		}
-		return self::toApi($user, $row, true);
+		return self::toApi($row);
 	}
 
-	public static function delete(\ca_users $user, array $body): int
+	public static function delete(\ca_users $user, array $body): void
 	{
 		$id = $body['id'] ?? null;
 		$rev = $body['revision'] ?? null;
@@ -401,7 +313,6 @@ final class TemplateStore
 		}
 		self::db()->query('UPDATE labelstudio_templates SET deleted = 1, deleted_on = ?, deleted_by = ? WHERE template_id = ? AND revision = ?', [time(), (int)$user->getPrimaryKey(), $id, $rev]);
 		EventLog::sys('template.delete', sprintf('Template "%s" deleted', (string)$row['name']), self::logData($row));
-		return $id;
 	}
 
 	/** Creates a personal copy. @return array<string, mixed> */
@@ -428,13 +339,13 @@ final class TemplateStore
 		$now = time();
 		$json = (string)json_encode($tpl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		self::db()->query(
-			'INSERT INTO labelstudio_templates (table_num, type_codes, name, description, scope, user_id, group_id, json, json_version, preview, revision, created_on, created_by, updated_on, updated_by, deleted)
-			 VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 2, ?, 1, ?, ?, ?, ?, 0)',
-			[(int)$row['table_num'], (string)$row['type_codes'], $name, $row['description'], 'user', $uid, $json, $row['preview'], $now, $uid, $now, $uid]
+			'INSERT INTO labelstudio_templates (table_num, type_codes, name, description, scope, user_id, group_id, json, json_version, revision, created_on, created_by, updated_on, updated_by, deleted)
+			 VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 2, 1, ?, ?, ?, ?, 0)',
+			[(int)$row['table_num'], (string)$row['type_codes'], $name, $row['description'], 'user', $uid, $json, $now, $uid, $now, $uid]
 		);
 		$new = self::row((int)self::db()->getLastInsertID());
 		EventLog::sys('template.create', sprintf('Template "%s" created as a copy of "%s"', $name, (string)$row['name']), self::logData($new) + ['copy_of' => (int)$row['template_id']]);
-		return self::toApi($user, $new, true);
+		return self::toApi($new);
 	}
 
 	/** @return array<string, mixed> */

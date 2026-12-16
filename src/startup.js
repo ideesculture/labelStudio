@@ -3,26 +3,19 @@ import { initDevice } from './lib/device'
 import { initEngine, engineReady } from './lib/engine'
 import { initHost } from './lib/host'
 import { initDemo } from './data/demo'
-import { apiMode, bootError } from './lib/api'
+import { bootError } from './lib/api'
 import { logError } from './errors'
 import { t } from './lib/i18n'
-import { purgeLegacyPluginKeys } from './lib/storage'
 import { initStore } from './store'
 import { initRouter } from './router'
 
-/** Returns the function that removes the window listeners (tests). */
 export function initApp() {
   initDevice()
   initEngine()
-  const stopHost = initHost()
+  initHost()
   initDemo()
-  if (apiMode) purgeLegacyPluginKeys()
   initStore()
-  const stopRouter = initRouter()
-  return () => {
-    stopHost()
-    stopRouter()
-  }
+  initRouter()
 }
 
 /** Longest wait for the engine before the start-up error screen. */
@@ -63,7 +56,7 @@ function withTimeout(promise, ms) {
  * Resolves true once mounted.
  * @param {() => void} mount
  */
-export async function startApp(mount, timeoutMs = ENGINE_TIMEOUT_MS) {
+export async function startApp(mount) {
   if (bootError) {
     console.error('labelStudio: start-up data refused:', bootError)
     showStartError(t('labelStudio cannot start: the start-up data of this page were refused. Reload the page; if this happens again, tell your administrator.'), bootError)
@@ -71,7 +64,7 @@ export async function startApp(mount, timeoutMs = ENGINE_TIMEOUT_MS) {
   }
   initApp()
   try {
-    await withTimeout(engineReady(), timeoutMs)
+    await withTimeout(engineReady(), ENGINE_TIMEOUT_MS)
   } catch (err) {
     console.error(err)
     logError(err, 'engine')

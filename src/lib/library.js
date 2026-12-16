@@ -1,8 +1,8 @@
 // Template library, held by the plugin API or, in the demo, by the local storage.
 // Tabs: Shared (global and group scopes), My templates (user scope), Load a file.
 import { reactive, computed } from 'vue'
-import { normalizeTemplate, uid, toSchemaV2, apiScope, readScope } from './template.js'
-import { demoLibrarySeed, migrateDemoTemplate } from '../data/examples.js'
+import { normalizeTemplate, uid, toSchemaV2, apiScope } from './template.js'
+import { demoLibrarySeed } from '../data/examples.js'
 import { api, apiMode, boot } from './api.js'
 import { t } from './i18n.js'
 import { firstFreeName } from './text.js'
@@ -12,7 +12,7 @@ import { demoSession, DEMO_GROUP, DEMO_WORDING } from '../data/demo.js'
 const LS_LIB = 'labelstudio.library.v1'
 
 // From the start-up state, which the installation screen refreshes
-const myGroups = computed(() => (apiMode ? ((boot.user && boot.user.groups) || []).filter((g) => g.member !== false) : []))
+const myGroups = computed(() => (apiMode ? boot.user?.groups || [] : []))
 // null without a group or with several
 const myGroup = computed(() => (apiMode ? (myGroups.value.length === 1 ? myGroups.value[0] : null) : DEMO_GROUP))
 
@@ -29,8 +29,7 @@ function configuredWording() {
   }
   return out
 }
-// Generic wording when the plugin build is opened without LABELSTUDIO_BOOT
-const wording = computed(() => (apiMode ? { ...WORDING_GENERIC, ...configuredWording() } : DEMO_WORDING || WORDING_GENERIC))
+const wording = computed(() => (apiMode ? { ...WORDING_GENERIC, ...configuredWording() } : DEMO_WORDING))
 
 export const spaces = reactive({
   myGroups,
@@ -62,22 +61,17 @@ export const SCOPES = reactive({
   file: { label: t('File'), badge: t('File'), shared: false },
 })
 
-// Adapter: list() -> entries, or null when never initialised; writeAll(entries)
-export const localStorageAdapter = {
-  async list() {
-    try {
-      const raw = readItem(LS_LIB)
-      return raw === null ? null : JSON.parse(raw)
-    } catch {
-      return []
-    }
-  },
-  async writeAll(entries) {
-    if (!writeItem(LS_LIB, JSON.stringify(entries))) throw new Error(t('The templates could not be saved in this browser (storage full or unavailable).'))
-  },
+/** Demo library, or null when never initialised. */
+function readStored() {
+  try {
+    return JSON.parse(readItem(LS_LIB))
+  } catch {
+    return []
+  }
 }
-
-const adapter = localStorageAdapter
+function writeStored(entries) {
+  if (!writeItem(LS_LIB, JSON.stringify(entries))) throw new Error(t('The templates could not be saved in this browser (storage full or unavailable).'))
+}
 
 export const library = reactive({ ready: false, items: /** @type {import('../types.js').Entry[]} */ ([]) })
 
@@ -90,11 +84,10 @@ export const canWrite = (scope) => (scope === 'user' ? !!rights().editTemplates
 function entryFromRecord(rec) {
   const id = 's' + rec.id
   const scope = apiScope(rec.scope)
-  const raw = rec.template || { schemaVersion: 2, name: rec.name, label: { width: 70, height: 37 }, elements: [] }
-  const tpl = normalizeTemplate({ ...raw, scope })
+  const tpl = normalizeTemplate({ ...rec.template, scope })
   Object.assign(tpl, { id, scope, name: rec.name })
   return { id, serverId: rec.id, revision: rec.revision, name: rec.name, scope,
-    group: rec.group || null, table: rec.table, updatedAt: Date.parse(rec.updatedOn) || Date.now(), template: tpl }
+    group: rec.group || null, table: rec.table, template: tpl }
 }
 
 function replaceEntry(entry, oldId = entry.id) {
@@ -111,7 +104,7 @@ async function loadFromApi(table) {
   const items = []
   let offset = 0
   for (;;) {
-    const { data, meta } = await api.get('Templates', { table: table || null, withJson: 1, offset, limit: 200 })
+    const { data, meta } = await api.get('Templates', { table: table || null, offset, limit: 200 })
     for (const rec of data) {
       try { items.push(entryFromRecord(rec)) } catch { /* unreadable template: skipped */ }
     }
@@ -120,7 +113,6 @@ async function loadFromApi(table) {
   }
   library.items = items
   library.ready = true
-  return items
 }
 
 /**
@@ -144,52 +136,35 @@ async function change(action, body) {
 
 function entryOf(tpl, scope) {
   const copy = JSON.parse(JSON.stringify({ ...tpl, scope }))
-  return { id: tpl.id, name: tpl.name, scope, updatedAt: Date.now(), template: copy }
-}
-
-/** Converts a demo entry stored up to 1.0.0-rc.18 (scopes national, region, personal); null when unusable. */
-export function upgradeEntry(e) {
-  if (!e || typeof e !== 'object') return null
-  const scope = readScope(e.scope) || 'user'
-  const template = e.template && typeof e.template === 'object' ? { ...e.template, scope } : e.template
-  return { ...e, scope, template }
+  return { id: tpl.id, name: tpl.name, scope, template: copy }
 }
 
 export async function loadLibrary(table = null) {
   if (apiMode) return loadFromApi(table)
-  let items = await adapter.list()
-  // old scope names converted, written back on the next change only
-  if (Array.isArray(items)) items = items.map(upgradeEntry).filter(Boolean)
+  let items = readStored()
   if (items === null) {
     // first use: example templates
     items = demoLibrarySeed().map(({ template, scope }) => {
       template.id = 'm' + uid()
       return entryOf(template, scope)
     })
-    await adapter.writeAll(items)
+    writeStored(items)
   }
-  // example templates replaced since they were seeded
-  let migrated = false
-  items = items.map((e) => {
-    const tpl = migrateDemoTemplate(e)
-    if (!tpl) return e
-    migrated = true
-    return entryOf(tpl, e.scope)
-  })
-  if (migrated) await adapter.writeAll(items)
   library.items = items
     .map((e) => {
       try {
-        return { ...e, template: normalizeTemplate({ ...e.template, id: e.id, name: e.name, scope: e.scope }) }
+        const scope = apiScope(e.scope)
+        return { ...e, scope, template: normalizeTemplate({ ...e.template, id: e.id, name: e.name, scope }) }
       } catch { return null }
     })
     .filter(Boolean)
   library.ready = true
-  return library.items
 }
 
 // With the plugin, the server holds the templates
-const persist = () => (apiMode ? Promise.resolve() : adapter.writeAll(library.items))
+function persist() {
+  if (!apiMode) writeStored(library.items)
+}
 
 export const getEntry = (id) => library.items.find((e) => e.id === id) || null
 export const byScope = (scope) => library.items.filter((e) => e.scope === scope)
@@ -216,7 +191,7 @@ export async function saveToLibrary(tpl, scope, groupId = null, baseRevision = n
   tpl.scope = scope
   const entry = entryOf(tpl, scope)
   replaceEntry(entry)
-  await persist()
+  persist()
   return entry
 }
 
@@ -232,8 +207,7 @@ export async function renameEntry(id, name, baseRevision = null) {
   }
   e.name = name
   e.template.name = name
-  e.updatedAt = Date.now()
-  await persist()
+  persist()
 }
 
 export async function duplicateEntry(id) {
@@ -256,7 +230,7 @@ export async function removeFromLibrary(id) {
   if (!e || !canWrite(e.scope)) return
   if (apiMode) await change('TemplateDelete', { id: e.serverId, revision: e.revision })
   library.items = library.items.filter((x) => x.id !== id)
-  await persist()
+  persist()
 }
 
 /** “name”, else “name (2)”, “name (3)”… */

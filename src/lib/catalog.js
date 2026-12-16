@@ -16,8 +16,7 @@ let pending = null // { table, type, promise } of the request in progress
 
 /** Plugin only. Kept once read, even when empty; read again after a failure, or with force. */
 export function loadCatalog(table, type = null, { force = false } = {}) {
-  if (!apiMode || !table) return Promise.resolve()
-  type = type || null
+  if (!table) return Promise.resolve()
   if (pending && pending.table === table && pending.type === type) return pending.promise
   if (!force && !pending && catalog.loaded && catalog.table === table && catalog.type === type) return Promise.resolve()
   const n = ++seq

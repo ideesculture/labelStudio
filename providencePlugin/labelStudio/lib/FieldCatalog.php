@@ -64,7 +64,7 @@ final class FieldCatalog
 		return in_array($table, Plugin::TABLES, true) && \Datamodel::tableExists($table);
 	}
 
-	/** @return list<array{item_id: int, idno: string, parent_id: int|null, name: string}> */
+	/** @return list<array{item_id: int, idno: string, name: string}> */
 	public static function typeRows(string $table): array
 	{
 		$key = 'types/' . $table;
@@ -77,18 +77,14 @@ final class FieldCatalog
 		if ($listCode) {
 			$db = Schema::db();
 			$res = $db->query(
-				'SELECT li.item_id, li.idno, li.parent_id
+				'SELECT li.item_id, li.idno
 				 FROM ca_list_items li INNER JOIN ca_lists l ON l.list_id = li.list_id
 				 WHERE l.list_code = ? AND li.parent_id IS NOT NULL AND li.deleted = 0
 				 ORDER BY li.`rank`, li.item_id',
 				[$listCode]
 			);
 			while ($res && $res->nextRow()) {
-				$rows[] = [
-					'item_id' => (int)$res->get('item_id'), 'idno' => (string)$res->get('idno'),
-					'parent_id' => $res->get('parent_id') !== null ? (int)$res->get('parent_id') : null,
-					'name' => '',
-				];
+				$rows[] = ['item_id' => (int)$res->get('item_id'), 'idno' => (string)$res->get('idno')];
 			}
 			if ($rows) {
 				$names = self::listItemNames(array_column($rows, 'item_id'));
@@ -184,20 +180,15 @@ final class FieldCatalog
 		foreach (self::activeTables() as $table) {
 			$t = \Datamodel::getInstanceByTableName($table, true);
 			$readable = Access::readableTypeIds($user, $table);
-			$codes = self::typeCodeMap($table);
 			$types = [];
 			foreach (self::typeRows($table) as $r) {
 				if ($readable !== null && !in_array($r['item_id'], $readable, true)) {
 					continue;
 				}
-				$types[] = [
-					'id' => $r['item_id'], 'code' => $r['idno'], 'name' => $r['name'],
-					'parentCode' => ($r['parent_id'] !== null && isset($codes[$r['parent_id']])) ? $codes[$r['parent_id']] : null,
-				];
+				$types[] = ['code' => $r['idno'], 'name' => $r['name']];
 			}
 			$out[] = [
 				'table' => $table,
-				'tableNum' => (int)\Datamodel::getTableNum($table),
 				'name' => (string)$t->getProperty('NAME_PLURAL'),
 				'types' => $types,
 			];
@@ -480,7 +471,6 @@ final class FieldCatalog
 			}
 			unset($f['lm']);
 			$f['source'] = 'default';
-			$f['typeCode'] = null;
 			$fields[$f['key']] = $f;
 		}
 		$layers = [''];
@@ -520,7 +510,6 @@ final class FieldCatalog
 					$fields[$k]['group'] = (string)$row['group_label'];
 				}
 				$fields[$k]['rank'] = (int)$row['field_rank'];
-				$fields[$k]['typeCode'] = $layer === '' ? null : $layer;
 			}
 		}
 		$list = array_values($fields);
@@ -590,7 +579,6 @@ final class FieldCatalog
 			if (Access::itemCheckingEnabled() && self::freeTemplateRefusal($table, self::definitionOf($f), (string)$f['key']) !== null) {
 				continue;
 			}
-			unset($f['typeCode']);
 			$out[] = $f;
 		}
 		return $out;
@@ -636,15 +624,12 @@ final class FieldCatalog
 		if ($sig === null) {
 			return false;
 		}
+		if (self::isDefaultDefinition($table, $def)) {
+			return true;
+		}
 		$key = 'sigs/' . $table;
 		if (!isset(self::$cache[$key])) {
 			$sigs = [];
-			$typeIds = array_merge([null], array_column(self::typeRows($table), 'item_id'));
-			foreach ($typeIds as $tid) {
-				foreach (self::defaults($table, $tid) as $f) {
-					$sigs[self::signature($f)] = true;
-				}
-			}
 			foreach (self::allConfigRows($table) as $row) {
 				if ((int)$row['is_custom']) {
 					$d = json_decode((string)$row['definition'], true);

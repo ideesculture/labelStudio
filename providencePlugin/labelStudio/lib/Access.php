@@ -41,20 +41,16 @@ final class Access
 			$list = \CompositeCache::fetch('role_action_list', 'ApplicationPluginManager');
 			if (is_array($list) && !isset($list[self::ACTION_CONFIGURE])) {
 				\CompositeCache::delete('role_action_list', 'ApplicationPluginManager');
-				self::resetLoadedRoleActions(self::$roleClass);
+				self::resetLoadedRoleActions('\ca_user_roles');
 			}
 		} catch (\Throwable $e) {
 			// Harmless: the cache expires on its own.
 		}
 	}
 
-	/** Tests only: replaces ca_user_roles. */
-	public static ?string $roleClass = null;
-
 	/** Resets the static list already loaded by ca_user_roles. False if the core has changed. */
-	public static function resetLoadedRoleActions(?string $class = null): bool
+	public static function resetLoadedRoleActions(string $class): bool
 	{
-		$class ??= '\ca_user_roles';
 		if (!class_exists($class) || !property_exists($class, 's_action_list')) {
 			return false;
 		}
@@ -62,7 +58,6 @@ final class Access
 		if (!$prop->isStatic()) {
 			return false;
 		}
-		$prop->setAccessible(true);
 		$type = $prop->getType();
 		if ($type !== null && !$type->allowsNull()) {
 			// Setting null would throw.
@@ -106,11 +101,9 @@ final class Access
 	public static function rights(?\ca_users $user): array
 	{
 		return [
-			'print' => self::can($user, 'print'),
 			'editTemplates' => self::can($user, 'editTemplates'),
 			'manageShared' => self::can($user, 'manageShared'),
 			'configure' => self::can($user, 'configure'),
-			'administrator' => self::isAdministrator($user),
 		];
 	}
 
@@ -118,7 +111,7 @@ final class Access
 	public static function userInfo(?\ca_users $user): array
 	{
 		if (!$user || !$user->getPrimaryKey()) {
-			return ['id' => 0, 'userName' => '', 'fullName' => '', 'groups' => []];
+			return ['id' => 0, 'groups' => []];
 		}
 		$groups = [];
 		$list = $user->getUserGroups();
@@ -128,14 +121,11 @@ final class Access
 					'id' => (int)($g['group_id'] ?? $id),
 					'code' => (string)($g['code'] ?? ''),
 					'name' => (string)($g['name'] ?? ''),
-					'member' => true,
 				];
 			}
 		}
 		return [
 			'id' => (int)$user->getPrimaryKey(),
-			'userName' => (string)$user->get('user_name'),
-			'fullName' => trim((string)$user->get('fname') . ' ' . (string)$user->get('lname')),
 			'groups' => $groups,
 		];
 	}

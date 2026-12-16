@@ -16,7 +16,8 @@ const fileInput = ref(null)
 const collapsed = reactive({})
 const record = computed(() => records[state.ui.record] || records[0])
 
-const KIND_ICON = { text: 'text', date: 'calendar', free: 'text', barcode: 'barcode', qr: 'qr', line: 'line', rect: 'rect' }
+// The other kinds are the name of their icon
+const KIND_ICON = { date: 'calendar', free: 'text' }
 
 const used = computed(() => new Set(state.template.elements.map((e) => e.source).filter(Boolean)))
 
@@ -65,7 +66,6 @@ function onImgDragStart(img, e) {
   e.dataTransfer.setData('text/x-image', img.id)
   e.dataTransfer.effectAllowed = 'copy'
 }
-function placeImage(img) { addImage(img.id) }
 
 function onDragStart(f, e) {
   // Field names while dragging: a field already on the label is easy to spot
@@ -119,7 +119,7 @@ function allToggle() {
           <li v-for="f in g.fields" :key="f.key" class="field" draggable="true" tabindex="0"
             :title="t('Drag onto the label — double-click or Enter to add at the centre')"
             @dragstart="onDragStart(f, $event)" @dblclick="add(f)" @keydown.enter="add(f)">
-            <span class="ficon"><Icon :name="KIND_ICON[f.kind || 'text']" :size="13" /></span>
+            <span class="ficon"><Icon :name="KIND_ICON[f.kind] || f.kind || 'text'" :size="13" /></span>
             <span class="ftext">
               <span class="flabel"><span class="fltxt">{{ f.label }}</span><span v-if="used.has(f.key)" class="used"
                 :aria-label="t('Field already on the label')"
@@ -142,9 +142,9 @@ function allToggle() {
         <input ref="fileInput" type="file" accept=".jpg,.jpeg,image/jpeg" multiple hidden @change="onImgPick" />
       </div>
       <p v-if="imgError" class="dzerr">{{ imgError }}</p>
-      <ul v-if="state.template.images && state.template.images.length" class="thumbs">
+      <ul v-if="state.template.images.length" class="thumbs">
         <li v-for="img in state.template.images" :key="img.id" draggable="true" :title="t('{name} — drag onto the label', { name: img.name })"
-          @dragstart="onImgDragStart(img, $event)" @dblclick="placeImage(img)">
+          @dragstart="onImgDragStart(img, $event)" @dblclick="addImage(img.id)">
           <img :src="img.src" alt="" />
           <span class="tn">{{ img.name }}</span>
           <button class="icon-btn sm" :title="t('Remove the image (and its occurrences on the label)')"

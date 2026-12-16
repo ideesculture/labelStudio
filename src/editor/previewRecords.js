@@ -2,12 +2,11 @@
 import { reactive, watch } from 'vue'
 import { state } from './state.js'
 import { checkpoint } from './history.js'
-import { isFieldKey } from '../lib/template.js'
 import { CONTEXTS } from '../data/context.js'
 import { printLabels } from '../lib/printing.js'
 import { browserTooOld } from '../lib/engine.js'
 import { api, apiMode } from '../lib/api.js'
-import { selection } from '../lib/selection.js'
+import { selection, requestedFields } from '../lib/selection.js'
 import { toast } from '../toast.js'
 import { t } from '../lib/i18n.js'
 
@@ -26,8 +25,7 @@ export function initPreviewRecords() {
     if (!selection.ready) return
     const n = ++seq
     const ids = selection.ids.slice(0, EDITOR_RECORDS)
-    const fields = Object.entries(state.template.fields || {}).filter(([k, d]) => isFieldKey(k) && !String(d.template || '').startsWith('demo:'))
-      .map(([key, definition]) => ({ key, definition }))
+    const fields = requestedFields(state.template)
     const table = ids.length ? selection.table : (state.template.table || selection.table || 'ca_objects')
     try {
       // low priority: after the actions the user waits for

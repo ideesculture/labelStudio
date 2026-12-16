@@ -34,7 +34,7 @@ export function stackFrames(err) {
     .join(' | '))
 }
 
-export function describe(err) {
+function describe(err) {
   if (!(err instanceof Error)) return 'Non-error value: ' + typeof err
   const frames = stackFrames(err)
   // a JSON syntax error quotes the text it was parsing

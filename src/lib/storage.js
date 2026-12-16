@@ -25,10 +25,3 @@ export function removeItem(key) {
     // nothing to remove
   }
 }
-
-// Copy of the server library written by earlier plugin versions. The demo still uses that key: purged in the plugin only
-const LEGACY_PLUGIN_KEYS = ['labelstudio.library.v1']
-
-export function purgeLegacyPluginKeys() {
-  for (const key of LEGACY_PLUGIN_KEYS) removeItem(key)
-}

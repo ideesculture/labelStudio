@@ -13,7 +13,6 @@
   'use strict';
 
   var LSP = {};
-  LSP.version = '1.0.0';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var MM_PER_PT = 25.4 / 72;
@@ -58,7 +57,6 @@
     }
     return { family: fam, weight: w, style: style };
   }
-  LSP.resolveFace = resolveFace;
 
   function faceKey(f) { return f.family + ':' + f.weight + ':' + f.style; }
 
@@ -74,16 +72,10 @@
     return out;
   };
 
-  // All families when fontIds is empty.
-  LSP.injectFontFaces = function (fontBase, fontIds) {
-    var doc = root.document, fams = {}, css = [], fam, k, i, f;
-    if (fontIds && fontIds.length) {
-      for (i = 0; i < fontIds.length; i++) fams[FONT_IDS[fontIds[i]] || fontIds[i]] = 1;
-    } else {
-      for (k in FONT_FACES) if (FONT_FACES.hasOwnProperty(k)) fams[k] = 1;
-    }
-    for (fam in fams) {
-      if (!fams.hasOwnProperty(fam) || !FONT_FACES[fam]) continue;
+  LSP.injectFontFaces = function (fontBase) {
+    var doc = root.document, css = [], fam, k, f;
+    for (fam in FONT_FACES) {
+      if (!FONT_FACES.hasOwnProperty(fam)) continue;
       f = FONT_FACES[fam].files;
       for (k in f) {
         if (!f.hasOwnProperty(k)) continue;
@@ -103,17 +95,11 @@
     el.setAttribute('data-base', fontBase);
     while (el.firstChild) el.removeChild(el.firstChild);
     el.appendChild(doc.createTextNode(text));
-    fontCache = {};
   };
 
-  // FONT_TIMEOUT after 5 s by default.
-  LSP.whenFontsReady = function (faces, callback, timeoutMs) {
-    var doc = root.document;
-    var list = [], i;
-    faces = faces || [];
-    for (i = 0; i < faces.length; i++) {
-      list.push(typeof faces[i] === 'string' ? resolveFace(faces[i], 400, false) : faces[i]);
-    }
+  // list: faces {family, weight, style}. FONT_TIMEOUT after 5 s by default.
+  LSP.whenFontsReady = function (list, callback, timeoutMs) {
+    var doc = root.document, i;
     var limit = timeoutMs || 5000;
     var finished = false;
     function finish(err) {
@@ -198,7 +184,6 @@
   }
 
   LSP.layout = function (template, sheet) {
-    sheet = sheet || template.sheet || {};
     var label = template.label;
     var P = LSP.paperSize(sheet);
     var m = sheet.margins || {}, g = sheet.gap || {};
@@ -231,11 +216,9 @@
     };
   };
 
-  function sheetOf(doc) { return doc.sheet || (doc.template && doc.template.sheet) || {}; }
-
   LSP.pageCount = function (doc) {
-    var lay = LSP.layout(doc.template, sheetOf(doc));
-    var sh = sheetOf(doc), per = lay.perPage, n = (doc.records || []).length;
+    var lay = LSP.layout(doc.template, doc.sheet);
+    var sh = doc.sheet, per = lay.perPage, n = (doc.records || []).length;
     if (!per) return 0;
     var start = Math.min(Math.max(0, Math.round(sh.start) || 0), per);
     if (sh.fill === 'page') return Math.max(1, n);
@@ -247,8 +230,8 @@
 
   // cell.rec: rank in doc.records, or null. options.maxPages: early stop (preview).
   LSP.paginate = function (doc, options) {
-    var lay = LSP.layout(doc.template, sheetOf(doc));
-    var sh = sheetOf(doc), per = lay.perPage, recs = doc.records || [];
+    var lay = LSP.layout(doc.template, doc.sheet);
+    var sh = doc.sheet, per = lay.perPage, recs = doc.records || [];
     var pages = [];
     if (!per) return pages;
     var max = options && options.maxPages ? options.maxPages : Infinity;
@@ -409,13 +392,12 @@
 
   /* measurements */
 
-  var measureBox = null, measureTxt = null, pxmm = 0, textCache = {}, fontCache = {};
+  var measureBox = null, measureTxt = null, pxmm = 0, textCache = {};
 
   function ensureMeasure() {
     var doc = root.document;
     if (measureBox && measureBox.parentNode) return;
     measureBox = doc.createElement('div');
-    measureBox.className = 'ls-measure';
     measureBox.style.cssText = 'position:absolute;left:-20000px;top:0;visibility:hidden;width:100mm;height:10mm;overflow:hidden;';
     measureTxt = doc.createElement('div');
     measureBox.appendChild(measureTxt);
@@ -459,11 +441,11 @@
     if (mode === 'line') {
       var r = measureTxt.getBoundingClientRect ? measureTxt.getBoundingClientRect() : null;
       var wpx = r && r.width ? r.width : measureTxt.offsetWidth;
-      res = { w: wpx / pxmm / K, lines: 1 };
+      res = { w: wpx / pxmm / K };
     } else {
       var h = measureTxt.offsetHeight;
       var lines = text === '' ? 0 : Math.max(1, Math.round(h / linePx));
-      res = { lines: lines, overflow: measureTxt.scrollWidth > measureTxt.clientWidth + 0.5, w: measureTxt.scrollWidth / pxmm / K };
+      res = { lines: lines, overflow: measureTxt.scrollWidth > measureTxt.clientWidth + 0.5 };
     }
     textCache[key] = res;
     return res;
@@ -485,12 +467,8 @@
   // Without prefix or suffix.
   function rawValue(el, record, ctx) {
     var src = el.source;
-    if (src === 'free') return el.text || '';
+    if (src === 'free' || src === 'input') return el.text || '';
     if (src === 'today') return ctx.today || '';
-    if (src === 'input') {
-      if (ctx.inputs && ctx.inputs.hasOwnProperty(el.id)) return ctx.inputs[el.id] == null ? '' : String(ctx.inputs[el.id]);
-      return el.text || '';
-    }
     if (!src || !record) return '';
     var vals = record.values || record;
     var v = vals[src];
@@ -743,7 +721,7 @@
 
   /* label, document */
 
-  // ctx: {mode: 'filled'|'fields', today, inputs, fieldLabel(source), cut: bool, editor: bool}
+  // ctx: {mode: 'filled'|'fields', today, fieldLabel(source), cut: bool, editor: bool}
   LSP.renderLabel = function (template, record, ctx) {
     ctx = ctx || {};
     var L = template.label, els = template.elements || [], i;
@@ -762,16 +740,12 @@
 
   LSP.renderDocument = function (doc, container) {
     var d = root.document;
-    var sheet = sheetOf(doc);
-    var lay = LSP.layout(doc.template, sheet);
-    var range = doc.pageRange || { from: 1, to: null };
-    var from = Math.max(1, range.from || 1);
-    var to = range.to || Infinity;
-    var pages = LSP.paginate(doc, { maxPages: to === Infinity ? null : to });
-    var ctx = { mode: 'filled', today: doc.today || '', inputs: doc.inputs || {}, cut: true };
+    var lay = LSP.layout(doc.template, doc.sheet);
+    var pages = LSP.paginate(doc);
+    var ctx = { mode: 'filled', today: doc.today || '', cut: true };
     var frag = div('ls-pages', '');
-    var cache = {}, labels = 0, rendered = 0, p, c, page, cell, node, pdiv;
-    for (p = from - 1; p < pages.length && p < to; p++) {
+    var cache = {}, labels = 0, p, c, page, cell, node, pdiv;
+    for (p = 0; p < pages.length; p++) {
       page = pages[p];
       // 0.1 mm less: wkhtmltopdf rounds some pages (210 mm high) shorter than the block, which then
       // overflows onto a blank page (ENGINE_OUTPUT_MISMATCH).
@@ -791,12 +765,11 @@
         labels++;
       }
       frag.appendChild(pdiv);
-      rendered++;
     }
     var all = frag.childNodes;
     if (all.length) all[all.length - 1].className += ' ls-last';
     container.appendChild(frag);
-    return { pages: rendered, labels: labels };
+    return { pages: pages.length, labels: labels };
   };
 
   /* pdf mode */
@@ -814,7 +787,7 @@
     try {
       if (!doc || doc.v !== 1) { fail('BAD_DOCUMENT', 'PrintDocument v1 attendu'); return; }
       LSP.setUpscale(doc.mode !== 'pdf');
-      if (doc.mode !== 'pdf' && doc.fontBase) LSP.injectFontFaces(doc.fontBase, null);
+      if (doc.mode !== 'pdf' && doc.fontBase) LSP.injectFontFaces(doc.fontBase);
       var faces = LSP.facesForTemplate(doc.template);
       LSP.whenFontsReady(faces, function (err) {
         if (err) { fail(err.code, err.message); return; }

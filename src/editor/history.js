@@ -9,7 +9,7 @@ const MAX_STEPS = 200
 // Changes closer together than this make a single step (typing, dragging)
 const STEP_DELAY = 300
 
-/** @typedef {{ json: string, images: object[] | undefined }} Step */
+/** @typedef {{ json: string, images: object[] }} Step */
 
 /** @type {Step[]} */
 const undoStack = []
@@ -76,7 +76,7 @@ export function resetHistory() {
 /** The images are copied, so that the step stays as it was. */
 function restore(step) {
   const tpl = JSON.parse(step.json)
-  if (step.images) tpl.images = copyImages(step.images)
+  tpl.images = copyImages(step.images)
   state.template = tpl
   writeDraft(JSON.stringify(tpl))
   const ids = new Set(state.template.elements.map((e) => e.id))

@@ -1,6 +1,6 @@
 // Draft in plugin mode: owner, link to the library, revision sent
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { normalizeTemplate } from '../src/lib/template.js'
+import { actionOf, clearBoot, json, setBoot } from './helpers.js'
 
 const BOOT = {
   apiBase: '/api',
@@ -17,42 +17,39 @@ const record = (revision) => ({
   revision,
   scope: 'global',
   name: 'Shared',
-  editable: true,
   table: 'ca_objects',
-  updatedOn: '2026-12-01T10:00:00Z',
   template: { schemaVersion: 2, name: 'Shared', label: { width: 70, height: 37 }, elements: [] },
 })
 
 let serverRevision
 let saves
-const reply = (body, status = 200) => ({ status, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 
 // Template 12 at its current revision; TemplateSave applies the optimistic lock
 function fakeApi(url, init) {
-  const action = String(url).split('?')[0].split('/').pop()
-  if (action === 'Templates') return reply({ ok: true, data: [record(serverRevision)], meta: { total: 1 } })
+  const action = actionOf(url)
+  if (action === 'Templates') return json({ ok: true, data: [record(serverRevision)], meta: { total: 1 } })
   if (action === 'TemplateSave') {
     const body = JSON.parse(init.body)
     saves.push(body)
     // save as: id 13, first revision
-    if (body.id == null) return reply({ ok: true, data: { ...record(1), id: 13, name: body.template.name, template: body.template } })
-    if (body.revision !== serverRevision) return reply({ ok: false, error: { code: 'CONFLICT', message: 'Changed.' } }, 409)
+    if (body.id == null) return json({ ok: true, data: { ...record(1), id: 13, name: body.template.name, template: body.template } })
+    if (body.revision !== serverRevision) return json({ ok: false, error: { code: 'CONFLICT', message: 'Changed.' } }, 409)
     serverRevision++
-    return reply({ ok: true, data: { ...record(serverRevision), name: body.template.name, template: body.template } })
+    return json({ ok: true, data: { ...record(serverRevision), name: body.template.name, template: body.template } })
   }
-  if (action === 'TemplateDelete') return reply({ ok: true, data: { id: 12 } })
-  return reply({ ok: true, data: { fields: [], records: [] } })
+  if (action === 'TemplateDelete') return json({ ok: true, data: { id: 12 } })
+  return json({ ok: true, data: { fields: [], records: [] } })
 }
 
 async function startWith(draft, origin) {
   localStorage.clear()
   if (draft) localStorage.setItem('labelstudio.template.v1', JSON.stringify(draft))
   if (origin) localStorage.setItem('labelstudio.template.origin.v1', JSON.stringify(origin))
-  window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+  setBoot(BOOT)
   vi.resetModules()
   const store = await import('../src/store.js')
   store.initStore()
-  return store
+  return { ...store, library: (await import('../src/lib/library.js')).library, checkpoint: (await import('../src/editor/history.js')).checkpoint }
 }
 
 beforeEach(() => {
@@ -65,7 +62,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
 })
 
@@ -99,21 +96,6 @@ describe('editor draft in plugin mode', () => {
     store.state.template.label.width = 60
     expect(await store.saveCurrent()).toBe(true)
     expect(saves.map((s) => s.revision)).toEqual([8, 9])
-  })
-
-  it('reopens clean a draft written by 1.0.0-rc.18 (scope national), and saves it in place under the API scope', async () => {
-    // template 12 as held by the editor under the old scope name
-    const old = { ...normalizeTemplate({ ...record(8).template, scope: 'global' }), id: 's12', name: 'Shared', scope: 'national' }
-    const store = await startWith(old, { user: 5, instance: '/api', id: 's12', serverId: 12, revision: 8 })
-    await store.initLibrary()
-    expect(store.state.template.scope).toBe('global')
-    expect(store.dirty.value).toBe(false)
-    expect(store.canSaveInPlace.value).toBe(true)
-    store.state.template.label.width = 50
-    store.checkpoint()
-    expect(JSON.parse(localStorage.getItem('labelstudio.template.v1')).scope).toBe('global')
-    expect(await store.saveCurrent()).toBe(true)
-    expect(saves[0]).toMatchObject({ id: 12, revision: 8, scope: 'global', template: { scope: 'global' } })
   })
 
   it('does not show the draft of another user', async () => {

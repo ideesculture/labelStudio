@@ -78,7 +78,7 @@ $free = ['label' => 'Test', 'kind' => 'template', 'template' => $cd['template'] 
 // item-level checking off
 Access::$itemCheckingOverride = false;
 check('ACL off: default field of another table allowed', FieldCatalog::freeTemplateRefusal($table, $cd, $ck) === null);
-check('ACL off: custom display template of another table refused (Q-L2-1)', FieldCatalog::freeTemplateRefusal($table, $free, 't_essai') !== null);
+check('ACL off: custom display template of another table refused', FieldCatalog::freeTemplateRefusal($table, $free, 't_essai') !== null);
 
 // item-level checking on
 Access::$itemCheckingOverride = true;

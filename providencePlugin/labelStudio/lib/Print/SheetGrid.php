@@ -45,7 +45,7 @@ final class SheetGrid
 
 	/**
 	 * @param array<string, mixed> $sheet @param array<string, mixed> $label
-	 * @return array{paper: array{w: float, h: float}, cols: int, rows: int, perPage: int}
+	 * @return array{cols: int, rows: int, perPage: int}
 	 */
 	public static function layout(array $sheet, array $label): array
 	{
@@ -63,7 +63,7 @@ final class SheetGrid
 			$cols = self::fitCount($availW, $lw, (float)($g['h'] ?? 0));
 			$rows = self::fitCount($availH, $lh, (float)($g['v'] ?? 0));
 		}
-		return ['paper' => $p, 'cols' => $cols, 'rows' => $rows, 'perPage' => $cols * $rows];
+		return ['cols' => $cols, 'rows' => $rows, 'perPage' => $cols * $rows];
 	}
 
 	/**

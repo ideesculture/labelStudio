@@ -5,9 +5,9 @@
  */
 
 /*
- * Renders a template and fixed data to PDF, with the same wkhtmltopdf options as the jobs:
- *   php bin/render-fixture.php <template.json> <data.json|number> <output.pdf> [wkhtmltopdf]
- * data: array of {id, type, values}, or a number of records to generate.
+ * Renders a template and fixed data to PDF, with the same wkhtmltopdf options as the jobs. From the plugin directory:
+ *   php bin/render-fixture.php tests/fixtures/modele-essai.json tests/fixtures/records.json /tmp/essai.pdf [wkhtmltopdf]
+ * The data is a list of {id, type, values}.
  */
 declare(strict_types=1);
 
@@ -22,33 +22,18 @@ use LabelStudio\Print\SheetGrid;
 use LabelStudio\Print\Wkhtmltopdf;
 
 if ($argc < 4) {
-	fwrite(STDERR, "usage: php bin/render-fixture.php <template.json> <data.json|N> <output.pdf> [wkhtmltopdf]\n");
+	fwrite(STDERR, "usage: php bin/render-fixture.php <template.json> <records.json> <output.pdf> [wkhtmltopdf]\n");
 	exit(2);
 }
 $template = json_decode((string)file_get_contents($argv[1]), true);
-if (!is_array($template)) {
-	fwrite(STDERR, "unreadable template\n");
+$records = json_decode((string)file_get_contents($argv[2]), true);
+if (!is_array($template) || !is_array($records)) {
+	fwrite(STDERR, "unreadable template or records\n");
 	exit(2);
 }
-if (ctype_digit($argv[2])) {
-	$records = [];
-	for ($i = 1; $i <= (int)$argv[2]; $i++) {
-		$values = [];
-		foreach (array_keys($template['fields'] ?? []) as $k) {
-			$values[$k] = $k . ' ' . $i;
-		}
-		$records[] = ['id' => $i, 'type' => null, 'values' => $values];
-	}
-} else {
-	$records = json_decode((string)file_get_contents($argv[2]), true);
-	if (!is_array($records)) {
-		fwrite(STDERR, "unreadable data\n");
-		exit(2);
-	}
-}
 $binary = $argv[4] ?? '/usr/local/bin/wkhtmltopdf';
-if (!Engine::isValidCandidate($binary)) {
-	fwrite(STDERR, "wkhtmltopdf not found: $binary\n");
+if (($why = Engine::refusal($binary)) !== null) {
+	fwrite(STDERR, "$binary refused: $why\n");
 	exit(2);
 }
 $sheet = $template['sheet'];
@@ -57,7 +42,7 @@ $paper = SheetGrid::paperSize($sheet);
 $dir = sys_get_temp_dir() . '/labelstudio-fixture-' . bin2hex(random_bytes(6));
 mkdir($dir, 0700, true);
 try {
-	$doc = Document::printDocument($template, $sheet, $records, [], date('d/m/Y'), 1000);
+	$doc = Document::printDocument($template, $sheet, $records, date('d/m/Y'), 1000);
 	file_put_contents($dir . '/document.html', Document::html($doc, (string)($template['name'] ?? 'labelstudio')));
 	$r = Wkhtmltopdf::render($binary, $dir, $paper['w'], $paper['h'], (string)($template['name'] ?? ''), 300);
 	if (!$r['ok']) {

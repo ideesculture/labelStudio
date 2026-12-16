@@ -1,6 +1,7 @@
 // Configuration screen: one Fields request per change of table or type, the latest answer wins
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp } from 'vue'
+import { clearBoot, json, setBoot } from './helpers.js'
 
 const BOOT = {
   apiBase: '/api',
@@ -19,7 +20,6 @@ const TABLES = [
 let requests // Fields requests of the configuration screen, waiting for their answer
 let posts // POST requests: { action, body }
 let app
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const fields = (...keys) => json({ ok: true, data: { fields: keys.map((key, rank) => ({ key, label: key, rank, enabled: true, kind: 'bundle', bundle: key, source: 'default' })) } })
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const keys = () => [...document.querySelectorAll('.row .key')].map((el) => el.textContent)
@@ -33,7 +33,7 @@ async function choose(select, value) {
 
 beforeEach(async () => {
   localStorage.clear()
-  window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+  setBoot(BOOT)
   location.hash = '#/configuration'
   vi.resetModules()
   requests = []
@@ -70,7 +70,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   app.unmount()
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
 })
 

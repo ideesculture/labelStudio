@@ -1,6 +1,4 @@
-// Types for checkJs (jsconfig.json): Vite imports, components, globals of the host page and of the engine
-/// <reference types="vite/client" />
-
+// Types for checkJs (jsconfig.json): components, globals of the engine
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'
   const component: DefineComponent<object, object, unknown>
@@ -8,8 +6,6 @@ declare module '*.vue' {
 }
 
 interface Window {
-  /** Written by the plugin host page; absent in the demo. */
-  LABELSTUDIO_BOOT?: Record<string, any>
   /** print/render.js (ES5 script). */
   LabelStudioPrint?: any
   qrcode?: any

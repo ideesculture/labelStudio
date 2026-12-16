@@ -14,14 +14,10 @@ export function canonWithoutImages(tpl) {
 }
 
 /** New entries sharing the same strings: the copy does not change with the editor. */
-export function copyImages(images) {
-  return Array.isArray(images) ? images.map((img) => ({ ...img })) : undefined
-}
+export const copyImages = (images) => images.map((img) => ({ ...img }))
 
-const withoutSrc = (img) => (img && typeof img === 'object' ? { ...img, src: null } : img)
+const withoutSrc = (img) => ({ ...img, src: null })
 
 export function sameImages(a, b) {
-  if (!Array.isArray(a) || !Array.isArray(b)) return !Array.isArray(a) && !Array.isArray(b)
-  if (a.length !== b.length) return false
-  return a.every((img, i) => img?.src === b[i]?.src && canon(withoutSrc(img)) === canon(withoutSrc(b[i])))
+  return a.length === b.length && a.every((img, i) => img.src === b[i].src && canon(withoutSrc(img)) === canon(withoutSrc(b[i])))
 }

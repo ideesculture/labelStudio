@@ -17,7 +17,7 @@ $GLOBALS['AUTH_CURRENT_USER_ID'] = 1; // admin: otherwise load() skips the ACL-p
 $pw = trim(stream_get_contents(STDIN)); if (strlen($pw) < 12) { echo "password missing\n"; exit(1); }
 function role($code, $name, $actions, $typeAccess) {
   $r = new ca_user_roles();
-  if (!$r->load(['code'=>$code])) { $r->set(['code'=>$code,'name'=>$name,'description'=>'EXEMPLE essais labelstudio L2']); $r->insert(); }
+  if (!$r->load(['code'=>$code])) { $r->set(['code'=>$code,'name'=>$name,'description'=>'EXEMPLE essais labelstudio']); $r->insert(); }
   $r->setRoleActions($actions);
   $vars = $r->get('vars'); if (!is_array($vars)) $vars = [];
   $vars['type_access_settings'] = $typeAccess; $r->set('vars', $vars);
@@ -26,7 +26,7 @@ function role($code, $name, $actions, $typeAccess) {
 }
 function grp($code, $name) {
   $g = new ca_user_groups();
-  if (!$g->load(['code'=>$code])) { $g->set(['code'=>$code,'name'=>$name,'description'=>'EXEMPLE essais labelstudio L2','user_id'=>1,'parent_id'=>1]); $g->insert(); if ($g->numErrors()) echo "ERR grp $code ",join(';',$g->getErrors()),"\n"; }
+  if (!$g->load(['code'=>$code])) { $g->set(['code'=>$code,'name'=>$name,'description'=>'EXEMPLE essais labelstudio','user_id'=>1,'parent_id'=>1]); $g->insert(); if ($g->numErrors()) echo "ERR grp $code ",join(';',$g->getErrors()),"\n"; }
   return (int)$g->getPrimaryKey();
 }
 $roles = [

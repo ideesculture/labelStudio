@@ -54,7 +54,6 @@
  * @property {'global'|'group'|'user'} scope
  * @property {object|null} [group]
  * @property {string} [table]
- * @property {number} updatedAt
  * @property {Template} template
  */
 

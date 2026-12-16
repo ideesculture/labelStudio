@@ -8,7 +8,7 @@ import { loadRecords, selection } from '../lib/selection'
 import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
 import { openTemplate, newTemplate } from '../store'
-import { usePrintSession } from '../composables/usePrintSession'
+import { usePrintSession, LS_LAST } from '../composables/usePrintSession'
 import Icon from './Icon.vue'
 import Check from './Check.vue'
 import Segmented from './Segmented.vue'
@@ -21,7 +21,6 @@ import { engineFor } from '../lib/printing'
 import { t, tn } from '../lib/i18n'
 import { readItem, writeItem } from '../lib/storage'
 
-const LS_LAST = 'labelstudio.print.last'
 const copiesId = useId()
 
 // Template read from a file: in memory only, at the address #/imprimer/fichier
@@ -180,7 +179,7 @@ const startHint = computed(() => tn('Printing starts at cell {cell} ({n} cell le
           <button class="btn big2"
             :disabled="!total || !!busy || selection.loading || !!selection.recordsError"
             @click="downloadPdf"><Icon name="download" :size="16" />{{ busy === 'pdf' ? busyLabel : t('Download the PDF') }}</button>
-          <button v-if="canCancel" class="btn ghost big2" :disabled="cancelling" @click="cancel"><Icon name="close" :size="15" />{{ cancelling ? t('Cancelling…') : t('Cancel printing') }}</button>
+          <button v-if="canCancel" class="btn ghost big2" :disabled="cancelling" @click="cancel"><Icon name="x" :size="15" />{{ cancelling ? t('Cancelling…') : t('Cancel printing') }}</button>
           <div v-if="blockedUrl" class="note warn">
             <Icon name="warning" :size="15" />
             <span class="grow">{{ t('The browser blocked the new tab.') }} <a :href="blockedUrl" target="_blank" rel="noopener" @click="blockedUrl = null">{{ t('Open the PDF') }}</a></span>

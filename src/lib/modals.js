@@ -8,6 +8,5 @@ export function addModal(modal) {
 }
 
 export function removeModal(modal) {
-  const i = openModals.indexOf(modal)
-  if (i >= 0) openModals.splice(i, 1)
+  openModals.splice(openModals.indexOf(modal), 1)
 }

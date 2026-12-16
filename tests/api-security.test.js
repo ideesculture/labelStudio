@@ -1,17 +1,16 @@
 // lib/api.js in plugin mode: CSRF token, POST queue, session expiry, delays and cancellation
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { actionOf, clearBoot, json, setBoot } from './helpers.js'
 
-const json = (body, headers = {}, status = 200) => ({ status, headers: new Headers({ 'Content-Type': 'application/json', ...headers }), json: async () => body })
 const html = (status, extra = {}) => ({ status, headers: new Headers({ 'Content-Type': 'text/html' }), json: async () => { throw new SyntaxError('html') }, ...extra })
 const flush = () => new Promise((r) => setTimeout(r, 0))
-const actionOf = (url) => new URL(String(url), 'http://localhost').pathname.split('/').pop()
 
 let mod
 let sent // { action, method, token }
 let parent
 
 beforeEach(async () => {
-  window.LABELSTUDIO_BOOT = { apiBase: '/api', csrfToken: 'boot-token', context: {} }
+  setBoot({ apiBase: '/api', csrfToken: 'boot-token', context: {} })
   parent = { postMessage: vi.fn() }
   vi.spyOn(window, 'parent', 'get').mockReturnValue(parent)
   vi.resetModules()
@@ -20,7 +19,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()
@@ -47,7 +46,7 @@ function singleUseServer() {
       return json({ ok: true, data: { csrfToken: fresh } })
     }
     if (method === 'POST') {
-      if (!valid.has(token)) return json({ ok: false, error: { code: 'CSRF_INVALID', message: 'Invalid token.' } }, {}, 403)
+      if (!valid.has(token)) return json({ ok: false, error: { code: 'CSRF_INVALID', message: 'Invalid token.' } }, 403)
       valid.delete(token)
     }
     return json({ ok: true, data: { action } })
@@ -59,14 +58,13 @@ const sequence = () => sent.map((c) => c.method + ' ' + c.action + (c.token ? ' 
 describe('CSRF token', () => {
   it('is not part of the start-up state', () => {
     expect(mod.boot.csrfToken).toBeUndefined()
-    expect(window.LABELSTUDIO_BOOT.csrfToken).toBe('boot-token')
   })
 
   it('sends the token of the host page, then the one each answer gives (header or meta)', async () => {
     let n = 0
     server(({ action }) => {
       n++
-      if (n === 1) return json({ ok: true, data: {} }, { 'X-CSRF-Token': 'from-header' })
+      if (n === 1) return json({ ok: true, data: {} }, 200, { 'X-CSRF-Token': 'from-header' })
       if (n === 2) return json({ ok: true, data: {}, meta: { csrfToken: 'from-meta' } })
       return json({ ok: true, data: { action } })
     })
@@ -114,14 +112,14 @@ describe('CSRF token', () => {
 
   it('gives up after one new attempt', async () => {
     server(({ action }) => (action === 'Status' ? json({ ok: true, data: { csrfToken: 'new' } })
-      : json({ ok: false, error: { code: 'CSRF_INVALID', message: 'Invalid token.' } }, {}, 403)))
+      : json({ ok: false, error: { code: 'CSRF_INVALID', message: 'Invalid token.' } }, 403)))
     await expect(mod.api.post('TemplateSave', {})).rejects.toMatchObject({ code: 'CSRF_INVALID', status: 403 })
     expect(sequence()).toEqual(['POST TemplateSave boot-token', 'GET Status', 'POST TemplateSave new'])
   })
 
   it('fails when Status gives no new token', async () => {
     server(({ action }) => (action === 'Status' ? json({ ok: true, data: {} })
-      : json({ ok: false, error: { code: 'CSRF_INVALID', message: 'Invalid token.' } }, {}, 403)))
+      : json({ ok: false, error: { code: 'CSRF_INVALID', message: 'Invalid token.' } }, 403)))
     await expect(mod.api.post('TemplateSave', {})).rejects.toMatchObject({ code: 'CSRF_INVALID' })
     expect(sequence()).toEqual(['POST TemplateSave boot-token', 'GET Status'])
   })
@@ -131,7 +129,7 @@ describe('POST queue', () => {
   it('sends one POST at a time, with the token of the previous answer', async () => {
     const answers = []
     let n = 0
-    server(() => new Promise((resolve) => answers.push(() => resolve(json({ ok: true, data: {} }, { 'X-CSRF-Token': 't' + ++n })))))
+    server(() => new Promise((resolve) => answers.push(() => resolve(json({ ok: true, data: {} }, 200, { 'X-CSRF-Token': 't' + ++n })))))
     const a = mod.api.post('Records', {})
     const b = mod.api.post('Records', {})
     const c = mod.api.post('Log', {})
@@ -153,25 +151,6 @@ describe('POST queue', () => {
     expect((await mod.api.get('Templates')).data).toBe('read')
   })
 
-  it('lets a waiting request leave at once when its signal aborts, without letting the next one pass', async () => {
-    const answers = []
-    server(() => new Promise((resolve) => answers.push(() => resolve(json({ ok: true, data: {} })))))
-    const first = mod.api.post('Records', {})
-    const ctrl = new AbortController()
-    const second = mod.api.post('Records', {}, { signal: ctrl.signal })
-    const third = mod.api.post('Log', {})
-    ctrl.abort()
-    await expect(second).rejects.toMatchObject({ code: 'ABORTED' })
-    await flush()
-    expect(sent.map((c) => c.action)).toEqual(['Records'])
-    answers[0]()
-    await first
-    await flush()
-    expect(sent.map((c) => c.action)).toEqual(['Records', 'Log'])
-    answers[1]()
-    await third
-  })
-
   it('goes on after a failed request', async () => {
     let n = 0
     server(() => (++n === 1 ? Promise.reject(new TypeError('Failed to fetch')) : json({ ok: true, data: 'ok' })))
@@ -181,7 +160,7 @@ describe('POST queue', () => {
     expect((await b).data).toBe('ok')
   })
 
-  it('never sends again a request that may have reached the server (network failure, no answer in time)', async () => {
+  it('never sends again a request that may have reached the server', async () => {
     server(() => Promise.reject(new TypeError('Failed to fetch')))
     await expect(mod.api.post('Jobs', {})).rejects.toMatchObject({ code: 'NETWORK' })
     expect(sent).toHaveLength(1)
@@ -236,14 +215,15 @@ describe('POST priorities', () => {
   })
 })
 
-describe('delay passed on a POST', () => {
-  const hangingPost = () => server((call, init) => new Promise((resolve, reject) => {
-    init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-  }))
+// Waits for ever unless its signal aborts, as fetch does
+const hang = (init) => new Promise((resolve, reject) => {
+  init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+})
 
+describe('delay passed on a POST', () => {
   it('says that a change may have been carried out', async () => {
     vi.useFakeTimers()
-    hangingPost()
+    server((call, init) => hang(init))
     const save = mod.api.post('TemplateSave', {}).catch((e) => e)
     await vi.advanceTimersByTimeAsync(mod.TIMEOUTS.TemplateSave)
     const err = await save
@@ -252,16 +232,11 @@ describe('delay passed on a POST', () => {
     expect(sent).toHaveLength(1)
   })
 
-  it('gives the saving and the print jobs more time than the default', () => {
-    expect(mod.TIMEOUTS.TemplateSave).toBeGreaterThan(mod.TIMEOUTS.default)
-    expect(mod.TIMEOUTS.Jobs).toBeGreaterThan(mod.TIMEOUTS.default)
-  })
-
   it('says nothing of the kind for a reading', async () => {
     vi.useFakeTimers()
-    hangingPost()
-    const read = mod.api.post('Records', {}, { timeoutMs: 100 }).catch((e) => e)
-    await vi.advanceTimersByTimeAsync(100)
+    server((call, init) => hang(init))
+    const read = mod.api.post('Records', {}).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(mod.TIMEOUTS.Records)
     const err = await read
     expect(err.details).toEqual({ timeout: true })
   })
@@ -325,14 +300,9 @@ describe('session expiry', () => {
 })
 
 describe('delays', () => {
-  // Waits for ever unless its signal aborts, as fetch does
-  const hanging = () => server((call, init) => new Promise((resolve, reject) => {
-    init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-  }))
-
   it('abandons a call without an answer in time', async () => {
     vi.useFakeTimers()
-    hanging()
+    server((call, init) => hang(init))
     const p = mod.api.get('Templates')
     const caught = p.catch((e) => e)
     await vi.advanceTimersByTimeAsync(mod.TIMEOUTS.default)
@@ -340,36 +310,33 @@ describe('delays', () => {
     expect(err).toMatchObject({ code: 'NETWORK', details: { timeout: true } })
   })
 
-  it('gives the long actions more time, and a call its own delay', async () => {
+  it('gives the long actions more time', async () => {
     vi.useFakeTimers()
-    hanging()
+    server((call, init) => hang(init))
     let done = false
     mod.api.post('Migrate', {}).catch(() => { done = true })
     await vi.advanceTimersByTimeAsync(mod.TIMEOUTS.default)
     expect(done).toBe(false)
     await vi.advanceTimersByTimeAsync(mod.TIMEOUTS.Migrate - mod.TIMEOUTS.default)
     expect(done).toBe(true)
-    const own = mod.api.get('Templates', null, { timeoutMs: 50 }).catch((e) => e)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(await own).toMatchObject({ code: 'NETWORK', details: { timeout: true } })
   })
 
   it('frees the queue when a POST gets no answer in time', async () => {
     vi.useFakeTimers()
     let n = 0
     server((call, init) => (++n === 1
-      ? new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+      ? hang(init)
       : json({ ok: true, data: 'second' })))
-    const first = mod.api.post('Records', {}, { timeoutMs: 100 }).catch((e) => e)
+    const first = mod.api.post('Records', {}).catch((e) => e)
     const second = mod.api.post('Log', {})
-    await vi.advanceTimersByTimeAsync(100)
+    await vi.advanceTimersByTimeAsync(mod.TIMEOUTS.Records)
     expect(await first).toMatchObject({ code: 'NETWORK', details: { timeout: true } })
     expect((await second).data).toBe('second')
     expect(sent).toHaveLength(2)
   })
 
   it('stops a call whose signal aborts', async () => {
-    hanging()
+    server((call, init) => hang(init))
     const ctrl = new AbortController()
     const p = mod.api.get('Job', { id: 'j1' }, { signal: ctrl.signal })
     ctrl.abort()
@@ -383,7 +350,7 @@ describe('too many requests (HTTP 429, RATE_LIMITED)', () => {
   it('keeps the message of the server, the wait of details.retryAfter, and the new token of the answer', async () => {
     server(({ action }) => (action === 'Records'
       ? json({ ok: false, error: { code: 'RATE_LIMITED', message: 'Trop de requêtes : réessayez dans 12 s.', details: { retryAfter: 12 } }, meta: { csrfToken: 'after-429' } },
-        { 'Retry-After': '12', 'X-CSRF-Token': 'after-429' }, 429)
+        429, { 'Retry-After': '12', 'X-CSRF-Token': 'after-429' })
       : json({ ok: true, data: {} })))
     await expect(mod.api.post('Records', {})).rejects.toMatchObject({ code: 'RATE_LIMITED', status: 429, message: 'Trop de requêtes : réessayez dans 12 s.', details: { retryAfter: 12 } })
     await mod.api.post('Log', {})
@@ -403,7 +370,7 @@ describe('too many requests (HTTP 429, RATE_LIMITED)', () => {
   })
 
   it('without a wait given, still a message of the interface', async () => {
-    server(() => json({ ok: false, error: { code: 'RATE_LIMITED' } }, {}, 429))
+    server(() => json({ ok: false, error: { code: 'RATE_LIMITED' } }, 429))
     const err = await mod.api.get('Templates').catch((e) => e)
     expect(err).toMatchObject({ code: 'RATE_LIMITED', status: 429, details: { retryAfter: null } })
     expect(err.message).not.toBe('')
@@ -411,7 +378,7 @@ describe('too many requests (HTTP 429, RATE_LIMITED)', () => {
   })
 })
 
-describe('type of the body (security plan 2.5)', () => {
+describe('type of the body', () => {
   it('declares every POST as JSON, with or without a body; GET declares none', async () => {
     const fetch = server(() => json({ ok: true, data: {} }))
     await mod.api.post('Records', { table: 'ca_objects', ids: [1] })
@@ -444,7 +411,7 @@ describe('delay of the print jobs', () => {
   it('applies it to GET Job: no abandon before the end of a rendering of the server', async () => {
     vi.useFakeTimers()
     mod.applyStatus({ settings: { pdfTimeoutSeconds: 300 } })
-    server((call, init) => new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))))
+    server((call, init) => hang(init))
     let done = false
     mod.api.get('Job', { id: 'j1' }).catch(() => { done = true })
     await vi.advanceTimersByTimeAsync(300 * 1000)

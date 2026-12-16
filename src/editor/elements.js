@@ -36,30 +36,25 @@ export function addField(key, cx, cy) {
   state.template.elements.push(el)
   state.ui.selected = [el.id]
   state.ui.panelTab = 'element'
-  return el
 }
 
 export const IMAGE_MAX_BYTES = 200 * 1024
 
 export function registerImage({ name, src, width, height }) {
-  if (!state.template.images) state.template.images = []
   const img = { id: uid(), name, src, width, height }
   state.template.images.push(img)
   return img
 }
 
 export function removeImage(id) {
-  state.template.images = (state.template.images || []).filter((i) => i.id !== id)
+  state.template.images = state.template.images.filter((i) => i.id !== id)
   state.template.elements = state.template.elements.filter((e) => e.type !== 'image' || e.imageId !== id)
 }
 
-function imageById(id) {
-  return (state.template.images || []).find((i) => i.id === id) || null
-}
-
 export function addImage(id, cx, cy) {
-  const img = imageById(id)
-  if (!img) return null
+  // the dragged text may come from another application
+  const img = state.template.images.find((i) => i.id === id)
+  if (!img) return
   const label = state.template.label
   const el = baseElement('image')
   const maxW = Math.max(1, label.width - 2 * label.safety)
@@ -76,7 +71,6 @@ export function addImage(id, cx, cy) {
   el.y = round(clamp(py - h / 2, 0, Math.max(0, label.height - h)))
   state.template.elements.push(el)
   state.ui.selected = [el.id]
-  return el
 }
 
 /** With the settings that suit the new rendering: monospaced centred text for a barcode, square QR code. */

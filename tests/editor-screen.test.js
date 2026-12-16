@@ -1,11 +1,9 @@
 // Zoom shortcuts of the editor screen reach the view shown
 import { describe, it, expect, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp, h, ref, nextTick } from 'vue'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 const { state } = await import('../src/store.js')
 const EditorScreen = (await import('../src/components/EditorScreen.vue')).default

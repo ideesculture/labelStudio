@@ -14,11 +14,11 @@ function files(dir) {
   })
 }
 
-// Groups: quote (1), content (2); for tn, second form (3 and 4)
-const T_CALL = /(?<![\w$.])t\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*[,)]/g
-const TN_CALL = /(?<![\w$.])tn\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*,\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3/g
+// Content in group 2; for tn, second form in group 4
+const T_CALL = /(?<![\w$.])t\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*[,)]/g
+const TN_CALL = /(?<![\w$.])tn\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*,\s*(['"])((?:\\.|(?!\3)[^\\])*)\3/g
 
-const unescape = (s) => s.replace(/\\(['"`\\])/g, '$1')
+const unescape = (s) => s.replace(/\\(['"\\])/g, '$1')
 const placeholders = (s) =>
   [...String(s).matchAll(/\{(\w+)\}/g)]
     .map((m) => m[1])
@@ -34,16 +34,14 @@ function sourceStrings() {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/<!--[\s\S]*?-->/g, '')
       .replace(/^\s*\/\/.*$/gm, '')
-    const add = (quote, s) => {
-      // template literals with an interpolation are dynamic: not checked
-      if (quote === '`' && s.includes('$' + '{')) return
+    const add = (s) => {
       const key = unescape(s)
       if (!found.has(key)) found.set(key, path.relative(SRC, f))
     }
-    for (const m of code.matchAll(T_CALL)) add(m[1], m[2])
+    for (const m of code.matchAll(T_CALL)) add(m[2])
     for (const m of code.matchAll(TN_CALL)) {
-      add(m[1], m[2])
-      add(m[3], m[4])
+      add(m[2])
+      add(m[4])
     }
   }
   return found

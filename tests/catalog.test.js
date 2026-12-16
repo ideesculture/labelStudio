@@ -1,5 +1,6 @@
 // lib/catalog.js in plugin mode; each test answers the stubbed fetch, in the order it chooses
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { clearBoot, json, setBoot } from './helpers.js'
 
 const BOOT = {
   apiBase: '/api',
@@ -12,14 +13,13 @@ const BOOT = {
 }
 
 let requests // fetch calls waiting for an answer: { url, query, resolve }
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const fields = (...keys) => ({ ok: true, data: { fields: keys.map((key, rank) => ({ key, label: key, rank, kind: 'bundle', bundle: key })) } })
 const fieldRequests = () => requests.filter((r) => r.action === 'Fields')
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 beforeEach(() => {
   localStorage.clear()
-  window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+  setBoot(BOOT)
   vi.resetModules()
   requests = []
   vi.stubGlobal(
@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
 })
 

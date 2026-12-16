@@ -15,12 +15,17 @@ use LabelStudio\Plugin;
  */
 class LsAssetsController extends ActionController
 {
+	/** Whole directories, limited to these extensions. */
 	private const DIRS = [
 		'assets' => ['path' => 'ui/dist/assets', 'ext' => ['js', 'mjs', 'css', 'json', 'svg', 'png', 'jpg', 'ttf', 'woff2']],
-		'print' => ['ext' => ['js', 'css']],
-		'host' => ['ext' => ['js', 'css']],
-		'fonts' => ['path' => 'fonts/ttf', 'ext' => ['ttf', 'woff2']],
-		'image' => ['ext' => ['png']],
+		'fonts' => ['path' => 'fonts/ttf', 'ext' => ['ttf']],
+	];
+
+	/** Closed lists: served name => file of the plugin. */
+	private const FILES = [
+		'print' => ['render.js' => 'print/render.js', 'print.css' => 'print/print.css', 'qrcode.js' => 'print/vendor/qrcode.js'],
+		'host' => ['launcher.js' => 'host/launcher.js', 'launcher.css' => 'host/launcher.css', 'install.js' => 'host/install.js', 'page.css' => 'host/page.css'],
+		'image' => ['logo-labelstudio.png' => 'logo-labelstudio.png'],
 	];
 
 	private const TYPES = [
@@ -29,12 +34,6 @@ class LsAssetsController extends ActionController
 		'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg',
 		'ttf' => 'font/ttf', 'woff2' => 'font/woff2',
 	];
-
-	private const PRINT_FILES = ['render.js' => 'render.js', 'print.css' => 'print.css', 'qrcode.js' => 'vendor/qrcode.js'];
-
-	private const HOST_FILES = ['launcher.js' => 'launcher.js', 'launcher.css' => 'launcher.css', 'install.js' => 'install.js', 'page.css' => 'page.css'];
-
-	private const IMAGE_FILES = ['logo-labelstudio.png' => 'logo-labelstudio.png'];
 
 	public function Get(): void
 	{
@@ -46,7 +45,7 @@ class LsAssetsController extends ActionController
 		// Not getParameter() of the core, which dies on a wrong type.
 		$version = Http::param($this->request, 'v', 40);
 		$found = null;
-		foreach (array_keys(self::DIRS) as $dir) {
+		foreach (array_keys(self::DIRS + self::FILES) as $dir) {
 			$name = Http::param($this->request, $dir, 200);
 			if ($name === null) {
 				break;
@@ -62,33 +61,17 @@ class LsAssetsController extends ActionController
 		}
 		[$dir, $name] = $found;
 		$ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-		if (!in_array($ext, self::DIRS[$dir]['ext'], true)) {
+		if (isset(self::FILES[$dir])) {
+			$file = self::FILES[$dir][$name] ?? null;
+		} else {
+			$file = in_array($ext, self::DIRS[$dir]['ext'], true) ? self::DIRS[$dir]['path'] . '/' . $name : null;
+		}
+		if ($file === null) {
 			$this->notFound();
 			return;
 		}
-		if ($dir === 'print') {
-			if (!isset(self::PRINT_FILES[$name])) {
-				$this->notFound();
-				return;
-			}
-			$file = Plugin::path('print/' . self::PRINT_FILES[$name]);
-		} elseif ($dir === 'host') {
-			if (!isset(self::HOST_FILES[$name])) {
-				$this->notFound();
-				return;
-			}
-			$file = Plugin::path('host/' . self::HOST_FILES[$name]);
-		} elseif ($dir === 'image') {
-			if (!isset(self::IMAGE_FILES[$name])) {
-				$this->notFound();
-				return;
-			}
-			$file = Plugin::path(self::IMAGE_FILES[$name]);
-		} else {
-			$file = Plugin::path(self::DIRS[$dir]['path'] . '/' . $name);
-		}
 		$base = realpath(Plugin::dir());
-		$real = realpath($file);
+		$real = realpath(Plugin::path($file));
 		if ($real === false || $base === false || strncmp($real, $base . '/', strlen($base) + 1) !== 0 || !is_file($real)) {
 			$this->notFound();
 			return;

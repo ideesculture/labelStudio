@@ -10,7 +10,7 @@ export const describeDemoRecord = () => null
 export const DEMO_GROUP = null
 export const DEMO_WORDING = null
 
-export const DEMO_STATUS = { schema: {}, engine: {}, rights: {}, pluginVersion: '' }
+export const DEMO_STATUS = null
 
 export const DEMO_CONFIG_TABLES = []
 export const demoConfigFields = () => []

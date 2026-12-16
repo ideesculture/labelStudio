@@ -1,31 +1,31 @@
 // Each step of initApp has an observable effect, in the demo and in the plugin
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
+import { actionOf, clearBoot, json, setBoot, trackListeners } from './helpers.js'
 
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 0))
-let stopApp
+let stopListeners
 
 beforeEach(() => {
   localStorage.clear()
+  stopListeners = trackListeners()
   vi.resetModules()
   history.replaceState(null, '', location.pathname)
 })
 
 afterEach(() => {
-  stopApp?.()
-  stopApp = null
+  stopListeners()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
 })
 
 describe('start-up of the demo', () => {
   it('records the changes for undo and redo', async () => {
     const { initApp } = await import('../src/startup.js')
     const store = await import('../src/store.js')
-    stopApp = initApp()
+    initApp()
     vi.useFakeTimers()
     const before = store.state.template.label.width
     store.state.template.label.width = before + 10
@@ -42,7 +42,7 @@ describe('start-up of the demo', () => {
     localStorage.setItem('labelstudio.ui.v1', JSON.stringify({ view: 'sheet', mode: 'fields', grid: { step: 2 }, smartGuides: false }))
     const { initApp } = await import('../src/startup.js')
     const { state } = await import('../src/store.js')
-    stopApp = initApp()
+    initApp()
     expect(state.ui).toMatchObject({ view: 'sheet', mode: 'fields', smartGuides: false, grid: { show: true, snap: true, step: 2 } })
   })
 
@@ -50,7 +50,7 @@ describe('start-up of the demo', () => {
     const parent = { postMessage: vi.fn() }
     vi.spyOn(window, 'parent', 'get').mockReturnValue(parent)
     const { initApp } = await import('../src/startup.js')
-    stopApp = initApp()
+    initApp()
     window.dispatchEvent(new MessageEvent('message', { data: { ns: 'labelstudio', v: 1, type: 'close-request' }, origin: location.origin, source: parent }))
     await vi.waitFor(() => expect(parent.postMessage).toHaveBeenCalled())
     expect(parent.postMessage.mock.calls[0][0]).toMatchObject({ ns: 'labelstudio', type: 'close' })
@@ -60,14 +60,14 @@ describe('start-up of the demo', () => {
 describe('start-up of the plugin', () => {
   let calls
   beforeEach(() => {
-    window.LABELSTUDIO_BOOT = {
+    setBoot({
       apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] },
       rights: { print: true, editTemplates: true, manageShared: true, configure: false },
       schema: { state: 'ok' }, engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
-    }
+    })
     calls = []
     vi.stubGlobal('fetch', vi.fn(async (url, init) => {
-      const action = new URL(String(url), 'http://localhost').pathname.split('/').pop()
+      const action = actionOf(url)
       calls.push({ action, body: init?.body ? JSON.parse(init.body) : null })
       if (action === 'Fields') {
         const fields = ['ca_objects.idno', 'ca_objects.preferred_labels'].map((key, rank) => ({ key, label: key, rank, kind: 'bundle', bundle: key }))
@@ -82,7 +82,7 @@ describe('start-up of the plugin', () => {
     const { initApp } = await import('../src/startup.js')
     const { records } = await import('../src/store.js')
     const { selection } = await import('../src/lib/selection.js')
-    stopApp = initApp()
+    initApp()
     await flush()
     expect(calls.filter((c) => c.action === 'Records')).toHaveLength(0)
     selection.ready = true
@@ -94,7 +94,7 @@ describe('start-up of the plugin', () => {
     const { initApp } = await import('../src/startup.js')
     const { state } = await import('../src/store.js')
     const { selection } = await import('../src/lib/selection.js')
-    stopApp = initApp()
+    initApp()
     expect(state.template.elements.map((e) => e.source).filter(Boolean)).toEqual([])
     selection.ready = true
     await vi.waitFor(() => expect(state.template.elements.map((e) => e.source)).toContain('ca_objects.idno'))
@@ -106,7 +106,7 @@ describe('start-up of the plugin', () => {
     const { state } = await import('../src/store.js')
     const { selection } = await import('../src/lib/selection.js')
     const { catalog } = await import('../src/lib/catalog.js')
-    stopApp = initApp()
+    initApp()
     state.template.name = 'Mine'
     selection.ready = true
     await vi.waitFor(() => expect(catalog.fields).toHaveLength(2))

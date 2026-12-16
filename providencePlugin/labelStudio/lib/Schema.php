@@ -63,15 +63,15 @@ final class Schema
 		}
 	}
 
-	/** @return list<array{version: int, name: string, file: string, kind: string}> */
+	/** @return list<array{version: int, name: string, file: string}> */
 	public static function migrations(): array
 	{
 		$list = [];
-		foreach (glob(Plugin::path('migrations') . '/[0-9][0-9][0-9]_*.{sql,php}', GLOB_BRACE) ?: [] as $file) {
-			if (!preg_match('/^(\d{3})_([A-Za-z0-9_-]+)\.(sql|php)$/', basename($file), $m)) {
+		foreach (glob(Plugin::path('migrations') . '/[0-9][0-9][0-9]_*.sql') ?: [] as $file) {
+			if (!preg_match('/^(\d{3})_([A-Za-z0-9_-]+)\.sql$/', basename($file), $m)) {
 				continue;
 			}
-			$list[(int)$m[1]] = ['version' => (int)$m[1], 'name' => $m[2], 'file' => $file, 'kind' => $m[3]];
+			$list[(int)$m[1]] = ['version' => (int)$m[1], 'name' => $m[2], 'file' => $file];
 		}
 		ksort($list);
 		return array_values($list);
@@ -88,9 +88,6 @@ final class Schema
 	{
 		$tables = [];
 		foreach (self::migrations() as $m) {
-			if ($m['kind'] !== 'sql') {
-				continue;
-			}
 			$sql = (string)file_get_contents($m['file']);
 			if (preg_match_all('/CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+`?(labelstudio_[a-z_]+)`?/i', $sql, $mm)) {
 				foreach ($mm[1] as $t) {
@@ -112,35 +109,21 @@ final class Schema
 		$latest = self::latest();
 		$existing = self::existingTables();
 		$all = self::migrations();
-		$info = static fn (array $m, ?int $on = null): array => [
-			'version' => $m['version'], 'name' => $m['name'], 'appliedOn' => Plugin::isoDate($on),
-		];
+		$info = static fn (array $m): array => ['version' => $m['version'], 'name' => $m['name']];
 
 		if (!$existing) {
 			return self::$state = [
 				'state' => 'absent', 'version' => 0, 'latest' => $latest,
 				'pending' => array_map($info, $all), 'missingTables' => self::expectedTables(),
-				'applied' => [], 'warnings' => [],
 			];
 		}
 
 		$version = 0;
-		$applied = [];
-		$warnings = [];
 		if (in_array('labelstudio_schema', $existing, true)) {
-			$res = self::db()->query('SELECT version, name, checksum, applied_on FROM labelstudio_schema ORDER BY version');
-			$byVersion = [];
-			foreach ($all as $m) {
-				$byVersion[$m['version']] = $m;
-			}
+			$res = self::db()->query('SELECT version FROM labelstudio_schema');
 			if ($res) {
 				while ($res->nextRow()) {
-					$v = (int)$res->get('version');
-					$version = max($version, $v);
-					$applied[] = ['version' => $v, 'name' => (string)$res->get('name'), 'appliedOn' => Plugin::isoDate((int)$res->get('applied_on'))];
-					if (isset($byVersion[$v]) && sha1_file($byVersion[$v]['file']) !== (string)$res->get('checksum')) {
-						$warnings[] = I18n::t('schema.warning.checksum', ['version' => sprintf('%03d', $v)]);
-					}
+					$version = max($version, (int)$res->get('version'));
 				}
 			}
 		}
@@ -160,16 +143,14 @@ final class Schema
 		return self::$state = [
 			'state' => $state, 'version' => $version, 'latest' => $latest,
 			'pending' => $pending, 'missingTables' => $missing,
-			'applied' => $applied, 'warnings' => $warnings,
 		];
 	}
 
 	/**
 	 * In the error state, also replays the SQL migrations already applied (CREATE TABLE IF NOT EXISTS).
-	 * @return array{applied: list<array<string, mixed>>, schema: array<string, mixed>}
 	 * @throws MigrationException|LockException
 	 */
-	public static function migrate(int $target, ?int $userId): array
+	public static function migrate(int $target, ?int $userId): void
 	{
 		$db = self::db();
 		$res = $db->query("SELECT GET_LOCK(?, 10) AS l", [self::LOCK_NAME]);
@@ -186,7 +167,7 @@ final class Schema
 			// recreate the missing tables
 			if ($before['state'] === 'error') {
 				foreach (self::migrations() as $m) {
-					if ($m['version'] <= $from && $m['kind'] === 'sql') {
+					if ($m['version'] <= $from) {
 						self::runSql($m['file']);
 					}
 				}
@@ -199,11 +180,7 @@ final class Schema
 					continue;
 				}
 				try {
-					if ($m['kind'] === 'sql') {
-						self::runSql($m['file']);
-					} else {
-						self::runPhp($m);
-					}
+					self::runSql($m['file']);
 				} catch (\Throwable $e) {
 					EventLog::err('migrate.error', sprintf('Migration %03d_%s failed', $m['version'], $m['name']), [
 						'version' => $m['version'], 'error' => $e->getMessage(),
@@ -218,25 +195,24 @@ final class Schema
 				if (!$ok) {
 					throw new MigrationException('Cannot write to labelstudio_schema: ' . self::lastError($db));
 				}
-				$done[] = ['version' => $m['version'], 'name' => $m['name'], 'appliedOn' => Plugin::isoDate(time())];
+				$done[] = $m['version'];
 			}
 		} finally {
 			$db->query('SELECT RELEASE_LOCK(?)', [self::LOCK_NAME]);
 			self::reset();
 		}
-		$after = self::state();
 		if ($done) {
+			$to = self::state()['version'];
 			if ($from === 0) {
-				EventLog::sys('install.ok', sprintf('labelstudio tables installed (schema %d)', $after['version']), [
-					'from' => 0, 'to' => $after['version'], 'duration_ms' => (int)round((microtime(true) - $t0) * 1000),
+				EventLog::sys('install.ok', sprintf('labelstudio tables installed (schema %d)', $to), [
+					'from' => 0, 'to' => $to, 'duration_ms' => (int)round((microtime(true) - $t0) * 1000),
 				]);
 			} else {
-				EventLog::sys('migrate.ok', sprintf('labelstudio schema upgraded from %d to %d', $from, $after['version']), [
-					'from' => $from, 'to' => $after['version'], 'applied' => array_column($done, 'version'),
+				EventLog::sys('migrate.ok', sprintf('labelstudio schema upgraded from %d to %d', $from, $to), [
+					'from' => $from, 'to' => $to, 'applied' => $done,
 				]);
 			}
 		}
-		return ['applied' => $done, 'schema' => $after];
 	}
 
 	private static function hasTableAfterReset(string $table): bool
@@ -274,17 +250,6 @@ final class Schema
 				throw new \RuntimeException(self::lastError($db));
 			}
 		}
-	}
-
-	/** @param array{version: int, name: string, file: string, kind: string} $m */
-	private static function runPhp(array $m): void
-	{
-		require_once $m['file'];
-		$class = sprintf('LabelStudioMigration%03d', $m['version']);
-		if (!class_exists($class)) {
-			throw new \RuntimeException("class $class not found");
-		}
-		(new $class())->up(self::db());
 	}
 
 	private static function lastError(\Db $db): string

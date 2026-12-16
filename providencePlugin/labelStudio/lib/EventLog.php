@@ -26,19 +26,19 @@ final class EventLog
 	}
 
 	/** @param array<string, mixed> $data */
-	public static function sys(string $event, string $sentence, array $data = []): bool
+	public static function sys(string $event, string $sentence, array $data = []): void
 	{
-		return self::write('SYS', $event, $sentence, $data);
+		self::write('SYS', $event, $sentence, $data);
 	}
 
 	/** @param array<string, mixed> $data */
-	public static function err(string $event, string $sentence, array $data = []): bool
+	public static function err(string $event, string $sentence, array $data = []): void
 	{
-		return self::write('ERR', $event, $sentence, $data);
+		self::write('ERR', $event, $sentence, $data);
 	}
 
 	/** @param array<string, mixed> $data */
-	public static function format(string $event, string $sentence, array $data = []): string
+	public static function format(string $event, string $sentence, array $data): string
 	{
 		$data = array_merge(
 			['user_id' => self::$actor['user_id'], 'user' => self::$actor['user'], 'request_id' => Plugin::requestId()],
@@ -74,7 +74,7 @@ final class EventLog
 	}
 
 	/** @param array<string, mixed> $data */
-	private static function write(string $code, string $event, string $sentence, array $data): bool
+	private static function write(string $code, string $event, string $sentence, array $data): void
 	{
 		$message = self::format($event, $sentence, $data);
 		try {
@@ -84,14 +84,12 @@ final class EventLog
 			if (class_exists('\Eventlog')) {
 				$entry = ['CODE' => $code, 'SOURCE' => Plugin::LOG_SOURCE, 'MESSAGE' => $message];
 				// older Providence versions have no static add()
-				return method_exists('\Eventlog', 'add') ? (bool)\Eventlog::add($entry) : (bool)(new \Eventlog())->log($entry);
-			}
-			if (function_exists('caLogEvent')) {
-				return (bool)caLogEvent($code, $message, Plugin::LOG_SOURCE);
+				method_exists('\Eventlog', 'add') ? \Eventlog::add($entry) : (new \Eventlog())->log($entry);
+			} elseif (function_exists('caLogEvent')) {
+				caLogEvent($code, $message, Plugin::LOG_SOURCE);
 			}
 		} catch (\Throwable $e) {
 			error_log('labelstudio: event log unavailable: ' . $e->getMessage());
 		}
-		return false;
 	}
 }

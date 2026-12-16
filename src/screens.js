@@ -2,6 +2,7 @@
 // 200 ms) or when it cannot be loaded
 import { defineAsyncComponent } from 'vue'
 import ScreenFallback from './components/ScreenFallback.vue'
+import { withoutUrls } from './errors'
 
 const loaders = new WeakMap()
 
@@ -9,7 +10,7 @@ export function screen(loader) {
   let request = null
   const load = () => (request ??= loader().catch((err) => {
     request = null // tried again the next time the screen is shown
-    throw withoutUrls(err)
+    throw withoutAddress(err)
   }))
   const component = defineAsyncComponent({ loader: load, loadingComponent: ScreenFallback, errorComponent: ScreenFallback, delay: 200 })
   loaders.set(component, load)
@@ -22,9 +23,8 @@ export function loadScreen(component) {
 }
 
 /** A failed import quotes the full address of the file: only its name is kept, without the stack. */
-export function withoutUrls(err) {
-  if (!(err instanceof Error)) return err
-  const e = new (err instanceof TypeError ? TypeError : Error)(String(err.message).replace(/\b[a-z][\w+.-]*:\/\/\S*\/([^/\s]+)/gi, '$1'))
+export function withoutAddress(err) {
+  const e = new (err instanceof TypeError ? TypeError : Error)(withoutUrls(err.message))
   e.stack = e.name + ': ' + e.message
   return e
 }

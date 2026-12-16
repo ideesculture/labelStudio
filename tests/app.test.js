@@ -1,11 +1,9 @@
 // Start-up in plugin mode (App.vue), with a stubbed fetch
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp } from 'vue'
+import { actionOf, clearBoot, json, loadPrintEngine, setBoot, trackListeners } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 // With the screen shown when each message is sent
 const hostPosts = vi.hoisted(() => [])
@@ -15,28 +13,27 @@ vi.mock('../src/lib/host.js', async (importOriginal) => {
   return { ...m, postToParent: (type) => hostPosts.push({ type, screen: shownScreen() }) }
 })
 
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 5))
 const schemaOf = (state) => ({ state, version: 1, latest: 1, pending: [], missingTables: [], history: [] })
 
 let calls
 let app
-let stopApp // removes the window listeners of the start-up (router)
+let stopListeners
 let server // state of the plugin tables on the server
 
 async function start(schema, hash) {
   localStorage.clear()
-  window.LABELSTUDIO_BOOT = {
+  setBoot({
     apiBase: '/api', csrfToken: 'x', user: { id: 5, groups: [] },
     rights: { print: true, editTemplates: true, manageShared: true, configure: true },
     schema: schemaOf(schema), engine: { state: 'ok' }, context: { ctx: 'none', table: 'ca_objects' },
-  }
+  })
   history.replaceState(null, '', location.pathname + hash)
   vi.resetModules()
   calls = []
   server = { schema }
   vi.stubGlobal('fetch', vi.fn(async (url) => {
-    const action = new URL(String(url), 'http://localhost').pathname.split('/').pop()
+    const action = actionOf(url)
     calls.push(action)
     if (action === 'Migrate') {
       server.schema = 'ok'
@@ -50,7 +47,8 @@ async function start(schema, hash) {
   // Screens are imported beforehand: App.vue must not depend on the speed of their transformation
   await Promise.all([import('../src/components/PrintScreen.vue'), import('../src/components/InstallScreen.vue')])
   hostPosts.length = 0
-  stopApp = (await import('../src/startup.js')).initApp()
+  stopListeners = trackListeners()
+  ;(await import('../src/startup.js')).initApp()
   document.body.innerHTML = '<div id="app"></div>'
   app = createApp(App)
   app.mount('#app')
@@ -72,11 +70,11 @@ async function readyPost() {
 const tableReadings = () => calls.filter((a) => a === 'Fields' || a === 'Records')
 
 afterEach(async () => {
-  stopApp()
   await flush()
+  stopListeners()
   app.unmount()
   vi.unstubAllGlobals()
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
 })
 
 describe('App start-up', () => {
@@ -97,6 +95,7 @@ describe('App start-up', () => {
   it('tells the host page it is ready only once the screen is shown', async () => {
     await start('ok', '#/imprimer')
     expect(await readyPost()).toEqual({ type: 'ready', screen: 'pscreen' })
+    stopListeners()
     await start('absent', '#/imprimer')
     expect(await readyPost()).toEqual({ type: 'ready', screen: 'install' })
   })

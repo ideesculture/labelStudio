@@ -1,8 +1,9 @@
 // Printed date: dateFormat setting, as in the PDF of the server, whatever the language of the interface
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { clearBoot, setBoot } from './helpers.js'
 
 async function todayWith(boot) {
-  window.LABELSTUDIO_BOOT = boot
+  setBoot(boot)
   vi.resetModules()
   return (await import('../src/lib/fields.js')).todayText()
 }
@@ -13,7 +14,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.resetModules()
 })
 

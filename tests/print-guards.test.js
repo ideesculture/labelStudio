@@ -1,11 +1,8 @@
 // Guards of printing and start-up: browser too old, no endless wait for the frame or the engine, library read again
 // after a change that may have been carried out
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
+import { actionOf, clearBoot, json, loadPrintEngine, setBoot } from './helpers.js'
 
-const renderJs = fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 5))
 const BOOT = {
   apiBase: '/api', csrfToken: 'x', printBase: '/print', fontsBase: '/fonts/', user: { id: 5, groups: [] },
@@ -23,11 +20,11 @@ const modernWindow = () => ({
 let calls
 beforeEach(() => {
   vi.resetModules()
-  new Function(renderJs).call(window)
+  loadPrintEngine()
   localStorage.clear()
   calls = []
   vi.stubGlobal('fetch', vi.fn(async (url) => {
-    const action = new URL(String(url), 'http://localhost').pathname.split('/').pop()
+    const action = actionOf(url)
     calls.push(action)
     if (action === 'Records') return json({ ok: true, data: { records: [{ id: 1, type: 'obj', title: 'One', values: {} }] } })
     return json({ ok: true, data: {} })
@@ -35,7 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()
@@ -43,7 +40,7 @@ afterEach(() => {
 
 describe('browser too old to print by itself (plugin)', () => {
   it('is detected from the missing constructed style sheets or FontFace API, with a translated message', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+    setBoot(BOOT)
     const { browserTooOld } = await import('../src/lib/engine.js')
     expect(browserTooOld(/** @type {any} */ (modernWindow()))).toBeNull()
     for (const missing of ['CSSStyleSheet', 'FontFace', 'Document']) {
@@ -61,7 +58,7 @@ describe('browser too old to print by itself (plugin)', () => {
   })
 
   it('stops the printing by the browser before anything is prepared', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT) // the test DOM has no FontFace API: too old
+    setBoot(BOOT) // the test DOM has no FontFace API: too old
     const { printLabels } = await import('../src/lib/printing.js')
     const { createDefaultTemplate } = await import('../src/lib/template.js')
     const append = vi.spyOn(document.body, 'appendChild')
@@ -73,7 +70,7 @@ describe('browser too old to print by itself (plugin)', () => {
   })
 
   it('disables the printing button of the print screens, the PDF staying available', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+    setBoot(BOOT)
     const vue = await import('vue')
     const { selection } = await import('../src/lib/selection.js')
     Object.assign(selection, { ready: true, table: 'ca_objects', ids: [1], count: 1, kind: 'set', title: 'Set' })
@@ -105,15 +102,15 @@ describe('browser too old to print by itself (plugin)', () => {
 
 describe('browser too old, alternatives through the server (plugin)', () => {
   const jobsDone = () => fetch.mockImplementation(async (url) => {
-    const action = new URL(String(url), 'http://localhost').pathname.split('/').pop()
+    const action = actionOf(url)
     calls.push(action)
     if (action === 'Records') return json({ ok: true, data: { records: [{ id: 1, type: 'obj', title: 'One', values: {} }] } })
-    if (action === 'Jobs') return json({ ok: true, data: { id: 'j1', status: 'done', pages: 1, labelsTotal: 1 } })
+    if (action === 'Jobs') return json({ ok: true, data: { id: 'j1', status: 'done', pages: 1, labelsTotal: 1, downloadUrl: '/api/JobFile?id=j1' } })
     return json({ ok: true, data: {} })
   })
 
   it('tells nothing at start-up: no message while nothing is printed', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+    setBoot(BOOT)
     const { initFonts } = await import('../src/lib/engine.js')
     const { activeToast } = await import('../src/toast.js')
     initFonts()
@@ -122,7 +119,7 @@ describe('browser too old, alternatives through the server (plugin)', () => {
   })
 
   it('prints through the server on the tablet, its single button staying active', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+    setBoot(BOOT)
     jobsDone()
     vi.spyOn(window, 'open').mockReturnValue(/** @type {any} */ ({ closed: false }))
     const vue = await import('vue')
@@ -150,13 +147,13 @@ describe('browser too old, alternatives through the server (plugin)', () => {
     const append = vi.spyOn(document.body, 'appendChild')
     await session.run(false)
     expect(calls).toEqual(['Jobs'])
-    expect(window.open).toHaveBeenCalled()
+    expect(window.open).toHaveBeenCalledWith('/api/JobFile?id=j1&disposition=inline', '_blank')
     expect(append).not.toHaveBeenCalled()
     app.unmount()
   })
 
   it('prints the test sheet of the editor through the server, and says so next to its button', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+    setBoot(BOOT)
     jobsDone()
     vi.spyOn(window, 'open').mockReturnValue(/** @type {any} */ ({ closed: false }))
     const { printSheet } = await import('../src/editor/previewRecords.js')
@@ -182,26 +179,31 @@ describe('browser too old, alternatives through the server (plugin)', () => {
 describe('printing frame', () => {
   it('is not waited for endlessly', async () => {
     const printing = await import('../src/lib/printing.js')
-    printing.FRAME_READY.timeoutMs = 20
+    vi.useFakeTimers()
     // the frame never loads
     vi.spyOn(document.body, 'appendChild').mockImplementation((el) => el)
     const { createDefaultTemplate } = await import('../src/lib/template.js')
     const tpl = createDefaultTemplate()
-    await expect(printing.browserPrint({ template: tpl, sheet: tpl.sheet, records: [] })).rejects.toMatchObject({ code: 'FRAME_TIMEOUT' })
+    const printed = printing.browserPrint({ template: tpl, sheet: tpl.sheet, records: [] }).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(await printed).toMatchObject({ code: 'FRAME_TIMEOUT' })
   })
 })
 
 describe('start-up', () => {
   it('shows an error screen when the engine is not loaded in time', async () => {
     delete window.LabelStudioPrint
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+    setBoot(BOOT)
     document.body.innerHTML = '<div id="app"></div>'
     // the scripts of the engine never load
     vi.spyOn(document.head, 'appendChild').mockImplementation((el) => el)
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { startApp } = await import('../src/startup.js')
     const mount = vi.fn()
-    expect(await startApp(mount, 20)).toBe(false)
+    vi.useFakeTimers()
+    const started = startApp(mount)
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(await started).toBe(false)
     expect(mount).not.toHaveBeenCalled()
     expect(document.querySelector('.start-error').textContent).toMatch(/print engine could not be loaded/)
   })
@@ -209,12 +211,12 @@ describe('start-up', () => {
 
 describe('library change without an answer in time', () => {
   it('reads the library again before reporting the error', async () => {
-    window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+    setBoot(BOOT)
     vi.useFakeTimers()
-    const saved = { id: 7, revision: 1, scope: 'user', name: 'Saved after all', table: 'ca_objects', editable: true, updatedOn: '2026-12-13T10:00:00Z',
+    const saved = { id: 7, revision: 1, scope: 'user', name: 'Saved after all', table: 'ca_objects',
       template: { schemaVersion: 2, name: 'Saved after all', label: { width: 70, height: 37 }, elements: [] } }
     fetch.mockImplementation((url, init) => {
-      const action = new URL(String(url), 'http://localhost').pathname.split('/').pop()
+      const action = actionOf(url)
       calls.push(action)
       if (action === 'TemplateSave') return new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
       return Promise.resolve(json({ ok: true, data: action === 'Templates' ? [saved] : {}, meta: { total: 1 } }))

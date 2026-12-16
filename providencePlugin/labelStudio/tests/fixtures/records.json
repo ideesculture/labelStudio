@@ -1,315 +1,79 @@
-{
- "description": "Fixed data of the preview/PDF comparison: one list of records per table (PrintDocument.records). Excavations cited by the French Wikipedia page on Inrap; numbers are invented.",
- "today": "09/12/2026",
- "inputs": {
-  "e05": "Envoi du 09/12/2026"
+[
+ {
+  "id": 1000,
+  "type": "contenant",
+  "values": {
+   "ca_objects.idno": "900001-bac-1",
+   "ca_objects.description": "silex, Mésolithique",
+   "ca_objects.inrap_materiaux": "silex",
+   "t_emplacement": "Réserve A › Salle 1 › PAL13",
+   "t_operation_oa": "900001"
+  }
  },
- "tables": {
-  "ca_objects": [
-   {
-    "id": 1000,
-    "type": "contenant",
-    "values": {
-     "ca_objects.idno": "900001-bac-1",
-     "ca_objects.preferred_labels": "Bac 900001-bac-1",
-     "ca_objects.inrap_materiaux": "silex",
-     "ca_objects.description": "silex, Mésolithique",
-     "t_operation_oa": "900001",
-     "t_operation_lieudit": "Rue Henry-Farman",
-     "t_commune": "Paris",
-     "t_emplacement": "Réserve A › Salle 1 › PAL13",
-     "t_ca_places_preferred_labels": "Paris",
-     "t_ca_collections_lieudit": "Rue Henry-Farman",
-     "t_ca_collections_numero_prescription": "2008-0000",
-     "t_ca_collections_ca_entities": "Équipe 1",
-     "t_ca_collections_code_ea": "75 000 0001",
-     "t_ca_objects_ca_objects": "900001-bac-lot",
-     "t_ca_collections_oa_number": "900001",
-     "t_ca_collections_num_auto": "2008-001",
-     "t_ca_collections_idno": "T000001",
-     "t_ca_places_dep": "Paris",
-     "t_ca_places_code_dep": "75"
-    }
-   },
-   {
-    "id": 1001,
-    "type": "contenant",
-    "values": {
-     "ca_objects.idno": "900001-bac-8",
-     "ca_objects.preferred_labels": "Bac 900001-bac-8",
-     "ca_objects.inrap_materiaux": "silex, grès, quartzite",
-     "ca_objects.description": "lamelles // percuteurs",
-     "t_operation_oa": "900001",
-     "t_operation_lieudit": "Rue Henry-Farman",
-     "t_commune": "Paris",
-     "t_emplacement": "Réserve A › Salle 1 › PAL13",
-     "t_ca_places_preferred_labels": "Paris",
-     "t_ca_collections_lieudit": "Rue Henry-Farman",
-     "t_ca_collections_numero_prescription": "2008-0000",
-     "t_ca_collections_ca_entities": "Équipe 1",
-     "t_ca_collections_code_ea": "75 000 0001",
-     "t_ca_objects_ca_objects": "",
-     "t_ca_collections_oa_number": "900001",
-     "t_ca_collections_num_auto": "2008-001",
-     "t_ca_collections_idno": "T000001",
-     "t_ca_places_dep": "Paris",
-     "t_ca_places_code_dep": "75"
-    }
-   },
-   {
-    "id": 1002,
-    "type": "contenant",
-    "values": {
-     "ca_objects.idno": "900002-1",
-     "ca_objects.preferred_labels": "Bac 900002-1",
-     "ca_objects.inrap_materiaux": "divers",
-     "ca_objects.description": "divers",
-     "t_operation_oa": "900002",
-     "t_operation_lieudit": "Cour de la synagogue, bain rituel",
-     "t_commune": "Thann",
-     "t_emplacement": "Réserve A › Salle 1 › PAL13",
-     "t_ca_places_preferred_labels": "Thann",
-     "t_ca_collections_lieudit": "Cour de la synagogue, bain rituel",
-     "t_ca_collections_numero_prescription": "2014-0000",
-     "t_ca_collections_ca_entities": "Équipe 2",
-     "t_ca_collections_code_ea": "68 000 0002",
-     "t_ca_objects_ca_objects": "",
-     "t_ca_collections_oa_number": "900002",
-     "t_ca_collections_num_auto": "2014-001",
-     "t_ca_collections_idno": "T000002",
-     "t_ca_places_dep": "Haut-Rhin",
-     "t_ca_places_code_dep": "68"
-    }
-   },
-   {
-    "id": 1003,
-    "type": "contenant",
-    "values": {
-     "ca_objects.idno": "900003-tr2-bac-1",
-     "ca_objects.preferred_labels": "Bac 900003-tr2-bac-1",
-     "ca_objects.inrap_materiaux": "divers",
-     "ca_objects.description": "",
-     "t_operation_oa": "900003",
-     "t_operation_lieudit": "Site d'Obernai, secteur 18 zone 2, tranche 2A (intitulé long)",
-     "t_commune": "Obernai",
-     "t_emplacement": "",
-     "t_ca_places_preferred_labels": "Obernai",
-     "t_ca_collections_lieudit": "Site d'Obernai, secteur 18 zone 2, tranche 2A (intitulé long)",
-     "t_ca_collections_numero_prescription": "2013-0000",
-     "t_ca_collections_ca_entities": "Équipe 3",
-     "t_ca_collections_code_ea": "",
-     "t_ca_objects_ca_objects": "900003-bac-lot",
-     "t_ca_collections_oa_number": "900003",
-     "t_ca_collections_num_auto": "",
-     "t_ca_collections_idno": "T000003-2",
-     "t_ca_places_dep": "Bas-Rhin",
-     "t_ca_places_code_dep": "67"
-    }
-   },
-   {
-    "id": 1004,
-    "type": "contenant",
-    "values": {
-     "ca_objects.idno": "900004-pal-dépose-1",
-     "ca_objects.preferred_labels": "Bac 900004-pal-dépose-1",
-     "ca_objects.inrap_materiaux": "enduits peints",
-     "ca_objects.description": "dépose enduits peints en plaques",
-     "t_operation_oa": "900004",
-     "t_operation_lieudit": "Place de la République, Annappes",
-     "t_commune": "Villeneuve-d'Ascq",
-     "t_emplacement": "Réserve A",
-     "t_ca_places_preferred_labels": "Villeneuve-d'Ascq",
-     "t_ca_collections_lieudit": "Place de la République, Annappes",
-     "t_ca_collections_numero_prescription": "2017-0000",
-     "t_ca_collections_ca_entities": "Équipe 4",
-     "t_ca_collections_code_ea": "59 000 0004",
-     "t_ca_objects_ca_objects": "",
-     "t_ca_collections_oa_number": "900004",
-     "t_ca_collections_num_auto": "2017-001",
-     "t_ca_collections_idno": "T000004",
-     "t_ca_places_dep": "Nord",
-     "t_ca_places_code_dep": "59"
-    }
-   },
-   {
-    "id": 1005,
-    "type": "contenant",
-    "values": {
-     "ca_objects.idno": "900005-BAC-orga-10",
-     "ca_objects.preferred_labels": "Bac 900005-BAC-orga-10",
-     "ca_objects.inrap_materiaux": "matière organique",
-     "ca_objects.description": "bois et charbons ; prélèvements pour datation radiocarbone et analyses isotopiques, conditionnement individuel",
-     "t_operation_oa": "900005",
-     "t_operation_lieudit": "La Cordelle",
-     "t_commune": "Vézelay",
-     "t_emplacement": "Réserve B › Salle 2 › Travée 4 › Tablette 2",
-     "t_ca_places_preferred_labels": "Vézelay",
-     "t_ca_collections_lieudit": "La Cordelle",
-     "t_ca_collections_numero_prescription": "2024-0000",
-     "t_ca_collections_ca_entities": "Équipe 5",
-     "t_ca_collections_code_ea": "89 000 0005",
-     "t_ca_objects_ca_objects": "",
-     "t_ca_collections_oa_number": "900005",
-     "t_ca_collections_num_auto": "2024-001",
-     "t_ca_collections_idno": "T000005",
-     "t_ca_places_dep": "Yonne",
-     "t_ca_places_code_dep": "89"
-    }
-   },
-   {
-    "id": 1006,
-    "type": "contenant",
-    "values": {
-     "ca_objects.idno": "900001-bac-16",
-     "ca_objects.preferred_labels": "Bac 900001-bac-16",
-     "ca_objects.inrap_materiaux": "silex, lapidaire",
-     "ca_objects.description": "silex // meules",
-     "t_operation_oa": "900001",
-     "t_operation_lieudit": "Rue Henry-Farman",
-     "t_commune": "Paris",
-     "t_emplacement": "",
-     "t_ca_places_preferred_labels": "Paris",
-     "t_ca_collections_lieudit": "Rue Henry-Farman",
-     "t_ca_collections_numero_prescription": "2008-0000",
-     "t_ca_collections_ca_entities": "Équipe 1",
-     "t_ca_collections_code_ea": "75 000 0001",
-     "t_ca_objects_ca_objects": "900001-bac-lot",
-     "t_ca_collections_oa_number": "900001",
-     "t_ca_collections_num_auto": "2008-001",
-     "t_ca_collections_idno": "T000001",
-     "t_ca_places_dep": "Paris",
-     "t_ca_places_code_dep": "75"
-    }
-   }
-  ],
-  "ca_collections": [
-   {
-    "id": 2000,
-    "type": "operations",
-    "values": {
-     "ca_collections.idno": "T000001",
-     "ca_collections.oa_number": "900001",
-     "ca_collections.lieudit": "Rue Henry-Farman",
-     "ca_collections.inrap_annee_inter": "2008",
-     "t_commune": "Paris",
-     "t_code_dep": "75",
-     "t_responsable": "Équipe 1",
-     "t_ca_places_preferred_labels": "Paris",
-     "t_ca_collections_ca_entities": "Équipe 1",
-     "t_ca_places_code_dep": "75",
-     "t_ca_collections_commune": "Paris"
-    }
-   },
-   {
-    "id": 2001,
-    "type": "operations",
-    "values": {
-     "ca_collections.idno": "T000002",
-     "ca_collections.oa_number": "900002",
-     "ca_collections.lieudit": "Cour de la synagogue, bain rituel",
-     "ca_collections.inrap_annee_inter": "2014",
-     "t_commune": "Thann",
-     "t_code_dep": "68",
-     "t_responsable": "Équipe 2",
-     "t_ca_places_preferred_labels": "Thann",
-     "t_ca_collections_ca_entities": "Équipe 2",
-     "t_ca_places_code_dep": "68",
-     "t_ca_collections_commune": "Thann"
-    }
-   },
-   {
-    "id": 2002,
-    "type": "operations",
-    "values": {
-     "ca_collections.idno": "T000003-2",
-     "ca_collections.oa_number": "900003",
-     "ca_collections.lieudit": "Site d'Obernai, secteur 18 zone 2, tranche 2A (intitulé long)",
-     "ca_collections.inrap_annee_inter": "2013",
-     "t_commune": "Obernai",
-     "t_code_dep": "67",
-     "t_responsable": "Équipe 3",
-     "t_ca_places_preferred_labels": "Obernai",
-     "t_ca_collections_ca_entities": "Équipe 3",
-     "t_ca_places_code_dep": "67",
-     "t_ca_collections_commune": "Obernai"
-    }
-   },
-   {
-    "id": 2003,
-    "type": "operations",
-    "values": {
-     "ca_collections.idno": "T000004",
-     "ca_collections.oa_number": "900004",
-     "ca_collections.lieudit": "Place de la République, Annappes",
-     "ca_collections.inrap_annee_inter": "2017",
-     "t_commune": "Villeneuve-d'Ascq",
-     "t_code_dep": "59",
-     "t_responsable": "Équipe 4",
-     "t_ca_places_preferred_labels": "Villeneuve-d'Ascq",
-     "t_ca_collections_ca_entities": "Équipe 4",
-     "t_ca_places_code_dep": "59",
-     "t_ca_collections_commune": "Villeneuve-d'Ascq"
-    }
-   },
-   {
-    "id": 2004,
-    "type": "operations",
-    "values": {
-     "ca_collections.idno": "T000005",
-     "ca_collections.oa_number": "900005",
-     "ca_collections.lieudit": "La Cordelle",
-     "ca_collections.inrap_annee_inter": "2024",
-     "t_commune": "Vézelay",
-     "t_code_dep": "89",
-     "t_responsable": "Équipe 5",
-     "t_ca_places_preferred_labels": "Vézelay",
-     "t_ca_collections_ca_entities": "Équipe 5",
-     "t_ca_places_code_dep": "89",
-     "t_ca_collections_commune": "Vézelay"
-    }
-   }
-  ],
-  "ca_entities": [
-   {
-    "id": 3000,
-    "type": "org",
-    "values": {
-     "ca_entities.preferred_labels.displayname": "Service archéologique (exemple)",
-     "ca_entities.precision_entite": "Service fictif, site principal",
-     "ca_entities.address": "1 rue de l'Exemple\nCS 00000\n00000 Ville-Exemple Cedex",
-     "ca_entities.idno": "ENT-0001"
-    }
-   },
-   {
-    "id": 3001,
-    "type": "org",
-    "values": {
-     "ca_entities.preferred_labels.displayname": "Équipe 1",
-     "ca_entities.precision_entite": "Équipe de fouille fictive",
-     "ca_entities.address": "2 rue de l'Exemple\n00000 Ville-Exemple",
-     "ca_entities.idno": "ENT-0002"
-    }
-   },
-   {
-    "id": 3002,
-    "type": "org",
-    "values": {
-     "ca_entities.preferred_labels.displayname": "Musée (exemple)",
-     "ca_entities.precision_entite": "",
-     "ca_entities.address": "3 boulevard de l'Exemple\n00000 Ville-Exemple",
-     "ca_entities.idno": "ENT-0003"
-    }
-   },
-   {
-    "id": 3003,
-    "type": "org",
-    "values": {
-     "ca_entities.preferred_labels.displayname": "Laboratoire d'archéologie des métaux et de datation par thermoluminescence (très long intitulé)",
-     "ca_entities.precision_entite": "Unité fictive",
-     "ca_entities.address": "",
-     "ca_entities.idno": "ENT-0004"
-    }
-   }
-  ]
+ {
+  "id": 1001,
+  "type": "contenant",
+  "values": {
+   "ca_objects.idno": "900001-bac-8",
+   "ca_objects.description": "lamelles // percuteurs",
+   "ca_objects.inrap_materiaux": "silex, grès, quartzite",
+   "t_emplacement": "Réserve A › Salle 1 › PAL13",
+   "t_operation_oa": "900001"
+  }
+ },
+ {
+  "id": 1002,
+  "type": "contenant",
+  "values": {
+   "ca_objects.idno": "900002-1",
+   "ca_objects.description": "divers",
+   "ca_objects.inrap_materiaux": "divers",
+   "t_emplacement": "Réserve A › Salle 1 › PAL13",
+   "t_operation_oa": "900002"
+  }
+ },
+ {
+  "id": 1003,
+  "type": "contenant",
+  "values": {
+   "ca_objects.idno": "900003-tr2-bac-1",
+   "ca_objects.description": "",
+   "ca_objects.inrap_materiaux": "divers",
+   "t_emplacement": "",
+   "t_operation_oa": "900003"
+  }
+ },
+ {
+  "id": 1004,
+  "type": "contenant",
+  "values": {
+   "ca_objects.idno": "900004-pal-dépose-1",
+   "ca_objects.description": "dépose enduits peints en plaques",
+   "ca_objects.inrap_materiaux": "enduits peints",
+   "t_emplacement": "Réserve A",
+   "t_operation_oa": "900004"
+  }
+ },
+ {
+  "id": 1005,
+  "type": "contenant",
+  "values": {
+   "ca_objects.idno": "900005-BAC-orga-10",
+   "ca_objects.description": "bois et charbons ; prélèvements pour datation radiocarbone et analyses isotopiques, conditionnement individuel",
+   "ca_objects.inrap_materiaux": "matière organique",
+   "t_emplacement": "Réserve B › Salle 2 › Travée 4 › Tablette 2",
+   "t_operation_oa": "900005"
+  }
+ },
+ {
+  "id": 1006,
+  "type": "contenant",
+  "values": {
+   "ca_objects.idno": "900001-bac-16",
+   "ca_objects.description": "silex // meules",
+   "ca_objects.inrap_materiaux": "silex, lapidaire",
+   "t_emplacement": "",
+   "t_operation_oa": "900001"
+  }
  }
-}
+]

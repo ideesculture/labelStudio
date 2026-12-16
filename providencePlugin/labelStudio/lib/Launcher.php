@@ -90,7 +90,7 @@ final class Launcher
 			. '</div>' . self::script();
 	}
 
-	public static function resultsBlock(string $table, int $count, ?string $findType, ?string $returnUrl, string $csrfToken = ''): string
+	public static function resultsBlock(string $table, int $count, ?string $findType, ?string $returnUrl, string $csrfToken): string
 	{
 		$params = ['ctx' => 'find', 'table' => $table];
 		$opts = ['ctx' => 'find', 'table' => $table];

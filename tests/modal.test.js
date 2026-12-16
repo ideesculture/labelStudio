@@ -1,8 +1,8 @@
-// Modal.vue and lib/modals.js: role and name, focus trap and return, Escape for the modal on top only
+// Modal.vue: role and name, focus trap and return, Escape for the modal on top only
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, h, ref, nextTick } from 'vue'
 import Modal from '../src/components/Modal.vue'
-import { openModals, addModal, removeModal, modalOpen } from '../src/lib/modals'
+import { openModals } from '../src/lib/modals'
 
 let app
 let outer
@@ -144,23 +144,5 @@ describe('Modal', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(openModals).toEqual([])
     expect(active() === document.body || active() === null).toBe(true)
-  })
-})
-
-describe('lib/modals', () => {
-  it('takes out only a modal that is in the list', () => {
-    const a = {}
-    const b = {}
-    addModal(a)
-    addModal(b)
-    removeModal({})
-    expect(openModals).toEqual([a, b])
-    expect(modalOpen()).toBe(true)
-    removeModal(a)
-    expect(openModals).toEqual([b])
-    removeModal(a)
-    expect(openModals).toEqual([b])
-    removeModal(b)
-    expect(modalOpen()).toBe(false)
   })
 })

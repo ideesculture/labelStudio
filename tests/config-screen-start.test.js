@@ -1,6 +1,7 @@
 // Configuration screen: after a failed start-up reading, “Retry” reads again what is missing
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createApp } from 'vue'
+import { clearBoot, json, setBoot } from './helpers.js'
 
 const BOOT = {
   apiBase: '/api',
@@ -16,7 +17,6 @@ const TABLES = [{ table: 'ca_objects', name: 'Objects', types: [] }]
 let calls
 let failing // actions answered with an error, once each
 let app
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const count = (action) => calls.filter((c) => c.action === action).length
 
@@ -31,7 +31,7 @@ async function mount() {
 
 beforeEach(() => {
   localStorage.clear()
-  window.LABELSTUDIO_BOOT = structuredClone(BOOT)
+  setBoot(BOOT)
   location.hash = '#/configuration'
   vi.resetModules()
   calls = []
@@ -54,7 +54,7 @@ beforeEach(() => {
 
 afterEach(() => {
   app.unmount()
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
 })
 
@@ -64,7 +64,7 @@ describe('ConfigScreen opening', () => {
   it('shows a failed reading of the tables with “Retry”, which reads tables, fields and settings', async () => {
     failing.add('Tables')
     await mount()
-    const retry = document.querySelector('.start-error button')
+    const retry = document.querySelector('.config-error button')
     expect(retry).not.toBeNull()
     expect(count('Settings')).toBe(0)
     retry.click()
@@ -73,7 +73,7 @@ describe('ConfigScreen opening', () => {
     expect(count('Tables')).toBe(2)
     expect(configFields()).toBe(1)
     expect(count('Settings')).toBe(1)
-    expect(document.querySelector('.start-error')).toBeNull()
+    expect(document.querySelector('.config-error')).toBeNull()
     expect(document.querySelector('input[type="radio"][value="tab"]').checked).toBe(true)
   })
 
@@ -83,7 +83,7 @@ describe('ConfigScreen opening', () => {
     const label = document.querySelector('.row .lbl')
     label.value = 'Edited'
     label.dispatchEvent(new Event('input'))
-    document.querySelector('.start-error button').click()
+    document.querySelector('.config-error button').click()
     await flush()
     await flush()
     expect(count('Tables')).toBe(1)

@@ -28,12 +28,11 @@ final class WidgetWrapper
 
 	public const HANDLER = ['module' => 'labelStudio', 'controller' => 'LsWidget', 'action' => 'Block', 'isplugin' => 1];
 
-	/** @var array<string, array<string, mixed>|null> original handlers (null: our block only) */
-	public static array $originals = [];
+	/** Handler replaced by ours (null: our block only). @var array<string, mixed>|null */
+	private static ?array $original = null;
 
-	private static ?string $currentKey = null;
-	private static ?string $currentTable = null;
-	private static bool $active = false;
+	/** Table of the results page, null until wrap(). */
+	private static ?string $table = null;
 
 	public static function tableForFindController(string $module, string $controller): ?string
 	{
@@ -77,35 +76,33 @@ final class WidgetWrapper
 				'requires' => [],
 				'parameters' => [],
 			];
-			self::$originals[$key] = null;
+			self::$original = null;
 		} else {
 			$handler = $config[$key]['handler'] ?? null;
 			if (is_array($handler) && ($handler['module'] ?? '') === self::HANDLER['module'] && ($handler['controller'] ?? '') === self::HANDLER['controller']) {
 				return $config; // already wrapped
 			}
-			self::$originals[$key] = is_array($handler) ? $handler : null;
+			self::$original = is_array($handler) ? $handler : null;
 			$config[$key]['handler'] = self::HANDLER;
 		}
-		self::$currentKey = $key;
-		self::$currentTable = $table;
-		self::$active = true;
+		self::$table = $table;
 		return $config;
 	}
 
 	/** False when LsWidget is called directly through its URL. */
 	public static function isActive(): bool
 	{
-		return self::$active;
+		return self::$table !== null;
 	}
 
 	public static function currentTable(): ?string
 	{
-		return self::$currentTable;
+		return self::$table;
 	}
 
 	/** @return array<string, mixed>|null */
 	public static function currentOriginal(): ?array
 	{
-		return self::$currentKey !== null ? (self::$originals[self::$currentKey] ?? null) : null;
+		return self::$original;
 	}
 }

@@ -32,8 +32,7 @@ function applySelection(d) {
 
 /** Freezes or reads again. */
 export async function initSelection() {
-  if (!apiMode) return
-  const c = boot.context || {}
+  const c = boot.context
   try {
     if (c.sel) {
       applySelection((await api.get('Selection', { sel: c.sel })).data)
@@ -61,12 +60,16 @@ function flatten(rv) {
   return { ...rv.values, _id: rv.id, _type: rv.type, _title: rv.title }
 }
 
+/** Catalogue fields of a template with their definitions, without those of the demo. */
+export const requestedFields = (template) => Object.entries(template.fields || {})
+  .filter(([k, d]) => isFieldKey(k) && !String(d.template || '').startsWith('demo:'))
+  .map(([key, definition]) => ({ key, definition }))
+
 // templateId of a saved template, otherwise the fields
 function fieldsRequest(template) {
-  const e = template && template.id ? getEntry(template.id) : null
+  const e = template.id ? getEntry(template.id) : null
   if (e && e.serverId) return { key: 's' + e.serverId + ':' + e.revision, body: { templateId: e.serverId } }
-  const fields = Object.entries(template?.fields || {}).filter(([k]) => isFieldKey(k) && !String(template.fields[k].template || '').startsWith('demo:'))
-    .map(([key, definition]) => ({ key, definition }))
+  const fields = requestedFields(template)
   return { key: 'f' + JSON.stringify(fields), body: { fields } }
 }
 
@@ -89,7 +92,7 @@ async function fetchValues(table, ids, body, onBatch, priority = 'user') {
 let pending = null
 /** No effect in the demo. */
 export async function loadRecords(template) {
-  if (!apiMode || !template || !selection.ids.length) return
+  if (!apiMode || !selection.ids.length) return
   const { key, body } = fieldsRequest(template)
   if (selection.recordsKey === key) return
   if (pending && pending.key === key) return pending.p
@@ -134,7 +137,7 @@ const samples = new Map() // key -> { record, promise }
 
 /** null when there is nothing to read. */
 export function sampleKey(template) {
-  if (!apiMode || !template || !selection.ids.length) return null
+  if (!apiMode || !selection.ids.length) return null
   const { key, body } = fieldsRequest(template)
   return body.templateId || body.fields.length ? key : null
 }

@@ -21,7 +21,7 @@ if (!Object.keys(vueWarningsAsErrors).length) {
 
 export default [
   {
-    ignores: ['providencePlugin/**', 'dist/**', 'node_modules/**', 'outils/**', 'docs/**'],
+    ignores: ['providencePlugin/**', 'dist/**'],
   },
   js.configs.recommended,
   ...pluginVue.configs['flat/recommended'],

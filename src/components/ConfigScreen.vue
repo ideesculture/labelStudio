@@ -79,13 +79,13 @@ function step(f, d) {
       <span class="spacer"></span>
       <button class="link" @click="go('install')"><Icon name="shield" :size="14" />{{ t('Installation') }}</button>
       <button class="link" @click="go('print')"><Icon name="print" :size="14" />{{ t('Print labels') }}</button>
-      <button class="link" @click="closeApp()"><Icon name="close" :size="14" />{{ t('Close') }}</button>
+      <button class="link" @click="closeApp()"><Icon name="x" :size="14" />{{ t('Close') }}</button>
     </header>
     <main>
       <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>{{ t('Demo: simulated catalogue (the real catalogue is computed by the plugin).') }}</span></p>
-      <p v-if="startError" class="note warn start-error">
+      <p v-if="startError" class="note warn config-error">
         <Icon name="warning" :size="15" /><span>{{ t('The configuration could not be read: {message}', { message: startError.message }) }}</span>
-        <button class="btn small" @click="start">{{ t('Retry') }}</button>
+        <button class="btn" @click="start">{{ t('Retry') }}</button>
       </p>
       <section>
         <h1>{{ t('Fields offered in the editor') }}</h1>
@@ -104,7 +104,7 @@ function step(f, d) {
         <div v-if="loading" class="hint">{{ t('Loading…') }}</div>
         <p v-else-if="fieldsError" class="note warn fields-error">
           <Icon name="warning" :size="15" /><span>{{ t('The fields could not be read: {message}', { message: fieldsError.message }) }}</span>
-          <button class="btn small" @click="loadFields">{{ t('Retry') }}</button>
+          <button class="btn" @click="loadFields">{{ t('Retry') }}</button>
         </p>
         <div
           v-for="(g, gi) in groups" v-show="!q || shown(g).length" :key="g.id" class="group" :data-group="g.id"
@@ -116,13 +116,13 @@ function step(f, d) {
               @change="renameGroup(g, $event.target.value); $event.target.value = g.name" @keydown.enter="$event.target.blur()" />
             <span class="gcount">{{ g.fields.length }}</span>
             <span class="spacer"></span>
-            <button class="link small" @click="setAll(shown(g), true)">{{ t('Check all') }}</button>
-            <button class="link small" @click="setAll(shown(g), false)">{{ t('Uncheck all') }}</button>
+            <button class="link" @click="setAll(shown(g), true)">{{ t('Check all') }}</button>
+            <button class="link" @click="setAll(shown(g), false)">{{ t('Uncheck all') }}</button>
             <button class="icon-btn sm" :title="t('Move group up')" :aria-label="t('Move group up')" :disabled="gi === 0" @click="moveGroup(g, -1)"><Icon name="chevronUp" :size="13" /></button>
             <button class="icon-btn sm" :title="t('Move group down')" :aria-label="t('Move group down')"
               :disabled="gi === groups.length - 1" @click="moveGroup(g, 1)"><Icon name="chevronDown" :size="13" /></button>
             <button v-if="!g.fields.length" class="icon-btn sm" :title="t('Remove this empty group')" :aria-label="t('Remove this empty group')"
-              @click="removeGroup(g)"><Icon name="close" :size="13" /></button>
+              @click="removeGroup(g)"><Icon name="x" :size="13" /></button>
           </div>
           <div
             v-for="f in shown(g)" :key="f.key" class="row" :data-field="f.key"
@@ -141,7 +141,7 @@ function step(f, d) {
           </div>
           <p v-if="!g.fields.length" class="empty">{{ t('Empty group: drag fields here.') }}</p>
         </div>
-        <div class="addg"><button class="btn ghost small" @click="addGroup"><Icon name="plus" :size="13" />{{ t('Add a group') }}</button></div>
+        <div class="addg"><button class="btn ghost" @click="addGroup"><Icon name="plus" :size="13" />{{ t('Add a group') }}</button></div>
       </section>
       <section>
         <h2>{{ t('Settings') }}</h2>

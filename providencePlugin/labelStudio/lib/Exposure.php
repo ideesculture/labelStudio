@@ -201,7 +201,7 @@ final class Exposure
 	 */
 	private static function result(string $state, array $items, ?string $reason, array $paths = []): array
 	{
-		return ['state' => $state, 'items' => $items, 'reason' => $reason, 'paths' => $paths, 'checkedAt' => Plugin::isoDate(time())];
+		return ['state' => $state, 'items' => $items, 'reason' => $reason, 'paths' => $paths];
 	}
 
 	/** @return array<string, mixed>|null */

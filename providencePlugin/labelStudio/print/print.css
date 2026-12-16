@@ -20,7 +20,6 @@ body.ls-pdf .ls-page.ls-last { page-break-after: auto; }
   font-variant-ligatures: none; -webkit-font-variant-ligatures: none;
   text-rendering: optimizeSpeed; text-transform: none; text-indent: 0;
 }
-.ls-measure { position: absolute; left: -20000px; top: 0; visibility: hidden; }
 
 /* Browser printing: edge-to-edge pages. */
 @media print {

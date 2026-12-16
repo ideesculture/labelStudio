@@ -22,7 +22,6 @@ import { t } from '../../lib/i18n'
 
 const isData = computed(() => el.value && ['text', 'barcode', 'qr'].includes(el.value.type))
 const hasText = computed(() => el.value && (el.value.type === 'text' || (el.value.type === 'barcode' && el.value.code.showText)))
-const TYPE_ICON = { text: 'text', barcode: 'barcode', qr: 'qr', line: 'line', rect: 'rect', image: 'image' }
 const ALIGN_BTNS = [
   { m: 'left', icon: 'alignLeft', t: t('Align left'), tl: t('Align left on the label') },
   { m: 'hcenter', icon: 'alignHCenter', t: t('Centre horizontally'), tl: t('Centre horizontally on the label') },
@@ -32,7 +31,6 @@ const ALIGN_BTNS = [
   { m: 'bottom', icon: 'alignBottom', t: t('Align bottom'), tl: t('Align bottom on the label') },
 ]
 
-
 const multiBox = computed(() => (sel.value.length > 1 ? bbox(sel.value) : null))
 function moveMulti(axis, v) {
   const d = v - multiBox.value[axis]
@@ -41,7 +39,7 @@ function moveMulti(axis, v) {
 </script>
 
 <template>
-  <div class="eprops">
+  <div>
     <!-- Nothing selected -->
     <div v-if="!sel.length" class="empty">
       <div class="empty-ico"><Icon name="cursor" :size="20" /></div>
@@ -87,7 +85,7 @@ function moveMulti(axis, v) {
     <!-- Single element -->
     <template v-else>
       <div class="ehead">
-        <span class="eico"><Icon :name="TYPE_ICON[el.type]" :size="15" /></span>
+        <span class="eico"><Icon :name="el.type" :size="15" /></span>
         <div class="ename">
           <strong :title="elementName(el, state.template.fields)">{{ elementName(el, state.template.fields) }}</strong>
           <span class="hint">{{ { text: t('Text box'), barcode: t('Barcode'), qr: t('QR code'), line: t('Line'), rect: t('Rectangle'), image: t('Image') }[el.type] }}</span>

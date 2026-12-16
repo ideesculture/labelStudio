@@ -1,5 +1,5 @@
 // Source strings are English; src/locale/<lang>/ translates them, with a fallback to the source. The language is fixed at
-// load time: LABELSTUDIO_BOOT.locale (e.g. "fr_FR"), otherwise that of the browser
+// load time: locale of the start-up data (e.g. "fr_FR"), otherwise that of the browser
 import { DICTIONARIES } from '../locale/index.js'
 import { readHostBoot } from './hostBoot.js'
 
@@ -10,8 +10,8 @@ const SOURCE_INTL = 'en-GB'
 function detect() {
   const boot = readHostBoot()
   // ?lang=xx forces a language, except in the plugin build
-  const forced = import.meta.env.MODE !== 'production' && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null
-  return String(forced || (boot && boot.locale) || (typeof navigator !== 'undefined' && navigator.language) || SOURCE_LANG)
+  const forced = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('lang') : null
+  return String(forced || boot?.locale || navigator.language || SOURCE_LANG)
 }
 
 // "fr_FR" -> "fr-FR". English always uses SOURCE_INTL: the host page sends en_US for every non-French user, who must
@@ -61,4 +61,4 @@ export function tn(one, many, n, vars = null) {
   return fill(text, { n, ...(vars || {}) })
 }
 
-if (typeof document !== 'undefined') document.documentElement.lang = lang
+document.documentElement.lang = lang

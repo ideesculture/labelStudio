@@ -1,12 +1,10 @@
 // LabelCanvas.vue: pointer moves without re-rendering, move and resize, selection overlay
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp, h, nextTick } from 'vue'
 import { PX_PER_MM } from '../src/lib/units.js'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 const store = await import('../src/store.js')
 const LabelCanvas = (await import('../src/components/LabelCanvas.vue')).default

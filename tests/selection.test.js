@@ -1,21 +1,20 @@
 // lib/selection.js in plugin mode, with a stubbed fetch
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { clearBoot, json, setBoot } from './helpers.js'
 
 let mod
 
 beforeEach(async () => {
-  window.LABELSTUDIO_BOOT = { apiBase: '/api', csrfToken: 'x', context: {} }
+  setBoot({ apiBase: '/api', csrfToken: 'x', context: {} })
   vi.resetModules()
   mod = await import('../src/lib/selection.js')
   Object.assign(mod.selection, { ids: [1, 2, 3], table: 'ca_objects', records: [], recordsKey: null, loading: false, recordsError: null })
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
 })
-
-const json = (body) => ({ headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body, status: 200 })
 
 describe('lib/selection loadRecords', () => {
   it('ends the reading of a template without fields (no request)', async () => {

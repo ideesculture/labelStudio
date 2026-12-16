@@ -5,7 +5,7 @@ import { api, apiMode, boot, applyStatus } from '../lib/api'
 import { go } from '../router'
 import { DEMO_STATUS } from '../data/demo'
 import { closeApp } from '../lib/host'
-import { t, intlLocale } from '../lib/i18n'
+import { t } from '../lib/i18n'
 import Icon from './Icon.vue'
 import TextSlots from './TextSlots.vue'
 
@@ -63,7 +63,6 @@ const sandboxText = computed(() => {
   if (s.networkIsolated === false) return t('{program}: rendering works, but the network is NOT cut', { program })
   return t('{program}: rendering works, network isolation not verified', { program })
 })
-const fmtDate = (d) => (d ? new Date(d).toLocaleString(intlLocale) : '')
 const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt” build, on the web server. Install the wkhtmltox 0.12.6.1 package that matches your system, published at https://github.com/wkhtmltopdf/packaging/releases (for example {command}), then click “Check again”. The wkhtmltopdf package shipped by Debian and Ubuntu does not have the patched Qt and is not suitable. If the program is installed elsewhere than /usr/bin or /usr/local/bin, give its path in conf/labelstudio.conf of the plugin (wkhtmltopdf_path).')
 </script>
 
@@ -74,7 +73,7 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
       <span class="title">{{ t('Installation') }}</span>
       <span class="spacer"></span>
       <button v-if="usable" class="link" @click="go('print')"><Icon name="print" :size="14" />{{ t('Print labels') }}</button>
-      <button class="link" @click="closeApp()"><Icon name="close" :size="14" />{{ t('Close') }}</button>
+      <button class="link" @click="closeApp()"><Icon name="x" :size="14" />{{ t('Close') }}</button>
     </header>
     <main>
       <p v-if="!apiMode" class="note"><Icon name="flask" :size="15" /><span>{{ t('Demo: simulated state, no action is sent to the server.') }}</span></p>
@@ -101,12 +100,6 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
           <template v-else>
             <p>{{ t('Schema version:') }} <strong>{{ schema.version }}</strong><span
               v-if="schema.state === 'newer'">{{ ' ' + t('(newer than plugin {version}: template editing disabled)', { version: startState.pluginVersion }) }}</span>.</p>
-            <table v-if="(schema.history || []).length" class="hist">
-              <tbody>
-                <tr><th>{{ t('No.') }}</th><th>{{ t('Migration') }}</th><th>{{ t('Applied on') }}</th><th>{{ t('By') }}</th></tr>
-                <tr v-for="h in schema.history" :key="h.version"><td>{{ String(h.version).padStart(3, '0') }}</td><td>{{ h.name }}</td><td>{{ fmtDate(h.appliedOn) }}</td><td>{{ h.appliedBy }}</td></tr>
-              </tbody>
-            </table>
           </template>
         </section>
 
@@ -124,14 +117,14 @@ const wkHelp = t('labelStudio needs wkhtmltopdf 0.12.6, the “with patched qt�
           <template v-if="exposure">
             <h2>{{ t('Direct access to the files') }}</h2>
             <dl class="kv">
-              <dt>{{ t('State') }}</dt><dd class="exposure" :class="exposure.state === 'protected' ? 'ok' : 'ko'">{{ EXPOSURE[exposure.state] || EXPOSURE.unverified }}</dd>
+              <dt>{{ t('State') }}</dt><dd :class="exposure.state === 'protected' ? 'ok' : 'ko'">{{ EXPOSURE[exposure.state] || EXPOSURE.unverified }}</dd>
               <template v-for="item in exposure.items || []" :key="item.target"><dt>{{ TARGET[item.target] || item.target }}</dt>
                 <dd>{{ EXPOSURE[item.state] || EXPOSURE.unverified }}<span v-if="item.status"> (HTTP {{ item.status }})</span></dd></template>
             </dl>
             <p v-if="exposure.reason" class="msg">{{ exposure.reason }}</p>
             <p v-if="exposure.state === 'exposed'" class="msg">{{ t('The web server serves these files without going through Providence. Under Apache, let the .htaccess files apply (AllowOverride); under nginx, add the refusal blocks given in SECURITY.md. Then click “Check again”.') }}</p>
             <p class="msg">{{ t('This check asks the web server directly, on its own address: a proxy or load balancer in front of it is not seen. From a machine outside, run (403 or 404 expected for each address):') }}</p>
-            <pre v-if="curlCommands.length" class="curl">{{ curlCommands.join('\n') }}</pre>
+            <pre v-if="curlCommands.length">{{ curlCommands.join('\n') }}</pre>
           </template>
           <button class="btn" :disabled="!!busy" @click="recheck"><Icon name="refresh" :size="15" />{{ busy === 'engine' ? t('Checking…') : t('Check again') }}</button>
         </section>
@@ -153,8 +146,6 @@ section { background: #fff; border: 1px solid var(--border, #e3e6ea); border-rad
 h1 { font-size: 20px; margin: 0 0 10px; }
 h2 { font-size: 15px; margin: 0 0 12px; }
 .list { margin: 0 0 14px; padding-left: 18px; }
-.hist { border-collapse: collapse; width: 100%; }
-.hist th, .hist td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #eef0f3; }
 .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0 0 14px; }
 .kv dt { color: var(--text-2); }
 .kv dd { margin: 0; }

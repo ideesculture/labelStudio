@@ -53,11 +53,11 @@ function pluginBuildOnly(command, mode) {
 // LsAssetsController serves only names of letters, digits, '.', '_', '-' that start with a letter or a digit, unlike
 // some names of Rollup ("_plugin-vue_export-helper")
 export function servedName(name) {
-  const clean = String(name || '').replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '')
+  const clean = name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '')
   return clean || 'chunk'
 }
 function assetFileName(info) {
-  const base = path.basename(info.names?.[0] ?? info.name ?? 'asset')
+  const base = path.basename(info.names[0] ?? 'asset')
   const ext = path.extname(base)
   return `assets/${servedName(base.slice(0, base.length - ext.length))}-[hash][extname]`
 }
@@ -89,7 +89,6 @@ export default defineConfig(({ command, mode }) => ({
     // the sources are not published with the plugin
     sourcemap: false,
     assetsInlineLimit: (file) => (file.endsWith('.ttf') ? false : undefined),
-    chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
         entryFileNames: (chunk) => `assets/${servedName(chunk.name)}-[hash].js`,

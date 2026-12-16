@@ -28,7 +28,6 @@ describe('combining marks', () => {
   })
 
   it('are removed from the name of an exported file', () => {
-    if (!URL.createObjectURL) URL.createObjectURL = () => 'blob:test'
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     let download = null

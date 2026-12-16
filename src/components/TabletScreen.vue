@@ -9,15 +9,13 @@ import { PAPERS } from '../data/presets'
 import { fmt } from '../lib/units'
 import { toast } from '../toast'
 import { reportError } from '../errors'
-import { usePrintSession } from '../composables/usePrintSession'
+import { usePrintSession, LS_LAST } from '../composables/usePrintSession'
 import { t, tn } from '../lib/i18n'
 import { onTabKeydown } from '../lib/tabs'
 import { readItem, writeItem } from '../lib/storage'
 import Icon from './Icon.vue'
 import TemplateThumb from './TemplateThumb.vue'
 import SheetPages from './SheetPages.vue'
-
-const LS_LAST = 'labelstudio.print.last'
 
 const TABS = [
   { id: 'shared', icon: 'users', label: t('Shared') },
@@ -90,7 +88,6 @@ async function onFile(e) {
     fileError.value = err.message
   }
 }
-function useFileTpl() { useFile.value = true }
 async function saveFile() {
   let e
   try {
@@ -108,7 +105,6 @@ async function saveFile() {
 const paperOpts = computed(() => (tpl.value?.sheet.allowPaperChange
   ? PAPERS.filter((p) => computeLayout({ ...tpl.value.sheet, paper: p.id }, tpl.value.label).perPage > 0)
   : []))
-const clampStart = (v) => Math.min(Math.max(0, v), Math.max(0, (layout.value?.perPage || 1) - 1))
 
 const makePdf = () => run(false)
 </script>
@@ -161,7 +157,7 @@ const makePdf = () => run(false)
             <span class="mtxt"><span class="mname">{{ fileTpl.name }}</span><span class="msub">{{ info(fileTpl) }}</span></span>
           </div>
           <div v-if="fileTpl" class="fbtns">
-            <button type="button" class="tbtn primary" @click="useFileTpl"><Icon name="check" :size="18" />{{ t('Use') }}</button>
+            <button type="button" class="tbtn primary" @click="useFile = true"><Icon name="check" :size="18" />{{ t('Use') }}</button>
             <button type="button" class="tbtn" @click="saveFile"><Icon name="save" :size="18" />{{ t('Save to My templates') }}</button>
           </div>
         </div>
@@ -188,9 +184,9 @@ const makePdf = () => run(false)
           <div v-if="started" class="set">
             <span class="slabel">{{ t('First free cell') }}</span>
             <div class="stepper">
-              <button type="button" :disabled="start <= 0" :aria-label="t('Previous cell')" @click="start = clampStart(start - 1)"><Icon name="minus" :size="22" /></button>
+              <button type="button" :disabled="start <= 0" :aria-label="t('Previous cell')" @click="start--"><Icon name="minus" :size="22" /></button>
               <output>{{ start + 1 }}</output>
-              <button type="button" :disabled="start >= layout.perPage - 1" :aria-label="t('Next cell')" @click="start = clampStart(start + 1)"><Icon name="plus" :size="22" /></button>
+              <button type="button" :disabled="start >= layout.perPage - 1" :aria-label="t('Next cell')" @click="start++"><Icon name="plus" :size="22" /></button>
             </div>
           </div>
           <p v-if="started" class="hint">{{ t('You can also tap the cell in the preview.') }}</p>
@@ -226,7 +222,7 @@ const makePdf = () => run(false)
 
     <footer class="action">
       <span v-if="tpl" class="summary"><strong>{{ nLabels(total) }}</strong> · {{ nSheets(totalPages) }} {{ sheet.paper }}</span>
-      <button v-if="canCancel" type="button" class="tbtn cancel" :disabled="cancelling" @click="cancel"><Icon name="close" :size="20" />{{ cancelling ? t('Cancelling…') : t('Cancel') }}</button>
+      <button v-if="canCancel" type="button" class="tbtn cancel" :disabled="cancelling" @click="cancel"><Icon name="x" :size="20" />{{ cancelling ? t('Cancelling…') : t('Cancel') }}</button>
       <span v-if="browserBlocked" class="note browser-old" role="status">{{ browserBlocked }}</span>
       <button type="button" class="generate" :disabled="!tpl || !total || !!busy || selection.loading || !!selection.recordsError" @click="makePdf">
         <Icon name="download" :size="24" />{{ busy ? t('Generating…') : t('Generate the PDF') }}

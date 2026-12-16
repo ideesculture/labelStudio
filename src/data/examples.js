@@ -109,29 +109,19 @@ function palletTemplate() {
   })
 }
 
-const SEED_SCOPES = ['global', 'global', 'group', 'group']
-
 /** [{ template, scope }] */
 export function demoLibrarySeed() {
-  const ex = [containerTemplate(), bagTemplate(), shelfTemplate(), palletTemplate()]
-  const seed = ex.map((template, i) => ({ template, scope: SEED_SCOPES[i] || 'global' }))
+  const container = containerTemplate()
   // one user example, adapted from the shared container label
-  const mine = JSON.parse(JSON.stringify(ex[0]))
+  const mine = JSON.parse(JSON.stringify(container))
   mine.name = 'Contenant 70 × 37 — sans QR code'
   mine.elements = mine.elements.filter((e) => e.type !== 'qr')
-  const nom = mine.elements.find((e) => e.source === 'op_nom')
-  if (nom) nom.w = 66
-  seed.push({ template: mine, scope: 'user' })
-  return seed
-}
-
-/**
- * Replaced example of a stored demo library entry (same id), or null: « Emplacement de tablette » became
- * « Emplacement de palette ».
- */
-export function migrateDemoTemplate(entry) {
-  if (!String(entry.name || '').startsWith('MED · Emplacement de tablette')) return null
-  const shelf = shelfTemplate()
-  shelf.id = entry.id
-  return shelf
+  mine.elements.find((e) => e.source === 'op_nom').w = 66
+  return [
+    { template: container, scope: 'global' },
+    { template: bagTemplate(), scope: 'global' },
+    { template: shelfTemplate(), scope: 'group' },
+    { template: palletTemplate(), scope: 'group' },
+    { template: mine, scope: 'user' },
+  ]
 }

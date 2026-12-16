@@ -139,11 +139,6 @@ function mergeEl(raw) {
 
 // The interface adds 'file' to the scopes of the API: a template read from a file, outside the library
 const API_SCOPES = ['global', 'group', 'user']
-const SCOPES_KNOWN = [...API_SCOPES, 'file']
-// Written up to 1.0.0-rc.18 in drafts, demo libraries and version 1 files: read only
-const LEGACY_SCOPES = { national: 'global', region: 'group', personal: 'user' }
-/** Old names are converted; unknown or missing: null. */
-export const readScope = (s) => LEGACY_SCOPES[s] || (SCOPES_KNOWN.includes(s) ? s : null)
 /** 'file' and anything unknown become 'user'. */
 export const apiScope = (s) => (API_SCOPES.includes(s) ? s : 'user')
 
@@ -173,23 +168,21 @@ function labelFrom(raw) {
   return label
 }
 
-// Reads versions 1 and 2, and replaces missing or invalid values so that older or hand-edited files stay usable
 /**
+ * Replaces missing or invalid values, so that a hand-edited file stays usable.
  * @param {any} raw
  * @returns {import('../types.js').Template}
  */
 export function normalizeTemplate(raw) {
   if (!raw || typeof raw !== 'object' || !raw.label) throw new Error(t('Invalid template'))
-  const v2 = raw.schemaVersion === 2
   const s = raw.sheet || {}
   const fields = raw.fields && typeof raw.fields === 'object' && !Array.isArray(raw.fields) ? { ...raw.fields } : {}
   const elements = (raw.elements || []).map(mergeEl)
-  // A version 2 file of the demo names its fields t_<key>, defined by the marker “demo:<key>”: the key is recovered
+  // A file exported by the demo names its fields t_<key>, defined by the marker “demo:<key>”: the key is recovered
   for (const el of elements) {
     if (typeof el.source === 'string' && el.source.startsWith('t_')) {
       const key = el.source.slice(2)
-      const def = fields[el.source]
-      if (def?.demo !== false && (def ? def.template === 'demo:' + key : isDemoKey(key))) {
+      if (fields[el.source]?.template === 'demo:' + key) {
         delete fields[el.source]
         el.source = key
       }
@@ -198,10 +191,10 @@ export function normalizeTemplate(raw) {
   }
   return {
     schemaVersion: 2,
-    // a version 2 file has no id
-    id: raw.id || null, // library id (null: not saved yet)
-    // an unknown scope in a version 2 file is read as a user template
-    scope: readScope(raw.scope) || (v2 && raw.scope ? 'user' : null),
+    // library id: none in a file, nor before the first save
+    id: raw.id || null,
+    // an unknown scope is read as a user template
+    scope: raw.scope === 'file' ? 'file' : raw.scope ? apiScope(raw.scope) : null,
     group: raw.group || null,
     name: raw.name || t('Untitled template'),
     description: raw.description || '',
@@ -225,9 +218,9 @@ export function normalizeTemplate(raw) {
 /** Neither special sources nor described in fields. */
 export function unknownFields(tpl) {
   const out = new Set()
-  for (const el of tpl.elements || []) {
+  for (const el of tpl.elements) {
     if (!el.source || SPECIAL.includes(el.source)) continue
-    if (!tpl.fields?.[el.source]) out.add(el.source)
+    if (!tpl.fields[el.source]) out.add(el.source)
   }
   return [...out]
 }
@@ -238,7 +231,7 @@ export function unknownFields(tpl) {
  */
 export function toSchemaV2(tpl) {
   const fields = {}
-  const elements = (tpl.elements || []).map((el) => {
+  const elements = tpl.elements.map((el) => {
     const e = JSON.parse(JSON.stringify(el))
     for (const k of Object.keys(e)) if (!['id', 'type', 'name', 'source', 'text', 'prefix', 'suffix', 'x', 'y', 'w', 'h', 'rotation', 'locked', 'hidden', 'style', 'code', 'shape', 'imageId', 'fit'].includes(k)) delete e[k]
     if (e.type === 'line' || e.type === 'rect' || e.type === 'image') e.source = null
@@ -246,7 +239,7 @@ export function toSchemaV2(tpl) {
       const key = 't_' + e.source
       fields[key] = { label: fieldLabel(e.source), group: 'Démonstration', kind: 'template', template: 'demo:' + e.source }
       e.source = key
-    } else if (e.source && !SPECIAL.includes(e.source) && tpl.fields?.[e.source]) {
+    } else if (e.source && !SPECIAL.includes(e.source) && tpl.fields[e.source]) {
       fields[e.source] = tpl.fields[e.source]
     }
     return e
@@ -256,14 +249,14 @@ export function toSchemaV2(tpl) {
     name: tpl.name || t('Untitled template'),
     description: tpl.description || '',
     table: tpl.table || '',
-    types: tpl.types || [],
+    types: tpl.types,
     scope: apiScope(tpl.scope),
     group: tpl.group || null,
     label: { ...tpl.label },
     sheet: { ...JSON.parse(JSON.stringify(tpl.sheet)), records: null, start: 0 },
     fields,
     elements,
-    images: (tpl.images || []).map((i) => ({ ...i })),
+    images: tpl.images.map((i) => ({ ...i })),
     origin: tpl.origin || null,
   }
 }

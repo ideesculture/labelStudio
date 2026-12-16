@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { clearBoot, setBoot } from './helpers.js'
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.resetModules()
 })
 
@@ -28,7 +29,7 @@ describe('lib/i18n in English (no dictionary)', () => {
   })
 
   it('falls back to English for a language without a dictionary, with a British number and date format', async () => {
-    window.LABELSTUDIO_BOOT = { locale: 'de_DE' }
+    setBoot({ locale: 'de_DE' })
     const { lang, intlLocale, t } = await import('../src/lib/i18n.js')
     expect(lang).toBe('en')
     expect(intlLocale).toBe('en-GB')
@@ -37,7 +38,7 @@ describe('lib/i18n in English (no dictionary)', () => {
 
   it('keeps the British formats for English whatever the region sent by the host page', async () => {
     // the host page sends en_US for every non-French user
-    window.LABELSTUDIO_BOOT = { locale: 'en_US' }
+    setBoot({ locale: 'en_US' })
     const { lang, intlLocale } = await import('../src/lib/i18n.js')
     expect(lang).toBe('en')
     expect(intlLocale).toBe('en-GB')
@@ -46,7 +47,7 @@ describe('lib/i18n in English (no dictionary)', () => {
 
 describe('lib/i18n in French (locale given by the host page)', () => {
   it('translates and uses the singular form for zero', async () => {
-    window.LABELSTUDIO_BOOT = { locale: 'fr_FR' }
+    setBoot({ locale: 'fr_FR' })
     const { t, tn, lang, intlLocale } = await import('../src/lib/i18n.js')
     expect(lang).toBe('fr')
     expect(intlLocale).toBe('fr-FR')
@@ -59,7 +60,7 @@ describe('lib/i18n in French (locale given by the host page)', () => {
   })
 
   it('derives the Intl locale from the locale of the host page', async () => {
-    window.LABELSTUDIO_BOOT = { locale: 'fr' }
+    setBoot({ locale: 'fr' })
     const { lang, intlLocale } = await import('../src/lib/i18n.js')
     expect(lang).toBe('fr')
     expect(intlLocale).toBe('fr')
@@ -86,7 +87,7 @@ describe('lib/i18n registry of languages', () => {
         },
       },
     }))
-    window.LABELSTUDIO_BOOT = { locale: 'pl_PL' }
+    setBoot({ locale: 'pl_PL' })
     const { lang, intlLocale, t, tn } = await import('../src/lib/i18n.js')
     expect(lang).toBe('pl')
     expect(intlLocale).toBe('pl-PL')

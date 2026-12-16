@@ -198,11 +198,6 @@ final class Engine
 		return null;
 	}
 
-	public static function isValidCandidate(string $path): bool
-	{
-		return self::refusal($path, 'engine') === null;
-	}
-
 	private static function logRefusal(string $path, string $source, string $reason): void
 	{
 		if (!self::firstLogOf('refusal|' . $source . '|' . $path . '|' . $reason, self::CHECK_TTL)) {
@@ -476,7 +471,7 @@ final class Engine
 		if (!$allowCheck) {
 			return self::result('failing', $loc['path'], $loc['source'], null, null, I18n::t('engine.reason.not_checked'));
 		}
-		return self::$state = self::check(true);
+		return self::$state = self::check();
 	}
 
 	/**
@@ -539,19 +534,19 @@ final class Engine
 		return (($cached['result']['state'] ?? '') === 'ok');
 	}
 
-	/** Full check, ignoring the cache. @return array<string, mixed> */
-	public static function check(bool $updateCache = true): array
+	/**
+	 * Full check, ignoring the cache. $logOk: engine.ok is logged even without a state change.
+	 * @return array<string, mixed>
+	 */
+	public static function check(bool $logOk = false): array
 	{
 		$loc = self::locate();
 		$fp = self::fingerprint($loc['path']);
 		$cached = self::cacheFetch();
-		if ($loc['state'] !== null) {
-			$result = self::result($loc['state'], $loc['path'], $loc['source'], null, null, $loc['reason']);
-		} else {
-			$result = self::fullCheck((string)$loc['path'], (string)$loc['source']);
-		}
-		self::$state = $updateCache ? self::remember($result, $fp, $cached) : $result;
-		return self::$state;
+		$result = ($loc['state'] !== null)
+			? self::result($loc['state'], $loc['path'], $loc['source'], null, null, $loc['reason'])
+			: self::fullCheck((string)$loc['path'], (string)$loc['source']);
+		return self::$state = self::remember($result, $fp, $cached, $logOk);
 	}
 
 	/** @return array<string, mixed> */
@@ -601,7 +596,7 @@ final class Engine
 			if ($isolated === false) {
 				$res = self::result('misconfigured', $path, $source, $v['version'], true, I18n::t('engine.reason.sandbox_network'));
 			}
-			$res['sandbox'] = ['configured' => true, 'program' => basename($sandbox[0]), 'networkIsolated' => $isolated];
+			$res['sandbox'] = ['program' => basename($sandbox[0]), 'networkIsolated' => $isolated];
 			if ($isolated !== true) {
 				EventLog::err('engine.sandbox_network', $isolated === false
 					? 'The sandbox of wkhtmltopdf does not cut the network'
@@ -616,14 +611,11 @@ final class Engine
 	{
 		return [
 			'state' => $state,
-			'name' => 'wkhtmltopdf',
 			'version' => $version,
 			'patchedQt' => $patched,
 			'path' => $path,
 			'source' => $source,
 			'reason' => $reason,
-			'checkedAt' => Plugin::isoDate(time()),
-			'asyncWorker' => function_exists('fastcgi_finish_request'),
 			'sandbox' => null,
 		];
 	}
@@ -633,7 +625,7 @@ final class Engine
 	 * @param array<string, mixed> $result @param array<string, mixed>|null $cached
 	 * @return array<string, mixed>
 	 */
-	private static function remember(array $result, string $fp, ?array $cached, bool $forceOkLog = false): array
+	private static function remember(array $result, string $fp, ?array $cached, bool $logOk = false): array
 	{
 		$tail = $result['_stderrTail'] ?? null;
 		unset($result['_stderrTail']);
@@ -650,25 +642,13 @@ final class Engine
 				EventLog::err('engine.unavailable', 'wkhtmltopdf unusable (' . $result['state'] . ')', $data);
 				$lastErrLog = $now;
 			}
-		} elseif ($prevState !== 'ok' || $forceOkLog) {
+		} elseif ($prevState !== 'ok' || $logOk) {
 			EventLog::sys('engine.ok', 'wkhtmltopdf ' . $result['version'] . ' verified', [
 				'path' => $result['path'], 'source' => $result['source'], 'version' => $result['version'],
 			]);
 		}
 		self::cacheSave(['fingerprint' => $fp, 'checkedTs' => $now, 'result' => $result, 'lastErrLog' => $lastErrLog]);
 		return $result;
-	}
-
-	/** Forced check, engine.ok always logged. @return array<string, mixed> */
-	public static function checkOnDemand(): array
-	{
-		$loc = self::locate();
-		$fp = self::fingerprint($loc['path']);
-		$cached = self::cacheFetch();
-		$result = ($loc['state'] !== null)
-			? self::result($loc['state'], $loc['path'], $loc['source'], null, null, $loc['reason'])
-			: self::fullCheck((string)$loc['path'], (string)$loc['source']);
-		return self::$state = self::remember($result, $fp, $cached, true);
 	}
 
 	public static function reset(): void
@@ -682,14 +662,7 @@ final class Engine
 	 */
 	public static function publicView(array $state, bool $configure): array
 	{
-		if (!$configure) {
-			return [
-				'state' => (string)($state['state'] ?? 'missing'), 'name' => 'wkhtmltopdf', 'version' => null, 'patchedQt' => null,
-				'path' => null, 'source' => null, 'reason' => null, 'sandbox' => null,
-			];
-		}
-		$state['sandbox'] ??= null;
-		return $state;
+		return $configure ? $state : ['state' => $state['state']];
 	}
 
 	public static function removeDir(string $dir): void

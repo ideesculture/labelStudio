@@ -13,24 +13,25 @@ function readCookie(name) {
   }
 }
 
+/** true, false, or null when nothing tells. */
 function detect() {
   const forced = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('appareil') : null
-  if (forced === 'tablette' || forced === 'ordinateur') return { tablet: forced === 'tablette', source: 'parameter' }
+  if (forced === 'tablette' || forced === 'ordinateur') return forced === 'tablette'
   const cookie = readCookie('comodo_appareil')
-  if (cookie === 'tablette' || cookie === 'ordinateur') return { tablet: cookie === 'tablette', source: 'cookie' }
-  if (TABLET_MODEL.test(navigator.userAgent)) return { tablet: true, source: 'user-agent' }
-  return { tablet: false, source: null }
+  if (cookie === 'tablette' || cookie === 'ordinateur') return cookie === 'tablette'
+  return TABLET_MODEL.test(navigator.userAgent) || null
 }
 
 /** Computer until initDevice has run. */
-export const device = reactive({ tablet: false, source: null })
+export const device = reactive({ tablet: false })
 
 export function initDevice() {
-  Object.assign(device, detect())
+  const known = detect()
+  device.tablet = !!known
   // when the user agent string is reduced
-  if (!device.source && navigator.userAgentData?.getHighEntropyValues) {
+  if (known === null && navigator.userAgentData?.getHighEntropyValues) {
     navigator.userAgentData.getHighEntropyValues(['model'])
-      .then((v) => { if (TABLET_MODEL.test(v.model || '')) Object.assign(device, { tablet: true, source: 'client hint' }) })
+      .then((v) => { if (TABLET_MODEL.test(v.model || '')) device.tablet = true })
       .catch(() => {})
   }
 }

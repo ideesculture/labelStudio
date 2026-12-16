@@ -108,9 +108,7 @@ final class Settings
 	{
 		$all = self::all();
 		return [
-			'openMode' => $all['openMode'],
 			'singlePageEngine' => $all['singlePageEngine'],
-			'tables' => array_values($all['tables']),
 			'dateFormat' => $all['dateFormat'],
 			// the client waits for a job at least this long
 			'pdfTimeoutSeconds' => (int)$all['pdfTimeoutSeconds'],

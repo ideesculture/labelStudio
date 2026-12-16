@@ -1,11 +1,9 @@
 // Identical labels share a cached rendering, except in "fields" mode when their field labels differ
 import { describe, it, expect, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp, h } from 'vue'
+import { loadPrintEngine } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 const LabelRender = (await import('../src/components/LabelRender.vue')).default
 const { textEl } = await import('../src/lib/template.js')

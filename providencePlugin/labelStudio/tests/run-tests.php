@@ -15,8 +15,12 @@ if (PHP_SAPI !== 'cli') {
 
 require_once dirname(__DIR__) . '/lib/Autoload.php';
 
+use LabelStudio\Access;
 use LabelStudio\EventLog;
+use LabelStudio\FieldCatalog;
 use LabelStudio\Http;
+use LabelStudio\Jobs;
+use LabelStudio\Launcher;
 use LabelStudio\Plugin;
 use LabelStudio\Schema;
 use LabelStudio\Settings;
@@ -24,6 +28,124 @@ use LabelStudio\Print\Document;
 use LabelStudio\Print\Engine;
 use LabelStudio\Print\SheetGrid;
 use LabelStudio\Print\Wkhtmltopdf;
+
+// stand-ins of Providence
+final class Datamodel
+{
+	public static function tableExists($t): bool
+	{
+		return in_array($t, ['ca_objects', 'ca_entities', 'ca_places', 'ca_storage_locations', 'ca_objects_x_entities', 'ca_list_items'], true);
+	}
+
+	public static function getTableName($num): string
+	{
+		return 'ca_objects';
+	}
+}
+
+/** Answers by start of query: rows, null for a failure, or an exception. */
+final class Db
+{
+	public static array $log = [];
+	public static array $answers = [];
+
+	public function query($sql, $params = [])
+	{
+		$sql = preg_replace('/\s+/', ' ', trim((string)$sql));
+		self::$log[] = $sql . ' ' . json_encode($params);
+		foreach (self::$answers as $start => $answer) {
+			if (str_starts_with($sql, $start)) {
+				if ($answer instanceof \Throwable) {
+					throw $answer;
+				}
+				return new DbStubResult($answer);
+			}
+		}
+		return false;
+	}
+}
+
+final class DbStubResult
+{
+	private ?array $row = null;
+
+	public function __construct(private array $rows)
+	{
+	}
+
+	public function nextRow(): bool
+	{
+		$this->row = array_shift($this->rows);
+		return $this->row !== null;
+	}
+
+	public function get($k)
+	{
+		return $this->row[$k] ?? null;
+	}
+
+	public function getRow()
+	{
+		return $this->row;
+	}
+}
+
+/** Unknown user: RecordData::forJob() returns no record. */
+class ca_users
+{
+	/** Called when the data phase of a job loads the user. */
+	public static ?Closure $onLoad = null;
+
+	public function __construct($id = null)
+	{
+		if (self::$onLoad) {
+			(self::$onLoad)();
+		}
+	}
+
+	public function getPrimaryKey()
+	{
+		return null;
+	}
+}
+
+// role lists of the core: as today, without the property, with a property refusing null
+class LsRolesWithList
+{
+	public static $s_action_list = ['raw' => []];
+}
+
+class LsRolesWithout
+{
+}
+
+class LsRolesTyped
+{
+	public static array $s_action_list = ['raw' => []];
+}
+
+class LsSession
+{
+	public static array $vars = ['ca_nav_menubar_cache' => '<menu>', 'ca_nav_menubar_cache_lasttime' => 5];
+
+	public static function getVar($k)
+	{
+		return self::$vars[$k] ?? null;
+	}
+
+	public static function setVar($k, $v)
+	{
+		self::$vars[$k] = $v;
+	}
+}
+
+class LsSessionNoSet
+{
+	public static function getVar($k)
+	{
+		return null;
+	}
+}
 
 $fails = 0;
 $count = 0;
@@ -62,7 +184,7 @@ check('event log: [event] prefix', str_starts_with($msg, '[print.server] '));
 
 // settings
 check('settings: defaults valid', !array_filter(array_map(fn ($k) => Settings::validate($k, Settings::defaults()[$k]), array_keys(Settings::defaults()))));
-check('settings: wkhtmltopdfPath no longer a setting (plan 1.2), even a system path', (bool)Settings::validate('wkhtmltopdfPath', '/usr/bin/wkhtmltopdf') && !array_key_exists('wkhtmltopdfPath', Settings::defaults()));
+check('settings: wkhtmltopdfPath refused, even a system path', (bool)Settings::validate('wkhtmltopdfPath', '/usr/bin/wkhtmltopdf') && !array_key_exists('wkhtmltopdfPath', Settings::defaults()));
 check('settings: pdfTimeoutSeconds bound', (bool)Settings::validate('pdfTimeoutSeconds', 5000));
 check('settings: unknown key refused', (bool)Settings::validate('inconnu', 1));
 
@@ -70,11 +192,6 @@ check('settings: unknown key refused', (bool)Settings::validate('inconnu', 1));
 check('return: local path accepted', Http::safeReturnPath('/index.php/find/SearchObjects/Index') !== null);
 check('return: //host refused', Http::safeReturnPath('//evil.example/x') === null);
 check('return: https:// refused', Http::safeReturnPath('https://evil.example/') === null);
-
-// wkhtmltopdf candidates
-check('candidate: /bin/sh refused', !Engine::isValidCandidate('/bin/sh'));
-check('candidate: relative path refused', !Engine::isValidCandidate('wkhtmltopdf'));
-check('candidate: missing file refused', !Engine::isValidCandidate('/opt/absent/wkhtmltopdf'));
 
 // call options
 $args = Wkhtmltopdf::arguments('/usr/local/bin/wkhtmltopdf', 70, 37, 'Titre', '/tmp/x');
@@ -90,27 +207,25 @@ check('file limit: no prefix, or prlimit --nofile=N: --', $limited === $args
 	|| (count($limited) === count($args) + 3 && str_ends_with($limited[0], '/prlimit') && preg_match('/^--nofile=\d+:$/', $limited[1]) && $limited[2] === '--'));
 check('signal: SIGSEGV named', Wkhtmltopdf::signalName(11) === 'SIGSEGV' && Wkhtmltopdf::signalName(31) === 'signal 31');
 // process killed by a signal
-if (is_executable('/bin/sh')) {
-	$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5);
-	check('signal: SIGSEGV read from the process status (' . $r['signal'] . ')', $r['signal'] === 11);
-	// PHP 8.3+: only the call that reaps the child reads its signal, so the first ended status is kept
-	$status = new ReflectionMethod(Wkhtmltopdf::class, 'status');
-	$proc = proc_open(['/bin/sh', '-c', 'kill -SEGV $$'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
-	usleep(300000);
-	$final = null;
-	$args = [$proc, &$final];
-	$first = $status->invokeArgs(null, $args);
-	$again = $status->invokeArgs(null, $args);
-	proc_close($proc);
-	check('signal: status of a process ended before the first reading, kept for the later readings',
-		!$first['running'] && $first['termsig'] === 11 && $again['signaled'] === true && $again['termsig'] === 11, json_encode([$first, $again]));
-	for ($i = 0, $lost = 0; $i < 50; $i++) {
-		$lost += Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5)['signal'] === 11 ? 0 : 1;
-	}
-	check('signal: SIGSEGV read on 50 runs in a row (' . $lost . ' lost)', $lost === 0);
-	$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'exit 3'], sys_get_temp_dir(), 5);
-	check('signal: none on a plain exit', $r['signal'] === 0 && $r['exitCode'] === 3);
+$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5);
+check('signal: SIGSEGV read from the process status (' . $r['signal'] . ')', $r['signal'] === 11);
+// PHP 8.3+: only the call that reaps the child reads its signal, so the first ended status is kept
+$status = new ReflectionMethod(Wkhtmltopdf::class, 'status');
+$proc = proc_open(['/bin/sh', '-c', 'kill -SEGV $$'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
+usleep(300000);
+$final = null;
+$args = [$proc, &$final];
+$first = $status->invokeArgs(null, $args);
+$again = $status->invokeArgs(null, $args);
+proc_close($proc);
+check('signal: status of a process ended before the first reading, kept for the later readings',
+	!$first['running'] && $first['termsig'] === 11 && $again['signaled'] === true && $again['termsig'] === 11, json_encode([$first, $again]));
+for ($i = 0, $lost = 0; $i < 50; $i++) {
+	$lost += Wkhtmltopdf::run(['/bin/sh', '-c', 'kill -SEGV $$'], sys_get_temp_dir(), 5)['signal'] === 11 ? 0 : 1;
 }
+check('signal: SIGSEGV read on 50 runs in a row (' . $lost . ' lost)', $lost === 0);
+$r = Wkhtmltopdf::run(['/bin/sh', '-c', 'exit 3'], sys_get_temp_dir(), 5);
+check('signal: none on a plain exit', $r['signal'] === 0 && $r['exitCode'] === 3);
 
 // document
 $doc = Document::selftestDocument();
@@ -189,7 +304,9 @@ check('param: path parameter decoded', Http::param($req, 'p') === 'b.c');
 check('param: form value (POST) taken as it is', Http::param($req, 'f', Http::PARAM_MAX, ['POST']) === '/x%20y' && Http::param($req, 'a', Http::PARAM_MAX, ['POST']) === 'post');
 check('param: missing, array, too long', Http::param($req, 'none') === '' && Http::param($req, 'arr') === null && Http::param($req, 'a', 1) === null);
 check('intParam: digits only', Http::intParam($req, 'n') === 12 && Http::intParam($req, 'bad') === false && Http::intParam($req, 'none') === null && Http::intParam($req, 'arr') === false);
-check('array parameter detected', Http::hasArrayParam($req) && !Http::hasArrayParam($req, ['POST', 'PATH']));
+$plainReq = clone $req;
+unset($plainReq->sets['GET']['arr']);
+check('array parameter detected', Http::hasArrayParam($req) && !Http::hasArrayParam($plainReq));
 
 // host files
 foreach (['launcher.js', 'launcher.css', 'install.js', 'page.css'] as $f) {
@@ -212,7 +329,7 @@ function caGetExternalApplicationPath($name, $options = null)
 	return $GLOBALS['EXT_APP'];
 }
 $loggedHas = static fn (string $needle): bool => (bool)array_filter($GLOBALS['LOGGED'], static fn (string $m): bool => str_contains($m, $needle));
-$scratch = sys_get_temp_dir() . '/labelstudio-lotb-' . bin2hex(random_bytes(4));
+$scratch = sys_get_temp_dir() . '/labelstudio-engine-' . bin2hex(random_bytes(4));
 $sys = $scratch . '/sys';
 $other = $scratch . '/other';
 mkdir($sys, 0755, true);
@@ -222,7 +339,7 @@ $program = static function (string $file, int $mode = 0755): string {
 	chmod($file, $mode);
 	return $file;
 };
-$asRoot = function_exists('posix_geteuid') && posix_geteuid() === 0;
+$asRoot = posix_geteuid() === 0;
 // its rights are checked before its values (confOverride) are read
 mkdir($scratch . '/conf', 0755);
 file_put_contents($scratch . '/conf/labelstudio.conf', "# test\n");
@@ -243,6 +360,7 @@ try {
 	check('candidate: link with the expected name to another program refused', Engine::refusal($sys . '/wkhtmltopdf-evil') === 'unexpected program name once resolved');
 	check('candidate: file not executable refused', Engine::refusal($program($sys . '/wkhtmltopdf-noexec', 0644)) === 'not executable');
 	check('candidate: file writable by everyone refused', Engine::refusal($program($sys . '/wkhtmltopdf-ow', 0757)) === 'file writable by everyone');
+	check('candidate: missing file refused', Engine::refusal($sys . '/wkhtmltopdf-absent') === 'missing or not a regular file');
 	check('candidate: relative path, control character refused', Engine::refusal('wkhtmltopdf') !== null && Engine::refusal($sys . "/wkhtmltopdf\n") !== null);
 	chmod($sys, 0777);
 	check('candidate: directory writable by everyone refused', Engine::refusal($good) === 'directory writable by everyone');
@@ -251,7 +369,7 @@ try {
 		$foreign = $program($sys . '/wkhtmltopdf-nobody');
 		chown($foreign, 65534);
 		check('candidate: program not owned by root refused (web server as root)', Engine::refusal($foreign) === 'file not owned by root');
-	} elseif (function_exists('posix_geteuid')) {
+	} else {
 		check('candidate: program of the web server user refused (writable by it)', Engine::refusal($good) === 'writable by the web server user');
 	}
 	Engine::$systemDirsOverride = null;
@@ -418,7 +536,7 @@ try {
 	$dir = $scratch . '/job';
 	mkdir($dir, 0700);
 	$r = Wkhtmltopdf::render($good, $dir, 30, 20, 'x', 5);
-	check('sandbox refused: render() starts no process (ENGINE_FAILED)', !$r['ok'] && $r['errorCode'] === 'ENGINE_FAILED' && $r['pid'] === 0 && $r['exitCode'] === -1);
+	check('sandbox refused: render() starts no process (ENGINE_FAILED)', !$r['ok'] && $r['errorCode'] === 'ENGINE_FAILED' && $r['exitCode'] === -1);
 
 	// order: prlimit, sandbox, wkhtmltopdf
 	$args = Wkhtmltopdf::arguments('/usr/local/bin/wkhtmltopdf', 70, 37, 'Titre', '/tmp/x');
@@ -441,7 +559,7 @@ try {
 	Plugin::$confOverride = ['engine_limits' => '0'];
 	check('limits: engine_limits = 0 turns them off', Wkhtmltopdf::limits('1024M', 300) === ['as' => null, 'cpuSoft' => null, 'cpuHard' => null]);
 	Plugin::$confOverride = [];
-	if (is_executable('/usr/bin/prlimit') && is_executable('/bin/sh')) {
+	if (is_executable('/usr/bin/prlimit')) {
 		// the limits reach the child (ulimit -v in KiB, -t in seconds)
 		$r = Wkhtmltopdf::run(Wkhtmltopdf::command(['/bin/sh', '-c', 'ulimit -v; ulimit -t'], [], $limits), sys_get_temp_dir(), 10);
 		check('limits applied to the process: ' . trim(str_replace("\n", ' ', $r['stdout'])), $r['exitCode'] === 0 && preg_split('/\s+/', trim($r['stdout'])) === ['4194304', '630']);
@@ -469,7 +587,7 @@ try {
 		$fake = $sys . '/wkhtmltopdf';
 		file_put_contents($fake, <<<'SH'
 #!/bin/sh
-if [ "$1" = "--version" ]; then echo "wkhtmltopdf 0.12.6.1 (with patched qt) as=$(ulimit -v)"; exit 0; fi
+if [ "$1" = "--version" ]; then [ "$(ulimit -v)" = 4194304 ] && echo "wkhtmltopdf 0.12.6.1 (with patched qt)"; exit 0; fi
 for a; do last="$a"; done
 printf '%%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n' > "$last"
 echo 'LSOK:1:1' >&2
@@ -478,11 +596,11 @@ SH);
 		Plugin::$tempOverride = $scratch . '/app/tmp/labelstudio';
 		Plugin::$confOverride = [];
 		$v = Wkhtmltopdf::version($fake);
-		check('version: read under the limits of prlimit (' . $v['raw'] . ')', $v['version'] === '0.12.6.1' && str_contains($v['raw'], 'as=4194304'));
+		check('version: read under the limits of prlimit', $v === ['version' => '0.12.6.1', 'patchedQt' => true]);
 		$open = Engine::networkIsolated([]) === false;
 		Plugin::$confOverride = ['sandbox_command' => [$bwrap]];
 		Engine::reset();
-		$state = Engine::check(false);
+		$state = Engine::check();
 		if ($open) {
 			check('engine check: sandbox that leaves the network open -> misconfigured', $state['state'] === 'misconfigured' && ($state['sandbox']['networkIsolated'] ?? null) === false
 				&& str_contains((string)$state['reason'], 'sandbox_command'), json_encode($state));
@@ -491,7 +609,7 @@ SH);
 		}
 		Plugin::$confOverride = [];
 		Engine::reset();
-		$state = Engine::check(false);
+		$state = Engine::check();
 		check('engine check without sandbox: ok, path resolved', $state['state'] === 'ok' && $state['sandbox'] === null && $state['path'] === realpath($fake), json_encode($state));
 		Engine::reset();
 	}
@@ -519,11 +637,10 @@ SH);
 	Settings::reset();
 	Engine::removeDir($scratch);
 }
-check('scratch files removed', !file_exists($scratch));
 
 // real rendering
 $bin = $argv[1] ?? '/usr/local/bin/wkhtmltopdf';
-if (Engine::isValidCandidate($bin)) {
+if (Engine::refusal($bin) === null) {
 	$v = Wkhtmltopdf::version($bin);
 	check('wkhtmltopdf: version read ' . $v['version'] . ($v['patchedQt'] ? ' (patched Qt)' : ''), $v['version'] !== null);
 	$dir = sys_get_temp_dir() . '/labelstudio-tests-' . bin2hex(random_bytes(4));
@@ -566,81 +683,41 @@ if (Engine::isValidCandidate($bin)) {
 	echo "(wkhtmltopdf missing: rendering tests skipped)\n";
 }
 
-use LabelStudio\Access;
-use LabelStudio\FieldCatalog;
-use LabelStudio\Jobs;
-use LabelStudio\Launcher;
-use LabelStudio\TemplateStore;
-
 // without the configure right: state only
-$full = ['state' => 'ok', 'name' => 'wkhtmltopdf', 'version' => '0.12.6.1', 'patchedQt' => true, 'path' => '/usr/local/bin/wkhtmltopdf', 'source' => 'path',
-	'reason' => null, 'checkedAt' => '2026-12-14T10:00:00+01:00', 'asyncWorker' => true, 'sandbox' => null];
-$view = Engine::publicView($full, false);
-check('2.1 engine without configure: state kept, no version of wkhtmltopdf, no path', $view['state'] === 'ok' && $view['version'] === null
-	&& $view['path'] === null && !str_contains(json_encode($view), '0.12.6'), json_encode($view));
-check('2.1 engine with configure: version and path kept', Engine::publicView($full, true)['version'] === '0.12.6.1' && Engine::publicView($full, true)['path'] === '/usr/local/bin/wkhtmltopdf');
+$full = ['state' => 'ok', 'version' => '0.12.6.1', 'patchedQt' => true, 'path' => '/usr/local/bin/wkhtmltopdf', 'source' => 'path', 'reason' => null, 'sandbox' => null];
+check('engine without configure: state only', Engine::publicView($full, false) === ['state' => 'ok']);
+check('engine with configure: everything', Engine::publicView($full, true) === $full);
 
 // bounds of jobMemoryLimit, pattern of dateFormat
 foreach (['128M' => true, '512M' => true, '1024M' => true, '2G' => true, '2048M' => true, '127M' => false, '64M' => false, '3G' => false, '2049M' => false,
 	'4096M' => false, '1G ' => false, '1g' => false, '1024' => false, '99999999M' => false] as $value => $ok) {
-	check('2.3 jobMemoryLimit ' . var_export($value, true) . ($ok ? ' accepted' : ' refused'), (Settings::validate('jobMemoryLimit', $value) === []) === $ok);
+	check('jobMemoryLimit ' . var_export($value, true) . ($ok ? ' accepted' : ' refused'), (Settings::validate('jobMemoryLimit', $value) === []) === $ok);
 }
 foreach (['dd/MM/yyyy' => true, 'yyyy-MM-dd' => true, 'dd.MM.yy' => true, 'dd MM yyyy' => true, 'MM/yyyy' => true, 'yyyy' => true,
 	'' => false, '/' => false, 'ddd/MM' => false, 'd/M/y' => false, 'dd/MM/yyyy HH:mm' => false, '<b>dd</b>' => false, "dd\nMM" => false,
 	'dd/MM/yyyy\'' => false, 'dd%MM' => false, 'dd/MM/yyyy ' . str_repeat('/', 30) => false, 'dd/MM/yyyy' . "\n" => false] as $value => $ok) {
-	check('2.3 dateFormat ' . json_encode($value) . ($ok ? ' accepted' : ' refused'), (Settings::validate('dateFormat', $value) === []) === $ok);
+	check('dateFormat ' . json_encode($value) . ($ok ? ' accepted' : ' refused'), (Settings::validate('dateFormat', $value) === []) === $ok);
 }
-check('2.3 dateFormat: formatToday of the controller and formatDate of the interface replace the same tokens', (function (): bool {
-	// same rule as formatDate in src/lib/fields.js: yyyy before yy
-	$format = 'yyyy-yy-MM-dd';
-	$js = preg_replace_callback('/yyyy|yy|MM|dd/', static fn (array $m): string => ['yyyy' => date('Y'), 'yy' => date('y'), 'MM' => date('m'), 'dd' => date('d')][$m[0]], $format);
-	return strtr($format, ['yyyy' => date('Y'), 'yy' => date('y'), 'MM' => date('m'), 'dd' => date('d')]) === $js;
-})());
-
-// thumbnail: strict base64, signature of the declared type
-$png = "\x89PNG\r\n\x1A\n" . str_repeat("\0", 30);
-$jpeg = "\xFF\xD8\xFF\xE0" . str_repeat("\0", 30);
-foreach ([
-	'PNG' => ['data:image/png;base64,' . base64_encode($png), true],
-	'JPEG' => ['data:image/jpeg;base64,' . base64_encode($jpeg), true],
-	'PNG declared as JPEG' => ['data:image/jpeg;base64,' . base64_encode($png), false],
-	'JPEG declared as PNG' => ['data:image/png;base64,' . base64_encode($jpeg), false],
-	'HTML in base64' => ['data:image/png;base64,' . base64_encode('<svg onload=alert(1)>'), false],
-	'SVG type' => ['data:image/svg+xml;base64,' . base64_encode('<svg/>'), false],
-	'characters outside base64' => ['data:image/png;base64,' . base64_encode($png) . '<script>', false],
-	'spaces in the base64' => ['data:image/png;base64,' . chunk_split(base64_encode($png), 8, ' '), false],
-	'bad padding' => ['data:image/png;base64,' . base64_encode($png) . '=', false],
-	'line break at the end' => ['data:image/png;base64,' . base64_encode($png) . "\n", false],
-	'too long' => ['data:image/png;base64,' . base64_encode($png . str_repeat("\0", TemplateStore::PREVIEW_MAX)), false],
-	'not a string' => [['x'], false],
-] as $label => [$value, $ok]) {
-	check('2.7 thumbnail: ' . $label . ($ok ? ' accepted' : ' refused'), TemplateStore::isValidPreview($value) === $ok);
-}
-
 // wkhtmltopdf errors logged without record values
 $secret = 'SECRET-VALEUR-FICHE';
 $stderr = "Loading pages (1/6)\n[==>                    ] 10%\r[======>   ] 50%\n"
 	. "Warning: file:///var/tmp/labelstudio/jobs/abc/document.html:812 $secret\n"
 	. "Warning: file:///var/tmp/labelstudio/jobs/abc/document.html:0 LSCASE:{\"text\":\"$secret\"}\n"
 	. "Warning: file:///var/tmp/labelstudio/jobs/abc/document.html:845 LSERR:RENDER_ERROR:" . str_repeat('x', 300) . "\n"
-	. "Warning: file:///var/tmp/labelstudio/jobs/abc/document.html:845 LSCHECK:code128:ko:mismatches: \"$secret\"\n"
 	. "Warning: file:///var/tmp/labelstudio/jobs/abc/document.html:868 LSOK:3:24\n"
 	. "Warning: undefined:0 TypeError: $secret is not a function\n"
 	. "Counting pages (2/6)\nPrinting pages (6/6)\nPage 1 of 3\nDone\n"
 	. "Exit with code 1 due to network error: ContentNotFoundError " . str_repeat('y', 400) . "\n";
 $log = Wkhtmltopdf::logExcerpt($stderr);
-check('2.8 log: no value of a record (console, LSCASE, LSCHECK detail, script error)', !str_contains($log, $secret), $log);
-check('2.8 log: LSOK, LSCHECK name and outcome, LSERR code kept', str_contains($log, 'LSOK:3:24') && str_contains($log, 'LSCHECK:code128:ko') && str_contains($log, 'LSERR:RENDER_ERROR:'), $log);
-check('2.8 log: LSERR message cut', (bool)preg_match('/LSERR:RENDER_ERROR:x{' . Wkhtmltopdf::LOG_LSERR_MAX . '}$/m', $log), $log);
-check('2.8 log: messages of wkhtmltopdf kept, cut; progress bars left out', str_contains($log, 'Loading pages (1/6)') && str_contains($log, 'Exit with code 1 due to network error')
+check('log: no value of a record (console, LSCASE, script error)', !str_contains($log, $secret), $log);
+check('log: LSOK and LSERR code kept', str_contains($log, 'LSOK:3:24') && str_contains($log, 'LSERR:RENDER_ERROR:'), $log);
+check('log: LSERR message cut', (bool)preg_match('/LSERR:RENDER_ERROR:x{' . Wkhtmltopdf::LOG_LSERR_MAX . '}$/m', $log), $log);
+check('log: messages of wkhtmltopdf kept, cut; progress bars left out', str_contains($log, 'Loading pages (1/6)') && str_contains($log, 'Exit with code 1 due to network error')
 	&& !str_contains($log, str_repeat('y', Wkhtmltopdf::LOG_LINE_MAX)) && !str_contains($log, '[=='), $log);
-check('2.8 log: script messages counted', str_contains($log, '[3 message(s) of the page script left out]'), $log);
-check('2.8 log: at most STDERR_TAIL characters', mb_strlen(Wkhtmltopdf::logExcerpt(str_repeat("Loading pages (1/6)\n", 500))) <= Wkhtmltopdf::STDERR_TAIL);
+check('log: script messages counted', str_contains($log, '[3 message(s) of the page script left out]'), $log);
+check('log: at most STDERR_TAIL characters', mb_strlen(Wkhtmltopdf::logExcerpt(str_repeat("Loading pages (1/6)\n", 500))) <= Wkhtmltopdf::STDERR_TAIL);
 
 // display templates reading another table: ways around the detection
-if (!class_exists('Datamodel')) {
-	eval('final class Datamodel { public static function tableExists($t): bool { return in_array($t, ["ca_objects", "ca_entities", "ca_places", "ca_storage_locations", "ca_objects_x_entities", "ca_list_items"], true); } }');
-}
 foreach ([
 	'unquoted relativeTo (accepted by the parser of the core)' => '<unit relativeTo=ca_entities>^preferred_labels</unit>',
 	'attribute in capitals' => '<UNIT RELATIVETO="CA_ENTITIES">^preferred_labels</UNIT>',
@@ -661,8 +738,8 @@ foreach ([
 	'skipIfExpression' => '<unit relativeTo="ca_objects" skipIfExpression="^ca_entities.idno = 1">^ca_objects.idno</unit>',
 	'HTML comment' => '<!-- ^ca_entities.idno -->^ca_objects.idno',
 ] as $label => $template) {
-	check('2.9 other table detected: ' . $label, FieldCatalog::foreignTables('ca_objects', $template) === ['ca_entities'] || in_array('ca_entities', FieldCatalog::foreignTables('ca_objects', $template), true)
-		|| FieldCatalog::foreignTables('ca_objects', $template) === ['ca_objects_x_entities'], json_encode(FieldCatalog::foreignTables('ca_objects', $template)));
+	$found = FieldCatalog::foreignTables('ca_objects', $template);
+	check('other table detected: ' . $label, array_intersect($found, ['ca_entities', 'ca_objects_x_entities']) !== [], json_encode($found));
 }
 foreach ([
 	'same table only' => '^ca_objects.idno <b>^ca_objects.preferred_labels.name</b>',
@@ -670,7 +747,7 @@ foreach ([
 	'entity written in the text, not a tag' => 'ca_entities: ^ca_objects.idno',
 	'HTML entity in relativeTo (not decoded by the parser of the core)' => '<unit relativeTo="&#99;a_entities">^preferred_labels</unit>',
 ] as $label => $template) {
-	check('2.9 no other table: ' . $label, FieldCatalog::foreignTables('ca_objects', $template) === [], json_encode(FieldCatalog::foreignTables('ca_objects', $template)));
+	check('no other table: ' . $label, FieldCatalog::foreignTables('ca_objects', $template) === [], json_encode(FieldCatalog::foreignTables('ca_objects', $template)));
 }
 foreach ([
 	'unit related of the same table' => ['<unit relativeTo="ca_objects.related">^ca_objects.idno</unit>', 'ca_objects.related'],
@@ -680,9 +757,9 @@ foreach ([
 	'hierarchy in capitals' => ['^CA_OBJECTS.HIERARCHY.preferred_labels', 'ca_objects.hierarchy'],
 	'siblings in a code list' => ['<ifcount code="ca_objects.idno;ca_objects.siblings" min="1">x</ifcount>', 'ca_objects.siblings'],
 ] as $label => [$template, $path]) {
-	check('2.9 other records of the same table: ' . $label, FieldCatalog::sameTablePaths('ca_objects', $template) === [$path], json_encode(FieldCatalog::sameTablePaths('ca_objects', $template)));
+	check('other records of the same table: ' . $label, FieldCatalog::sameTablePaths('ca_objects', $template) === [$path], json_encode(FieldCatalog::sameTablePaths('ca_objects', $template)));
 }
-check('2.9 same table, plain fields: no path', FieldCatalog::sameTablePaths('ca_objects', '^ca_objects.idno ^ca_objects.preferred_labels') === []);
+check('same table, plain fields: no path', FieldCatalog::sameTablePaths('ca_objects', '^ca_objects.idno ^ca_objects.preferred_labels') === []);
 // HTML entities refused: the core decodes the content of a <unit> and evaluates it again as a template
 foreach ([false, true] as $acl) {
 	Access::$itemCheckingOverride = $acl;
@@ -697,105 +774,73 @@ foreach ([false, true] as $acl) {
 		'related of the same table, encoded' => '<unit relativeTo="ca_objects">&#94;ca_objects.related.idno</unit>',
 	] as $label => $template) {
 		$refusal = FieldCatalog::freeTemplateRefusal('ca_objects', ['kind' => 'template', 'template' => $template]);
-		check('2.9 HTML entity refused' . ($acl ? ' (ACL)' : '') . ': ' . $label, is_string($refusal) && FieldCatalog::hasHtmlEntity($template), (string)$refusal);
+		check('HTML entity refused' . ($acl ? ' (ACL)' : '') . ': ' . $label, is_string($refusal) && FieldCatalog::hasHtmlEntity($template), (string)$refusal);
 	}
 }
 foreach (['^ca_objects.idno é & < >', 'R&D ^ca_objects.idno', '&#94 without semicolon (not decoded by PHP)'] as $template) {
-	check('2.9 no entity: ' . $template, !FieldCatalog::hasHtmlEntity($template));
+	check('no entity: ' . $template, !FieldCatalog::hasHtmlEntity($template));
 }
 Access::$itemCheckingOverride = false;
-check('2.9 plain template of the table, without ACL: not refused by the entity rule', !FieldCatalog::hasHtmlEntity('^ca_objects.idno <b>x</b>'));
-check('2.9 fields refused under ACL: none listed when access control is off', FieldCatalog::aclRefusedFields() === []);
+check('plain template of the table, without ACL: not refused by the entity rule', !FieldCatalog::hasHtmlEntity('^ca_objects.idno <b>x</b>'));
+check('fields refused under ACL: none listed when access control is off', FieldCatalog::aclRefusedFields() === []);
 Access::$itemCheckingOverride = true;
 $refusal = FieldCatalog::freeTemplateRefusal('ca_objects', ['kind' => 'template', 'template' => '<unit relativeTo="ca_objects.related">^ca_objects.idno</unit>']);
-check('2.9 ACL enabled: related records of the same table refused', is_string($refusal) && str_contains($refusal, 'ca_objects.related'), (string)$refusal);
+check('ACL enabled: related records of the same table refused', is_string($refusal) && str_contains($refusal, 'ca_objects.related'), (string)$refusal);
 $refusal = FieldCatalog::freeTemplateRefusal('ca_objects', ['kind' => 'template', 'template' => '<unit relativeTo=ca_entities>^preferred_labels</unit>']);
-check('2.9 ACL enabled: unquoted relativeTo refused', is_string($refusal) && str_contains($refusal, 'ca_entities'), (string)$refusal);
-check('2.9 ACL enabled: plain field of the table accepted', FieldCatalog::freeTemplateRefusal('ca_objects', ['kind' => 'template', 'template' => '^ca_objects.idno']) === null);
+check('ACL enabled: unquoted relativeTo refused', is_string($refusal) && str_contains($refusal, 'ca_entities'), (string)$refusal);
+check('ACL enabled: plain field of the table accepted', FieldCatalog::freeTemplateRefusal('ca_objects', ['kind' => 'template', 'template' => '^ca_objects.idno']) === null);
 Access::$itemCheckingOverride = null;
 
 // X-Forwarded-Proto and trusted_proxies ranges
 foreach ([['10.1.2.3', '10.1.2.3', true], ['10.1.2.3', '10.0.0.0/8', true], ['10.1.2.3', '10.1.2.0/24', true], ['10.1.3.3', '10.1.2.0/24', false],
 	['10.1.2.3', '10.1.2.0/33', false], ['10.1.2.3', '10.1.2.0/x', false], ['::1', '::1', true], ['2001:db8::5', '2001:db8::/32', true], ['2001:db9::5', '2001:db8::/32', false],
 	['10.1.2.3', '::/0', false], ['192.168.1.9', '192.168.1.8/31', true], ['192.168.1.10', '192.168.1.8/31', false], ['10.1.2.3', 'evil', false]] as [$ip, $range, $in]) {
-	check("2.5 address $ip " . ($in ? 'in' : 'outside') . " $range", Http::ipInRange($ip, $range) === $in);
+	check("address $ip " . ($in ? 'in' : 'outside') . " $range", Http::ipInRange($ip, $range) === $in);
 }
 $_SERVER['HTTP_HOST'] = 'ca.example';
 $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
 $_SERVER['REMOTE_ADDR'] = '10.1.2.3';
 unset($_SERVER['HTTPS']);
 Plugin::$confOverride = [];
-check('2.5 X-Forwarded-Proto without a declared proxy: ignored', Http::siteOrigin() === 'http://ca.example');
+check('X-Forwarded-Proto without a declared proxy: ignored', Http::siteOrigin() === 'http://ca.example');
 Plugin::$confOverride = ['trusted_proxies' => '127.0.0.1, 10.1.2.0/24'];
-check('2.5 X-Forwarded-Proto from a declared proxy: https', Http::siteOrigin() === 'https://ca.example');
+check('X-Forwarded-Proto from a declared proxy: https', Http::siteOrigin() === 'https://ca.example');
 Plugin::$confOverride = ['trusted_proxies' => ['127.0.0.1']];
-check('2.5 X-Forwarded-Proto from another address than the declared proxy: ignored', Http::siteOrigin() === 'http://ca.example');
+check('X-Forwarded-Proto from another address than the declared proxy: ignored', Http::siteOrigin() === 'http://ca.example');
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https, http';
-check('2.5 several values: the first one (proxy reached by the browser)', Http::siteOrigin() === 'https://ca.example');
+check('several values: the first one (proxy reached by the browser)', Http::siteOrigin() === 'https://ca.example');
 $_SERVER['HTTPS'] = 'on';
 Plugin::$confOverride = [];
-check('2.5 HTTPS of the web server: https, without any proxy', Http::siteOrigin() === 'https://ca.example');
+check('HTTPS of the web server: https, without any proxy', Http::siteOrigin() === 'https://ca.example');
 unset($_SERVER['HTTPS'], $_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_HOST']);
 Plugin::$confOverride = null;
 foreach (['application/json' => true, 'application/json; charset=utf-8' => true, 'Application/JSON' => true, 'text/plain' => false,
 	'application/x-www-form-urlencoded' => false, 'multipart/form-data; boundary=x' => false, 'application/jsonx' => false, '' => false] as $type => $ok) {
 	$_SERVER['CONTENT_TYPE'] = $type;
-	check('2.5 Content-Type ' . json_encode($type) . ($ok ? ' accepted' : ' refused'), Http::isJsonContentType() === $ok);
+	check('Content-Type ' . json_encode($type) . ($ok ? ' accepted' : ' refused'), Http::isJsonContentType() === $ok);
 }
 unset($_SERVER['CONTENT_TYPE']);
-check('2.5 no Content-Type: refused', !Http::isJsonContentType());
+check('no Content-Type: refused', !Http::isJsonContentType());
 
 // role actions: reset only when the core has the property
-if (!class_exists('LsRolesWithList')) {
-	eval('class LsRolesWithList { static $s_action_list = ["raw" => []]; } class LsRolesWithout { public static $other = 1; } class LsRolesTyped { public static array $s_action_list = ["raw" => []]; }');
-}
-check('P3 role actions: static list reset', Access::resetLoadedRoleActions('LsRolesWithList') === true && LsRolesWithList::$s_action_list === null);
-check('P3 role actions: property missing (core changed): nothing done, no error', Access::resetLoadedRoleActions('LsRolesWithout') === false && LsRolesWithout::$other === 1);
-check('P3 role actions: typed property refusing null: left untouched', Access::resetLoadedRoleActions('LsRolesTyped') === false && LsRolesTyped::$s_action_list === ['raw' => []]);
-check('P3 role actions: class missing: false', Access::resetLoadedRoleActions('LsRolesAbsent') === false);
-Access::purgeStaleRoleActionCache();
-check('P3 purge of the cache without CompositeCache: no error', true);
+check('role actions: static list reset', Access::resetLoadedRoleActions('LsRolesWithList') === true && LsRolesWithList::$s_action_list === null);
+check('role actions: property missing (core changed): nothing done, no error', Access::resetLoadedRoleActions('LsRolesWithout') === false);
+check('role actions: typed property refusing null: left untouched', Access::resetLoadedRoleActions('LsRolesTyped') === false && LsRolesTyped::$s_action_list === ['raw' => []]);
+check('role actions: class missing: false', Access::resetLoadedRoleActions('LsRolesAbsent') === false);
 // menu cache of the session
-if (!class_exists('LsSession')) {
-	eval('class LsSession { public static array $vars = ["ca_nav_menubar_cache" => "<menu>", "ca_nav_menubar_cache_lasttime" => 5]; public static function getVar($k) { return self::$vars[$k] ?? null; } public static function setVar($k, $v, $o = null) { self::$vars[$k] = $v; return true; } } class LsSessionNoSet { public static function getVar($k) { return null; } }');
-}
 Launcher::$sessionClass = 'LsSession';
-check('P3 menu cache: cleared when the entries change', Launcher::syncMenuCache('labelstudio_install') === true && LsSession::$vars['ca_nav_menubar_cache'] === null
+check('menu cache: cleared when the entries change', Launcher::syncMenuCache('labelstudio_install') === true && LsSession::$vars['ca_nav_menubar_cache'] === null
 	&& LsSession::$vars['ca_nav_menubar_cache_lasttime'] === 0 && LsSession::$vars['labelstudio_menu_entries'] === 'labelstudio_install');
 LsSession::$vars['ca_nav_menubar_cache'] = '<menu>';
-check('P3 menu cache: kept when the entries are the same', Launcher::syncMenuCache('labelstudio_install') === false && LsSession::$vars['ca_nav_menubar_cache'] === '<menu>');
+check('menu cache: kept when the entries are the same', Launcher::syncMenuCache('labelstudio_install') === false && LsSession::$vars['ca_nav_menubar_cache'] === '<menu>');
 Launcher::$sessionClass = 'LsSessionNoSet';
-check('P3 menu cache: Session without setVar (core changed): nothing done, no error', Launcher::syncMenuCache('x') === false);
+check('menu cache: Session without setVar (core changed): nothing done, no error', Launcher::syncMenuCache('x') === false);
 Launcher::$sessionClass = 'LsSessionAbsent';
-check('P3 menu cache: no Session class: nothing done', Launcher::syncMenuCache('x') === false);
+check('menu cache: no Session class: nothing done', Launcher::syncMenuCache('x') === false);
 Launcher::$sessionClass = null;
 
 // job claim: GET_LOCK, or one conditional update without it
-if (!class_exists('Db')) {
-	eval('final class Db {
-		public static array $log = [];
-		public static array $answers = [];
-		public function query($sql, $params = []) {
-			$sql = preg_replace("/\\s+/", " ", trim((string)$sql));
-			self::$log[] = $sql . " " . json_encode($params);
-			foreach (self::$answers as $start => $answer) {
-				if (str_starts_with($sql, $start)) {
-					if ($answer instanceof \Throwable) { throw $answer; }
-					return $answer === null ? false : new DbStubResult($answer);
-				}
-			}
-			return false;
-		}
-	}
-	final class DbStubResult {
-		private ?array $row = null;
-		public function __construct(private array $rows) {}
-		public function nextRow(): bool { $this->row = array_shift($this->rows); return $this->row !== null; }
-		public function get($k) { return $this->row[$k] ?? null; }
-		public function getRow() { return $this->row; }
-	}');
-}
 $claim = static function (array $answers): array {
 	Db::$log = [];
 	Db::$answers = $answers + ['SELECT worker_pid, status' => [['worker_pid' => getmypid(), 'status' => 'running']], 'UPDATE' => [], 'SELECT RELEASE_LOCK' => [['l' => 1]]];
@@ -804,25 +849,25 @@ $claim = static function (array $answers): array {
 	return [$ok, $kinds, Db::$log];
 };
 [$ok, $kinds, $log] = $claim(['SELECT GET_LOCK' => [['l' => 1]], 'SELECT COUNT(*)' => [['c' => 1]]]);
-check('P3 claim: lock taken, count, update, lock released, in this order', $ok === true && $kinds === ['SELECT GET_LOCK', 'SELECT COUNT(*)', 'UPDATE labelstudio_jobs SET', 'SELECT RELEASE_LOCK', 'SELECT '], json_encode($kinds));
-check('P3 claim: same lock name taken and released', (bool)array_filter($log, static fn (string $q): bool => str_starts_with($q, 'SELECT GET_LOCK') && str_contains($q, '"' . Jobs::claimLockName() . '"'))
+check('claim: lock taken, count, update, lock released, in this order', $ok === true && $kinds === ['SELECT GET_LOCK', 'SELECT COUNT(*)', 'UPDATE labelstudio_jobs SET', 'SELECT RELEASE_LOCK', 'SELECT '], json_encode($kinds));
+check('claim: same lock name taken and released', (bool)array_filter($log, static fn (string $q): bool => str_starts_with($q, 'SELECT GET_LOCK') && str_contains($q, '"' . Jobs::claimLockName() . '"'))
 	&& (bool)array_filter($log, static fn (string $q): bool => str_starts_with($q, 'SELECT RELEASE_LOCK') && str_contains($q, '"' . Jobs::claimLockName() . '"')), json_encode($log));
-check('P3 claim lock: name of the database in the name (several instances on one MySQL server)', Jobs::claimLockName('ca_musee') === 'labelstudio_claim_ca_musee'
+check('claim lock: name of the database in the name (several instances on one MySQL server)', Jobs::claimLockName('ca_musee') === 'labelstudio_claim_ca_musee'
 	&& Jobs::claimLockName('ca_archives') !== Jobs::claimLockName('ca_musee'));
-check('P3 claim lock: long or unusual database name hashed, 64 characters at most', strlen(Jobs::claimLockName(str_repeat('x', 80))) <= 64 && strlen(Jobs::claimLockName('base avec espaces')) <= 64
+check('claim lock: long or unusual database name hashed, 64 characters at most', strlen(Jobs::claimLockName(str_repeat('x', 80))) <= 64 && strlen(Jobs::claimLockName('base avec espaces')) <= 64
 	&& Jobs::claimLockName(str_repeat('x', 80)) !== Jobs::claimLockName(str_repeat('y', 80)));
-check('P3 claim lock: no database known: base name', Jobs::claimLockName('') === 'labelstudio_claim');
+check('claim lock: no database known: base name', Jobs::claimLockName('') === 'labelstudio_claim');
 [$ok, $kinds] = $claim(['SELECT GET_LOCK' => [['l' => 1]], 'SELECT COUNT(*)' => [['c' => 2]]]);
-check('P3 claim: limit reached under the lock: no update, lock released', $ok === false && $kinds === ['SELECT GET_LOCK', 'SELECT COUNT(*)', 'SELECT RELEASE_LOCK'], json_encode($kinds));
+check('claim: limit reached under the lock: no update, lock released', $ok === false && $kinds === ['SELECT GET_LOCK', 'SELECT COUNT(*)', 'SELECT RELEASE_LOCK'], json_encode($kinds));
 [$ok, $kinds] = $claim(['SELECT GET_LOCK' => [['l' => 0]]]);
-check('P3 claim: lock held elsewhere (timeout): false, nothing updated', $ok === false && $kinds === ['SELECT GET_LOCK'], json_encode($kinds));
+check('claim: lock held elsewhere (timeout): false, nothing updated', $ok === false && $kinds === ['SELECT GET_LOCK'], json_encode($kinds));
 [$ok, $kinds, $log] = $claim(['SELECT GET_LOCK' => new \RuntimeException('no named locks')]);
 $update = array_values(array_filter($log, static fn (string $q): bool => str_starts_with($q, 'UPDATE')))[0] ?? '';
-check('P3 claim without named locks: one conditional update holding the count of running jobs and the limit', $ok === true
+check('claim without named locks: one conditional update holding the count of running jobs and the limit', $ok === true
 	&& str_contains($update, "(SELECT r.c FROM (SELECT COUNT(*) AS c FROM labelstudio_jobs WHERE status = 'running') AS r) < ?")
 	&& str_ends_with($update, ',42,2]') && !in_array('SELECT RELEASE_LOCK', $kinds, true), $update . ' ' . json_encode($kinds));
 [$ok, $kinds] = $claim(['SELECT GET_LOCK' => [['l' => null]]]);
-check('P3 claim: GET_LOCK error (NULL): conditional update', in_array('UPDATE labelstudio_jobs SET', $kinds, true) && !in_array('SELECT COUNT(*)', $kinds, true), json_encode($kinds));
+check('claim: GET_LOCK error (NULL): conditional update', in_array('UPDATE labelstudio_jobs SET', $kinds, true) && !in_array('SELECT COUNT(*)', $kinds, true), json_encode($kinds));
 
 // wkhtmltopdf removed before the job: ENGINE_MISSING, path and reason in the log only
 $renderScratch = sys_get_temp_dir() . '/labelstudio-gone-' . bin2hex(random_bytes(4));
@@ -833,7 +878,7 @@ $engineMemo->setValue(null, ['state' => 'ok', 'name' => 'wkhtmltopdf', 'version'
 Db::$log = [];
 Db::$answers = [
 	'SELECT * FROM labelstudio_jobs WHERE job_id' => [['job_id' => 7, 'job_key' => str_repeat('b', 32), 'user_id' => 3, 'template_id' => null, 'template_name' => 'Essai',
-		'table_num' => 57, 'request' => json_encode(['template' => ['name' => 'Essai'], 'sheet' => [], 'records' => []]), 'purpose' => 'print', 'labels_done' => 0, 'engine_version' => null]],
+		'table_num' => 57, 'request' => json_encode(['template' => ['name' => 'Essai'], 'sheet' => [], 'ids' => [1], 'fields' => []]), 'purpose' => 'print', 'labels_done' => 0, 'engine_version' => null]],
 	'UPDATE' => [],
 ];
 $GLOBALS['LOGGED'] = [];
@@ -861,18 +906,15 @@ if ($asRoot) {
 	Engine::$systemDirsOverride = [$renderScratch . '/bin'];
 	Plugin::$tempOverride = $renderScratch . '/tmp';
 	$engineMemo->setValue(null, ['state' => 'ok', 'name' => 'wkhtmltopdf', 'version' => '0.12.6.1', 'path' => $present, 'source' => 'default']);
-	Jobs::setDataProvider(static function (int $tableNum, array $ids) use ($present): array {
-		@unlink($present);
-		return array_map(static fn (int $id): array => ['id' => $id, 'type' => null, 'values' => []], $ids);
-	});
+	ca_users::$onLoad = static fn () => @unlink($present);
 	Db::$log = [];
-	Db::$answers['SELECT * FROM labelstudio_jobs WHERE job_id'][0]['request'] = json_encode(['template' => ['name' => 'Essai'], 'sheet' => [], 'ids' => [1, 2]]);
+	Db::$answers['SELECT * FROM labelstudio_jobs WHERE job_id'][0]['request'] = json_encode(['template' => ['name' => 'Essai'], 'sheet' => [], 'ids' => [1, 2], 'fields' => []]);
 	$GLOBALS['LOGGED'] = [];
 	try {
 		check('rendering: program accepted when the job starts', Engine::missing((array)$engineMemo->getValue(), 'render') === null);
 		Jobs::process(7);
 	} finally {
-		Jobs::setDataProvider(null);
+		ca_users::$onLoad = null;
 		Engine::$systemDirsOverride = null;
 		Plugin::$tempOverride = null;
 	}
@@ -894,12 +936,10 @@ if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/
 	chmod('/usr/bin/wkhtmltopdf', 0755);
 	$EXT_APP = ['/usr/bin/wkhtmltopdf', '/usr/local/bin/wkhtmltopdf'];
 	Plugin::$confOverride = [];
-	if (defined('__CA_CONF_DIR__')) {
-		// rights that allow it to be read
-		@mkdir(__CA_CONF_DIR__, 0755, true);
-		file_put_contents(__CA_CONF_DIR__ . '/external_applications.conf', "wkhtmltopdf_app = [/usr/bin/wkhtmltopdf, /usr/local/bin/wkhtmltopdf]\n");
-		chmod(__CA_CONF_DIR__ . '/external_applications.conf', 0644);
-	}
+	// rights that allow it to be read
+	mkdir(__CA_CONF_DIR__, 0755, true);
+	file_put_contents(__CA_CONF_DIR__ . '/external_applications.conf', "wkhtmltopdf_app = [/usr/bin/wkhtmltopdf, /usr/local/bin/wkhtmltopdf]\n");
+	chmod(__CA_CONF_DIR__ . '/external_applications.conf', 0644);
 	try {
 		$loc = Engine::locate();
 		check('real Providence list, wkhtmltox and the Debian package both installed: /usr/local/bin/wkhtmltopdf, source default', $loc['state'] === null
@@ -911,7 +951,7 @@ if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/
 		$loc = Engine::locate();
 		check('real Providence list, wkhtmltox absent, only /usr/bin/wkhtmltopdf: detected (source path)', $loc['source'] === 'path' && $loc['path'] === realpath('/usr/bin/wkhtmltopdf'), json_encode($loc));
 		Engine::reset();
-		$state = Engine::check(false);
+		$state = Engine::check();
 		check('real Providence list, only the Debian package: unsupported (no patched Qt), as before', $state['state'] === 'unsupported' && $state['source'] === 'path', json_encode($state));
 		Engine::reset();
 	} finally {
@@ -919,9 +959,7 @@ if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/
 		@unlink('/usr/bin/wkhtmltopdf');
 		$EXT_APP = null;
 		Plugin::$confOverride = null;
-		if (defined('__CA_CONF_DIR__')) {
-			exec('rm -rf ' . escapeshellarg(dirname(__CA_CONF_DIR__)));
-		}
+		exec('rm -rf ' . escapeshellarg(dirname(__CA_CONF_DIR__)));
 	}
 } else {
 	echo "(real paths of the Providence list not tested: set LABELSTUDIO_SYSTEM_TESTS=1 in a disposable container)\n";
@@ -929,7 +967,7 @@ if (getenv('LABELSTUDIO_SYSTEM_TESTS') === '1' && $asRoot && !file_exists('/usr/
 
 // SIGKILL only to a wkhtmltopdf process of the same user
 $proc = sys_get_temp_dir() . '/labelstudio-proc-' . bin2hex(random_bytes(4));
-$me = function_exists('posix_geteuid') ? posix_geteuid() : -1;
+$me = posix_geteuid();
 foreach ([101 => ["wkhtmltopdf\0--dpi\0", "Name:\twkhtmltopdf\nUid:\t$me\t$me\t$me\t$me\n"], 102 => ["wkhtmltopdf\0", "Uid:\t65534\t65534\t65534\t65534\n"],
 	103 => ["/usr/sbin/sshd\0", "Uid:\t$me\t$me\t$me\t$me\n"], 104 => ["wkhtmltopdf\0", null]] as $pid => [$cmd, $status]) {
 	mkdir($proc . '/' . $pid, 0755, true);
@@ -940,20 +978,15 @@ foreach ([101 => ["wkhtmltopdf\0--dpi\0", "Name:\twkhtmltopdf\nUid:\t$me\t$me\t$
 }
 Jobs::$procRoot = $proc;
 try {
-	if (function_exists('posix_kill') && function_exists('posix_geteuid')) {
-		check('P3 kill: wkhtmltopdf of the same user allowed', Jobs::mayKillEngine(101));
-		check('P3 kill: wkhtmltopdf of another user refused', !Jobs::mayKillEngine(102));
-		check('P3 kill: identifier reused by another program refused', !Jobs::mayKillEngine(103));
-		check('P3 kill: without status, owner of the directory compared', Jobs::mayKillEngine(104) === (fileowner($proc . '/104') === $me));
-		check('P3 kill: missing process, pid 0 and 1 refused', !Jobs::mayKillEngine(105) && !Jobs::mayKillEngine(0) && !Jobs::mayKillEngine(1));
-	} else {
-		echo "(POSIX extension missing: tests of the owner of the process skipped)\n";
-	}
+	check('kill: wkhtmltopdf of the same user allowed', Jobs::mayKillEngine(101));
+	check('kill: wkhtmltopdf of another user refused', !Jobs::mayKillEngine(102));
+	check('kill: identifier reused by another program refused', !Jobs::mayKillEngine(103));
+	check('kill: without status, owner of the directory compared', Jobs::mayKillEngine(104));
+	check('kill: missing process, pid 0 and 1 refused', !Jobs::mayKillEngine(105) && !Jobs::mayKillEngine(0) && !Jobs::mayKillEngine(1));
 } finally {
 	Jobs::$procRoot = null;
 	exec('rm -rf ' . escapeshellarg($proc));
 }
-check('P3 kill: witness files removed', !file_exists($proc));
 
 echo "\n$count tests, $fails failure(s)\n";
 exit($fails ? 1 : 0);

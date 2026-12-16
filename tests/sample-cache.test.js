@@ -1,21 +1,18 @@
 // readSample: one request per template, answers kept within a limit, none made by a rendering
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp, h, ref, nextTick } from 'vue'
+import { clearBoot, json, loadPrintEngine, setBoot } from './helpers.js'
 
-// The test DOM does not run <script> elements
-new Function(fs.readFileSync(path.resolve(__dirname, '../providencePlugin/labelStudio/print/render.js'), 'utf8')).call(window)
+loadPrintEngine()
 
 let mod
 let requests
-const json = (body) => ({ status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body })
 const flush = () => new Promise((r) => setTimeout(r, 0))
 // No library entry: the request key is its list of fields
 const tpl = (n) => ({ id: null, label: { width: 70, height: 37 }, elements: [], fields: { ['t_f' + n]: { label: 'F' + n, kind: 'template', template: '^x' } } })
 
 beforeEach(async () => {
-  window.LABELSTUDIO_BOOT = { apiBase: '/api', csrfToken: 'x', context: {} }
+  setBoot({ apiBase: '/api', csrfToken: 'x', context: {} })
   vi.resetModules()
   requests = []
   vi.stubGlobal('fetch', vi.fn(async (url, init) => {
@@ -28,7 +25,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  delete window.LABELSTUDIO_BOOT
+  clearBoot()
   vi.unstubAllGlobals()
 })
 
