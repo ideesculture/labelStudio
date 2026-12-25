@@ -83,10 +83,11 @@ final class Launcher
 			$opts['id'] = $id;
 			$label = I18n::t('launcher.record_button');
 		}
-		$logo = self::logo($label);
+		// One bordered line: label on the left, button on the right.
 		return self::styles()
 			. '<div class="labelstudio-inspector" id="labelstudio-inspector">'
-			. self::link($params, $opts, $returnUrl, $label, 'labelstudio-logo', $logo)
+			. '<span class="labelstudio-inspector-label">' . self::e($label) . '</span>'
+			. self::link($params, $opts, $returnUrl, $label, 'labelstudio-inspector-button', self::e(I18n::t('launcher.generate')))
 			. '</div>' . self::script();
 	}
 
