@@ -46,7 +46,7 @@ function rec(d) {
 
 <template>
   <header class="toolbar">
-    <button v-if="apiMode" class="back" type="button" :title="backLabel" @click="goBack"><Icon name="arrowLeft" :size="15" />{{ backLabel }}</button>
+    <button v-if="apiMode" class="back" type="button" :title="backLabel" @click="goBack"><Icon name="arrowLeft" :size="15" /><span class="lbl">{{ backLabel }}</span></button>
     <span v-if="apiMode" class="sep"></span>
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
@@ -63,8 +63,8 @@ function rec(d) {
     <TemplateMenu ref="menu" />
 
     <span class="sep"></span>
-    <Segmented :model-value="state.ui.view" :options="VIEWS" @update:model-value="setView" />
-    <Segmented v-model="state.ui.mode" :options="MODES" />
+    <Segmented class="views" :model-value="state.ui.view" :options="VIEWS" @update:model-value="setView" />
+    <Segmented v-model="state.ui.mode" class="modes" :options="MODES" />
 
     <div class="recnav" :title="recHint">
       <button class="icon-btn sm" :title="t('Previous record')" :aria-label="t('Previous record')" @click="rec(-1)"><Icon name="chevronLeft" :size="14" /></button>
@@ -80,7 +80,7 @@ function rec(d) {
 
     <span class="spacer"></span>
     <DemoMenu />
-    <button class="btn" :title="t('Print a test sheet with the sample records (Ctrl P)')" @click="printSheet"><Icon name="print" :size="15" />{{ t('Test sheet') }}</button>
+    <button class="btn test" :title="t('Print a test sheet with the sample records (Ctrl P)')" @click="printSheet"><Icon name="print" :size="15" /><span class="lbl">{{ t('Test sheet') }}</span></button>
     <button class="icon-btn" :class="{ on: state.ui.panelOpen }" :title="t('Show / hide properties')" :aria-label="t('Show / hide properties')"
       :aria-pressed="state.ui.panelOpen" @click="state.ui.panelOpen = !state.ui.panelOpen"><Icon name="panel" /></button>
   </header>
@@ -104,7 +104,20 @@ function rec(d) {
   height: 26px; max-width: 230px; min-width: 90px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--panel); text-overflow: ellipsis; font-size: 11.5px;
 }
-@media (max-width: 1500px) { .bname { display: none; } }
-@media (max-width: 1300px) { .recnav { display: none; } }
-@media (max-width: 1180px) { .recsel { max-width: 120px; } }
+/* Nothing but the template menu shrinks: a control squeezed by its neighbours would be drawn over them */
+.toolbar > * { flex: none; }
+.toolbar > .tmenu { flex: 0 1 auto; }
+.toolbar > .recnav { flex: 0 100 auto; }
+.toolbar > .spacer { flex: 1 1 0; }
+/* Narrow windows and tablets: the labels leave one after the other, the icons and their tooltips stay.
+   A label is hidden from the eye only, so that the control keeps its accessible name */
+@media (max-width: 1560px) { .bname { display: none; } }
+@media (max-width: 1400px) { .recnav { display: none; } }
+@media (max-width: 1240px) { .test .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (max-width: 1140px) { .modes :deep(button span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (max-width: 1010px) {
+  .back .lbl, .views :deep(button span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .toolbar { gap: 6px; }
+  .brand { display: none; }
+}
 </style>
