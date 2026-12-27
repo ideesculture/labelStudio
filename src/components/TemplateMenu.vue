@@ -219,9 +219,10 @@ defineExpose({ onKey })
 </template>
 
 <style scoped>
-.tmenu { position: relative; min-width: 0; }
+/* The button never goes below its icons and a few letters of the name, and cuts the name instead of overflowing */
+.tmenu { position: relative; min-width: 96px; }
 .tbtn {
-  display: flex; align-items: center; gap: 6px; height: 28px; max-width: 300px; padding: 0 8px;
+  display: flex; align-items: center; gap: 6px; height: 28px; width: 100%; max-width: 300px; min-width: 0; padding: 0 8px;
   border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text);
 }
 .tbtn:hover, .tbtn.on { border-color: var(--border-strong); background: var(--panel); }
@@ -243,4 +244,5 @@ defineExpose({ onKey })
 .k { margin-left: auto; font-size: 10.5px; color: var(--text-3); }
 hr { border: 0; border-top: 1px solid var(--border); margin: 5px 2px; width: auto; }
 .mnote { margin: 6px 6px 2px; font-size: 11px; color: var(--text-3); line-height: 1.35; }
+@media (max-width: 1140px) { .sb { display: none; } }
 </style>
