@@ -118,7 +118,7 @@ class labelStudioPlugin extends BaseApplicationPlugin
 	public function hookRenderMenuBar($menu_bar)
 	{
 		try {
-			if (!Plugin::isEnabled() || !is_array($menu_bar) || !isset($menu_bar['manage'])) {
+			if (!Plugin::isEnabled() || !is_array($menu_bar)) {
 				return $menu_bar;
 			}
 			$req = $this->getRequest();
@@ -140,12 +140,12 @@ class labelStudioPlugin extends BaseApplicationPlugin
 				}
 			} else {
 				if ($rights['editTemplates'] || $rights['manageShared']) {
-					$entries['labelstudio_templates'] = $item(I18n::t('menu.templates'), 'editeur', [
+					$entries['labelstudio_templates'] = $item(I18n::t('menu.templates_short'), 'editeur', [
 						'action:' . Access::ACTION_EDIT => 'OR', 'action:' . Access::ACTION_SHARED => 'OR',
 					]);
 				}
 				if ($rights['configure']) {
-					$entries['labelstudio_configuration'] = $item(I18n::t('menu.configuration'), 'configuration', $cfg);
+					$entries['labelstudio_configuration'] = $item(I18n::t('menu.configuration_short'), 'configuration', $cfg);
 				}
 			}
 			// Providence caches the menu in the session for ten minutes and then skips this hook:
@@ -154,21 +154,23 @@ class labelStudioPlugin extends BaseApplicationPlugin
 			if (!$entries) {
 				return $menu_bar;
 			}
-			if (!isset($menu_bar['manage']['navigation']) || !is_array($menu_bar['manage']['navigation'])) {
-				$menu_bar['manage']['navigation'] = [];
+			// One "Étiquettes" entry, with its sub-menu, in the "Outils" menu shared by the IdéesCulture plugins
+			// (key idc_tools, created here when no other plugin or navigation file has).
+			if (!isset($menu_bar['idc_tools']) || !is_array($menu_bar['idc_tools'])) {
+				$menu_bar['idc_tools'] = ['displayName' => I18n::t('menu.tools'), 'navigation' => []];
+			}
+			if (!isset($menu_bar['idc_tools']['navigation']) || !is_array($menu_bar['idc_tools']['navigation'])) {
+				$menu_bar['idc_tools']['navigation'] = [];
 			}
 			foreach ($entries as $k => $v) {
-				$menu_bar['manage']['navigation'][$k] = $v;
+				$entries[$k]['is_enabled'] = 1;
 			}
-			// Keep the Manage menu visible for users who only have these rights.
-			if (!isset($menu_bar['manage']['requires']) || !is_array($menu_bar['manage']['requires'])) {
-				$menu_bar['manage']['requires'] = [];
-			}
-			if ($menu_bar['manage']['requires']) {
-				foreach ([Access::ACTION_EDIT, Access::ACTION_SHARED, Access::ACTION_CONFIGURE] as $a) {
-					$menu_bar['manage']['requires']['action:' . $a] = 'OR';
-				}
-			}
+			$first = reset($entries);
+			$menu_bar['idc_tools']['navigation']['idc_labels'] = [
+				'displayName' => I18n::t('menu.labels'),
+				'default' => $first['default'],
+				'submenu' => ['navigation' => $entries],
+			];
 		} catch (\Throwable $e) {
 			EventLog::err('hook.error', 'Error in hookRenderMenuBar', ['hook' => 'hookRenderMenuBar', 'error' => $e->getMessage()]);
 		}

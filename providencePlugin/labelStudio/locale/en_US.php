@@ -21,6 +21,10 @@ return [
 
 	'menu.templates' => "Label templates",
 	'menu.configuration' => "Label configuration",
+	'menu.labels' => "Labels",
+	'menu.templates_short' => "Templates",
+	'menu.configuration_short' => "Configuration",
+	'menu.tools' => "Tools",
 	'menu.install_required' => "Install labelStudio",
 
 	'host.title' => "Labels",

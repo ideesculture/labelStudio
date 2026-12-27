@@ -20,6 +20,10 @@ return [
 
 	'menu.templates' => "Modèles d'étiquettes",
 	'menu.configuration' => "Configuration des étiquettes",
+	'menu.labels' => "Étiquettes",
+	'menu.templates_short' => "Modèles",
+	'menu.configuration_short' => "Configuration",
+	'menu.tools' => "Outils",
 	'menu.install_required' => "Installer labelStudio",
 
 	'host.title' => "Étiquettes",
