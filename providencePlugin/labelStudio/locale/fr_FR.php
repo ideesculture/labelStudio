@@ -113,6 +113,7 @@ return [
 
 	'launcher.record_button' => "Étiquettes",
 	'launcher.set_button' => "Étiquettes de l'ensemble",
+	'launcher.results_label' => "Étiquettes",
 	'launcher.generate' => "Générer",
 	'launcher.print_all' => "Imprimer des étiquettes… (tous les résultats : {count})",
 	'launcher.print_checked' => "Les {count} fiches cochées",
