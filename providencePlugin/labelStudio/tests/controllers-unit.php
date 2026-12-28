@@ -637,6 +637,7 @@ $html = LabelStudio\Launcher::resultsBlock('ca_objects', 3, 'basic_search', '/in
 check('launcher: no inline script or style', $noInline($html), $html);
 check('launcher: style sheet and script of host/, settings element', str_contains($html, '/LsAssets/Get/host/launcher.css?v=') && str_contains($html, '/LsAssets/Get/host/launcher.js?v=')
 	&& str_contains($html, '<script type="application/json" id="labelstudio-launcher-conf">') && !str_contains($html, 'LABELSTUDIO_LAUNCHER_CONF'));
+check('launcher: results block shows the label and the Generate button, no logo', str_contains($html, 'labelstudio-inspector-label') && str_contains($html, 'labelstudio-inspector-button') && !str_contains($html, '<img'));
 check('launcher: checked records link hidden by the hidden attribute', str_contains($html, '<div class="labelstudio-checked" hidden>'));
 preg_match('#id="labelstudio-launcher-conf">(.*?)</script>#s', $html, $m);
 $conf = json_decode($m[1] ?? '', true);

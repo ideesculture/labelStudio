@@ -102,8 +102,10 @@ final class Launcher
 		$html = self::styles() . '<div class="labelstudio-results" id="labelstudio-results" data-table="' . self::e($table) . '" data-count="' . $count . '">';
 		if ($count > 0) {
 			$all = I18n::t('launcher.print_all', ['count' => $count]);
-			$html .= '<div class="labelstudio-all">'
-				. self::link($params, $opts, $returnUrl, $all, 'labelstudio-logo', self::logo($all))
+			// Same line as in the inspector of a record: label on the left, button on the right.
+			$html .= '<div class="labelstudio-all labelstudio-inspector">'
+				. '<span class="labelstudio-inspector-label">' . self::e(I18n::t('launcher.results_label')) . '</span>'
+				. self::link($params, $opts, $returnUrl, $all, 'labelstudio-inspector-button', self::e(I18n::t('launcher.generate')))
 				. '</div>'
 				. '<div class="labelstudio-checked" hidden>'
 				. '<a href="#" class="labelstudio-launch-ids labelstudio-button" data-table="' . self::e($table) . '" data-csrf="' . self::e($csrfToken) . '" data-label="'
@@ -112,11 +114,6 @@ final class Launcher
 			$html .= '<p class="labelstudio-empty">' . self::e(I18n::t('launcher.no_results')) . '</p>';
 		}
 		return $html . '</div>' . self::script();
-	}
-
-	private static function logo(string $label): string
-	{
-		return '<img src="' . self::e(Plugin::assetsBase('image') . '/logo-labelstudio.png') . '" alt="' . self::e($label) . '">';
 	}
 
 	public static function currentPath(): ?string

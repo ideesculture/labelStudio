@@ -114,6 +114,7 @@ return [
 
 	'launcher.record_button' => "Labels",
 	'launcher.set_button' => "Labels for this set",
+	'launcher.results_label' => "Labels",
 	'launcher.generate' => "Generate",
 	'launcher.print_all' => "Print labels… (all results: {count})",
 	'launcher.print_checked' => "The {count} checked records",
