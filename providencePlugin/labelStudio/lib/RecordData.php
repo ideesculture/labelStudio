@@ -255,10 +255,30 @@ final class RecordData
 			return self::describeRelated($user, $table, $map, $key === 't_parent_idno' ? 'idno' : 'preferred_labels');
 		}
 		if ($key === 't_emplacement') {
-			$map = self::relatedIds($table, 'ca_storage_locations', $ids);
+			$map = array_replace(self::relatedIds($table, 'ca_storage_locations', $ids), self::currentLocationIds($ids));
 			return self::locationPaths($user, $map);
 		}
 		return null;
+	}
+
+	/**
+	 * Latest dated location of each object, dates to come excluded. Moving an object adds a dated link and
+	 * keeps the former ones as its history. Objects without any dated link are left out: all their
+	 * locations are then printed.
+	 * @param list<int> $ids object ids
+	 * @return array<int, list<int>>
+	 */
+	private static function currentLocationIds(array $ids): array
+	{
+		$map = [];
+		$res = Schema::db()->query('SELECT x.object_id, x.location_id FROM ca_objects_x_storage_locations x'
+			. ' INNER JOIN ca_storage_locations l ON l.location_id = x.location_id AND l.deleted = 0'
+			. ' WHERE x.object_id IN (' . implode(',', array_map('intval', $ids)) . ') AND x.sdatetime IS NOT NULL AND x.sdatetime <= ' . date('Y.mdHis')
+			. ' ORDER BY x.sdatetime DESC, x.relation_id DESC');
+		while ($res && $res->nextRow()) {
+			$map[(int)$res->get('object_id')] ??= [(int)$res->get('location_id')];
+		}
+		return $map;
 	}
 
 	/** In relationship order. @param list<int> $ids @return array<int, list<int>> */
